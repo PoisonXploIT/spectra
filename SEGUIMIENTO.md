@@ -1,4 +1,4 @@
-# SEGUIMIENTO — m5wireless (repo; paquete PyPI: m5stick-wireless-viewer)
+# SEGUIMIENTO — Spectra (repo `PoisonXploIT/m5wireless`; paquete PyPI `m5stick-wireless-viewer`)
 
 Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/cambio
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
@@ -37,8 +37,9 @@ No duplicar en otras secciones (motivo: el prompt duplicado de la seccion
 'Continuar' derivó y quedó obsoleto apuntando a v3.1).
 
 ```text
-Continúa m5wireless (repo github.com/PoisonXploIT/m5wireless; el paquete
-de PyPI sigue siendo m5stick-wireless-viewer) en C:\Users\Sammi\m5stick-wireless-viewer
+Continúa Spectra (repo github.com/PoisonXploIT/m5wireless; el comando y el
+modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
+m5stick-wireless-viewer) en C:\Users\Sammi\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios). Lee SEGUIMIENTO.md (changelog
 v3.4.0). Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
@@ -532,6 +533,23 @@ fixture (`Oficina-A`, `Legacy-IOT`, `Guest-Printer`, `Cafe-Gratis`; BSSID
 `bb:bb:bb:bb:bb:02`, `aa:aa:aa:aa:aa:01`); en `/evaluacion` no aparece ninguna MAC.
 Nota tecnica: crear la pestana con `/json/new?url=...` no rendera el documento (el
 `innerText` queda vacio); hay que abrir una pestana en blanco y hacer `Page.navigate`.
+
+Cierre (2026-10-31, T-F4-07): repaso de la marca visible en toda la superficie que lee
+una persona. Comprobado en disco el 2026-10-31 con
+`grep -rni "m5wireless\|M5 " src/m5wireless/web/templates README.md docs/ SEGUIMIENTO.md`
+(212 lineas revisadas): los tres templates usan `{{brand_name}}`/`{{brand_tagline}}` y no
+contienen ninguna marca hardcoded; la portada del informe HTML y la del PDF salen de
+`brand_name()` (verificado en el PDF real
+`data/ejemplo-sessions/20261031-demo-de-evaluacion/report.pdf`, pag. 1: `Spectra`,
+`Spectra (demo)`, `Spectra 3.5.0`). Lo que queda de `m5wireless` son identificadores
+tecnicos: comando de consola, modulo `src/m5wireless`, schema `m5wireless/evidence/1`,
+URL del repo y servicio de `docker-compose.yml`. Cambios: `src/m5wireless/web/app.py`
+pasa el `title` de FastAPI a `brand_name()` (antes `m5wireless`; se ve en `/docs` y
+`/openapi.json`); el titulo de `SEGUIMIENTO.md` y su PROMPT DE RETOMADA arrancan con
+Spectra y aclaran el identificador tecnico; el README gana la nota "Marca e
+identificadores tecnicos"; el aviso de fusion legacy (`docs/legacy/`) menciona Spectra.
+Gates: `pytest -q` 476 passed y 2 skipped, `ruff check src tests` exit 0,
+`mypy --strict src/m5wireless` exit 0. Ningun identificador tecnico tocado.
 
 ---
 

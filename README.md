@@ -2,6 +2,8 @@
 
 Spectra lee la salida de un firmware de auditoria WiFi (Marauder, Evil-M5Project, Bruce, ...) y convierte esa captura en un informe de evaluacion con hallazgos triados, evidencia hasheada y cadena de custodia.
 
+**Marca y identificadores tecnicos.** La marca visible es Spectra. `m5wireless` (comando de consola y modulo), `m5stick-wireless-viewer` (paquete de PyPI) y `m5wireless/evidence/1` (schema de la evidencia) son identificadores tecnicos y no cambian (T-F2-03).
+
 ## Pantallas
 
 Capturas reales de la interfaz, tomadas el 2026-10-31 con Chrome (CDP) sobre la demo sintetica

@@ -168,7 +168,9 @@ def create_app(
 
     from .. import __version__
 
-    app = FastAPI(title="m5wireless", version=__version__, lifespan=lifespan)
+    # La marca visible es Spectra (T-F2-03); `m5wireless` sigue siendo el identificador
+    # tecnico (modulo, comando y schema). El title se ve en /docs y /openapi.json.
+    app = FastAPI(title=brand_name(), version=__version__, lifespan=lifespan)
     token = session_token if session_token is not None else resolve_session_token(data_dir)
     # Anadido despues del de cache: va primero (es el mas externo), asi un Host
     # ajeno o una llamada sin sesion se rechazan antes de tocar el store.
