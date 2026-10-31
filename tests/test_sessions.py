@@ -18,8 +18,11 @@ from m5wireless.models import Active, Artifact, Finding, Session, make_session_i
 from m5wireless.session import close_session, create_session, get_live_session, session_dir
 from m5wireless.store import AbstractStore, MemoryStore, SQLiteStore
 
+# Datos sinteticos del fixture: la fecha es fija a proposito (no el dia de ejecucion).
 NOW = datetime(2026, 10, 24, 9, 0, 0, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=35)
+STAMP = NOW.strftime("%Y%m%d")
+DEMO_SESSION = "20261024-demo"
 
 
 @pytest.fixture(params=["memory", "sqlite"])
@@ -42,8 +45,8 @@ def root(tmp_path: Path) -> Path:
 
 
 def test_make_session_id_is_a_slug() -> None:
-    assert make_session_id("Auditoria WiFi oficina B", NOW) == "20261024-auditoria-wifi-oficina-b"
-    assert make_session_id("   ", NOW) == "20261024-sesion"
+    assert make_session_id("Auditoria WiFi oficina B", NOW) == f"{STAMP}-auditoria-wifi-oficina-b"
+    assert make_session_id("   ", NOW) == f"{STAMP}-sesion"
 
 
 def test_session_validators() -> None:
@@ -94,7 +97,7 @@ def test_create_and_close_session(store: AbstractStore, root: Path) -> None:
         inicio=NOW,
     )
     assert session.estado == "abierta"
-    assert session.id == "20261024-auditoria-oficina-b"
+    assert session.id == f"{STAMP}-auditoria-oficina-b"
     assert (root / session.id / "session.json").is_file()
 
     closed = close_session(store, session.id, root=root, closed_at=LATER)
@@ -130,9 +133,9 @@ def test_list_sessions_filters_by_estado(store: AbstractStore, root: Path) -> No
     a = create_session(store, "A", root=root, inicio=NOW)
     create_session(store, "B", root=root, inicio=NOW)
     close_session(store, a.id, root=root, closed_at=LATER)
-    assert {s.id for s in store.list_sessions()} == {a.id} | {"20261024-b"}
+    assert {s.id for s in store.list_sessions()} == {a.id} | {f"{STAMP}-b"}
     assert [s.id for s in store.list_sessions(estado="cerrada")] == [a.id]
-    assert [s.id for s in store.list_sessions(estado="abierta")] == ["20261024-b"]
+    assert [s.id for s in store.list_sessions(estado="abierta")] == [f"{STAMP}-b"]
 
 
 def test_live_session_is_implicit_and_reusable(store: AbstractStore, root: Path) -> None:
@@ -154,7 +157,7 @@ def _finding(rule_id: str, bssid: str, severidad: str = "alta") -> Finding:
     activo = Active(bssid=bssid)
     return Finding(
         id=make_finding_id(rule_id, activo),
-        session_id="20261024-demo",
+        session_id=DEMO_SESSION,
         rule_id=rule_id,
         rule_version=1,
         severidad=severidad,
@@ -169,7 +172,7 @@ def test_findings_roundtrip_and_filters(store: AbstractStore) -> None:
     store.save_finding(_finding("WIFI-OPEN", "aa:bb:cc:dd:ee:01"))
     store.save_finding(_finding("WIFI-WEP", "11:22:33:44:55:02", severidad="media"))
     assert len(store.list_findings()) == 2
-    assert len(store.list_findings(session_id="20261024-demo")) == 2
+    assert len(store.list_findings(session_id=DEMO_SESSION)) == 2
     assert len(store.list_findings(session_id="otra")) == 0
     assert [f.rule_id for f in store.list_findings(severidad="alta")] == ["WIFI-OPEN"]
     assert store.get_finding("WIFI-OPEN-000000000000") is None
@@ -246,6 +249,6 @@ def test_sqlite_migration_keeps_existing_rows(tmp_path: Path) -> None:
 
 
 def test_session_dir_creates_artifacts_folder(root: Path) -> None:
-    directory = session_dir(root, "20261024-x")
+    directory = session_dir(root, f"{STAMP}-x")
     assert directory.is_dir()
     assert (directory / "artifacts").is_dir()

@@ -30,11 +30,14 @@ from m5wireless.session import close_session, create_session
 
 GENERATED = datetime(2026, 10, 24, 10, 0, 0, tzinfo=UTC)
 T0 = datetime(2026, 10, 24, 9, 0, 0, tzinfo=UTC)
+# Identificadores sinteticos del fixture: no dependen del dia de ejecucion.
+DEMO_SESSION = "20261024-demo"
+INTEGRITY_SESSION = "20261024-integridad"
 
 
 def _session(**overrides) -> Session:
     base = {
-        "id": "20261024-demo",
+        "id": DEMO_SESSION,
         "nombre": "Auditoria WiFi demo",
         "cliente": "Acme",
         "operador": "Sammi",
@@ -57,7 +60,7 @@ def _finding(rule_id: str, severidad: str, titulo: str, bssid: str) -> Finding:
     activo = Active(bssid=bssid)
     return Finding(
         id=make_finding_id(rule_id, activo),
-        session_id="20261024-demo",
+        session_id=DEMO_SESSION,
         rule_id=rule_id,
         rule_version=1,
         severidad=severidad,
@@ -247,19 +250,19 @@ def test_report_cli_writes_files_for_the_demo_session(tmp_path: Path) -> None:
     root = tmp_path / "sessions"
     store = SQLiteStore(db)
     fixture = Path(__file__).parent / "fixtures" / "assessment" / "redes.json"
-    ctx = replace(context_from_fixture(fixture), session_id="20261024-demo")
+    ctx = replace(context_from_fixture(fixture), session_id=DEMO_SESSION)
     session = create_session(
-        store, "Auditoria WiFi demo", root=root, inicio=T0, session_id="20261024-demo"
+        store, "Auditoria WiFi demo", root=root, inicio=T0, session_id=DEMO_SESSION
     )
     evaluate_session(store, ctx)
     close_session(store, session.id, root=root, closed_at=T0)
     store.close()
 
-    code = main(["report", "--session", "20261024-demo", "--db", str(db), "--root", str(root)])
+    code = main(["report", "--session", DEMO_SESSION, "--db", str(db), "--root", str(root)])
     assert code == 0
-    assert (root / "20261024-demo" / "report.md").is_file()
-    assert (root / "20261024-demo" / "report.html").is_file()
-    assert (root / "20261024-demo" / "evidence.json").is_file()
+    assert (root / DEMO_SESSION / "report.md").is_file()
+    assert (root / DEMO_SESSION / "report.html").is_file()
+    assert (root / DEMO_SESSION / "evidence.json").is_file()
 
 
 @pytest.mark.parametrize("fmt", ["md", "html"])
@@ -284,9 +287,9 @@ def test_report_files_are_part_of_the_integrity_check(tmp_path: Path) -> None:
     root = tmp_path / "sessions"
     store = SQLiteStore(tmp_path / "integrity.db")
     fixture = Path(__file__).parent / "fixtures" / "assessment" / "redes.json"
-    ctx = replace(context_from_fixture(fixture), session_id="20261024-integridad")
+    ctx = replace(context_from_fixture(fixture), session_id=INTEGRITY_SESSION)
     session = create_session(
-        store, "Integridad", root=root, inicio=T0, session_id="20261024-integridad"
+        store, "Integridad", root=root, inicio=T0, session_id=INTEGRITY_SESSION
     )
     evaluate_session(store, ctx)
     close_session(store, session.id, root=root, closed_at=T0)

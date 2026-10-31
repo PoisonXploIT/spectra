@@ -16,6 +16,8 @@ from m5wireless.findings.registry import CATALOG_VERSION, RULE_IDS, RULES
 from m5wireless.store import MemoryStore, SQLiteStore
 
 FIXTURE = Path(__file__).parent / "fixtures" / "assessment" / "redes.json"
+# Identificador sintetico del fixture: no depende del dia de ejecucion.
+DEMO_SESSION = "20261024-demo"
 
 EXPECTED_RULES = {
     "WIFI-OPEN",
@@ -53,12 +55,12 @@ def test_catalog_has_ten_rules_in_order() -> None:
 
 def test_demo_fixture_yields_exactly_five_findings(store) -> None:
     ctx = context_from_fixture(FIXTURE)
-    ctx = replace(ctx, session_id="20261024-demo")
+    ctx = replace(ctx, session_id=DEMO_SESSION)
     findings = evaluate_session(store, ctx)
     assert len(findings) == 5
     assert {f.rule_id for f in findings} == EXPECTED_RULES
     assert len({f.id for f in findings}) == 5
-    assert all(f.session_id == "20261024-demo" for f in findings)
+    assert all(f.session_id == DEMO_SESSION for f in findings)
     assert all(f.estado == "abierto" for f in findings)
     assert all(f.recomendacion for f in findings)
     assert all(f.evidencia for f in findings)
@@ -66,7 +68,7 @@ def test_demo_fixture_yields_exactly_five_findings(store) -> None:
 
 def test_reevaluation_does_not_duplicate_nor_erase_triage(store) -> None:
     ctx = context_from_fixture(FIXTURE)
-    ctx = replace(ctx, session_id="20261024-demo")
+    ctx = replace(ctx, session_id=DEMO_SESSION)
     first = evaluate_session(store, ctx)
     stored = {f.id: f for f in first}
     target = next(f for f in first if f.rule_id == "WIFI-OPEN")
@@ -82,7 +84,7 @@ def test_reevaluation_does_not_duplicate_nor_erase_triage(store) -> None:
 
 def test_findings_filters_work(store) -> None:
     ctx = context_from_fixture(FIXTURE)
-    ctx = replace(ctx, session_id="20261024-demo")
+    ctx = replace(ctx, session_id=DEMO_SESSION)
     evaluate_session(store, ctx)
     assert len(store.list_findings(severidad="alta")) == 4
     assert len(store.list_findings(severidad="info")) == 1

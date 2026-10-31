@@ -52,6 +52,32 @@ fix: 394 passed, 2 skipped; ruff y mypy --strict limpios. Las demas fechas fijas
 tests son datos de fixture (con `inicio=NOW` o un `session_id` explicito), no
 aserciones contra el dia de hoy: no hay que tocarlas.
 
+Correccion (2026-10-31, T-F0-02): barrido completo `grep -rn "2026102|2026103"
+tests/` (26 apariciones en texto, mas 5 `.pyc` de `__pycache__`). Ninguna asercion
+depende ya del calendario: las fechas literales dentro de un `assert` se derivan de
+la constante sintetica del propio test (`NOW`, `T0`) o de un identificador nombrado,
+y `grep -rn "assert.*202610" tests/` no devuelve lineas.
+
+Listado revisado (26 apariciones, 5 ficheros de test):
+
+- `tests/fixtures/assessment/sesion_demo.json:2` (`"id": "20261024-demo"`): DATO de
+  fixture, se conserva tal cual.
+- `tests/test_sessions.py`: `NOW` y `LATER` son constantes sinteticas (se conservan
+  como dato); los `assert` de slug e ids (`20261024-auditoria-wifi-oficina-b`,
+  `20261024-sesion`, `20261024-auditoria-oficina-b`, `20261024-b`) se calculan ahora
+  con `STAMP = NOW.strftime("%Y%m%d")`; el `session_id` de los hallazgos y el
+  directorio de artefactos usan `DEMO_SESSION` y `f"{STAMP}-x"`.
+- `tests/test_findings_engine.py`: tres `session_id="20261024-demo"` y el `assert all(f.session_id == ...)` pasan a `DEMO_SESSION` (dato, no asercion temporal).
+- `tests/test_report.py`: `GENERATED` y `T0` son constantes de fixture (se conservan);
+  el `"id"`, los `session_id`, el `--session` del CLI y las tres rutas `root/.../report.md|html|evidence.json` usan `DEMO_SESSION` e `INTEGRITY_SESSION`.
+- `tests/test_e2e_assessment.py`: `"20261024-sin-seguridad"` (3 usos, uno en un
+  `assert`) pasa a la constante `NO_SEC_SESSION`.
+- `tests/test_webhook.py`: `id`, `session_id` y el `assert payload["session"]["id"]` usan `DEMO_SESSION`.
+
+No se ha introducido ninguna fecha fija nueva: las unicas literales que quedan son
+`NOW`/`T0`/`GENERATED` (fixture) y los identificadores nombrados. Conteo real tras
+el cambio: 394 passed, 2 skipped; ruff y mypy --strict con exit 0.
+
 ---
 
 ## Estado actual

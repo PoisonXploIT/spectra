@@ -36,6 +36,8 @@ EXPECTED_RULES = {
     "WIFI-CLIENT-OPEN",
     "WIFI-TRANSIENT",
 }
+# Identificador sintetico de la sesion sin datos de seguridad: no es una fecha real.
+NO_SEC_SESSION = "20261024-sin-seguridad"
 
 
 def _parse(value: str) -> datetime:
@@ -201,10 +203,10 @@ def test_e2e_rules_sin_seguridad_no_inventan(store: SQLiteStore) -> None:
     from m5wireless.findings.engine import context_from_store, evaluate_session
     from m5wireless.findings.registry import RULES
 
-    ctx = context_from_store(store, "20261024-sin-seguridad")
+    ctx = context_from_store(store, NO_SEC_SESSION)
     assert all(network.security is None for network in ctx.networks)
     fired = {rule.rule_id for rule in RULES for rule in rule.evaluate(ctx)}
     assert {"WIFI-OPEN", "WIFI-WEP", "WIFI-CLIENT-OPEN", "WIFI-WPS"} & fired == set()
     assert "WIFI-EVILTWIN" in fired  # esta no necesita seguridad
-    evaluate_session(store, replace(ctx, session_id="20261024-sin-seguridad"))
-    assert {f.rule_id for f in store.list_findings(session_id="20261024-sin-seguridad")} == fired
+    evaluate_session(store, replace(ctx, session_id=NO_SEC_SESSION))
+    assert {f.rule_id for f in store.list_findings(session_id=NO_SEC_SESSION)} == fired

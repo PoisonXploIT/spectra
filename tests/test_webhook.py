@@ -28,6 +28,8 @@ from m5wireless.models import Active, Finding, Session
 from m5wireless.report.findings_csv import CSV_COLUMNS, findings_csv
 
 T0 = datetime(2026, 10, 24, 9, 0, 0, tzinfo=UTC)
+# Identificador sintetico del fixture: no depende del dia de ejecucion.
+DEMO_SESSION = "20261024-demo"
 
 
 class StubClient:
@@ -54,7 +56,7 @@ class StubClient:
 
 def _session() -> Session:
     return Session(
-        id="20261024-demo",
+        id=DEMO_SESSION,
         nombre="Auditoria WiFi",
         cliente="Acme",
         operador="Sammi",
@@ -67,7 +69,7 @@ def _session() -> Session:
 def _finding(rule_id: str, severidad: str, bssid: str) -> Finding:
     return Finding(
         id=f"{rule_id}-abc",
-        session_id="20261024-demo",
+        session_id=DEMO_SESSION,
         rule_id=rule_id,
         rule_version=1,
         severidad=severidad,
@@ -139,7 +141,7 @@ def test_generic_payload_has_counts() -> None:
     ]
     payload = build_generic_payload("session.closed", _session(), findings, catalog_version=1)
     assert payload["event"] == "session.closed"
-    assert payload["session"]["id"] == "20261024-demo"
+    assert payload["session"]["id"] == DEMO_SESSION
     assert payload["counts"]["total"] == 2
     assert payload["counts"]["alta"] == 1
     assert payload["findings"][0]["rule_id"] == "WIFI-OPEN"
