@@ -468,11 +468,34 @@ def _cmd_session(args: argparse.Namespace) -> int:
     return 0
 
 
+def _seed_demo_artifacts(directory: Path) -> list[Path]:
+    """Copiar la captura de ejemplo a `artifacts/` antes de cerrar la sesion.
+
+    Sin artefactos, `close_session` no tiene nada que hashear y el informe dice
+    'Sin artefactos asociados' (D8). La captura es sintetica y viaja en el
+    paquete (src/m5wireless/data/demo_capture.pcap, generado por
+    scripts/build_demo_capture.py): SSID, BSSID y MAC inventados, sin datos de
+    terceros. Se copia ANTES del cierre para que `hash_artifacts` la registre
+    con SHA-256 y bytes en `hashes.json`.
+    """
+    import shutil
+
+    sample = Path(__file__).parent / "data" / "demo_capture.pcap"
+    if not sample.is_file():
+        return []
+    artifacts_dir = directory / "artifacts"
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    target = artifacts_dir / sample.name
+    shutil.copyfile(sample, target)
+    return [target]
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     """Demo reproducible: fixture sinteticos -> sesion -> cierre -> informe.
 
     Es lo que levanta `docker compose up`: deja una sesion cerrada con 5
-    hallazgos y su informe listo para descargar.
+    hallazgos, la captura de ejemplo hasheada en `hashes.json` y su informe
+    listo para descargar.
     """
     from dataclasses import replace
     from pathlib import Path as _Path
@@ -505,14 +528,20 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         ctx = replace(context_from_fixture(fixture), session_id=session.id)
         _persist_fixture(store, ctx)
         created = evaluate_session(store, context_from_store(store, session.id))
-        close_session(store, session.id, root=root)
+        # La evidencia se deja ANTES de cerrar: close_session hashea lo que hay
+        # en artifacts/ y lo registra en hashes.json (D8).
         directory = session_dir(root, session.id)
+        seeded = _seed_demo_artifacts(directory)
+        closed = close_session(store, session.id, root=root)
         for path in write_report(directory, build_context(store, session.id), ("md", "html")):
             print(f"escrito: {path}")
         csv_path = write_findings_csv(directory / "findings.csv", created)
         print(f"escrito: {csv_path}")
         print(f"sesion: {session.id}")
         print(f"hallazgos: {len(created)}")
+        for path in seeded:
+            print(f"artefacto de ejemplo: {path}")
+        print(f"artefactos hasheados: {len(closed.artifacts)}")
         if args.webhook:
             from .exporter.webhook import WebhookNotifier, resolve_webhook_config
 

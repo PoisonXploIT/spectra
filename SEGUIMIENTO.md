@@ -327,6 +327,34 @@ No se ha introducido ninguna fecha fija nueva: las unicas literales que quedan s
 `NOW`/`T0`/`GENERATED` (fixture) y los identificadores nombrados. Conteo real tras
 el cambio: 394 passed, 2 skipped; ruff y mypy --strict con exit 0.
 
+Cierre (2026-10-31, T-F3-01, cierra D8): la demo deja un artefacto real hasheado.
+Ficheros nuevos: `scripts/build_demo_capture.py` (builder determinista) y
+`src/m5wireless/data/demo_capture.pcap` (384 B, magic LE `d4c3b2a1`, linktype 105,
+5 frames: 3 beacons + 1 probe response + 1 EAPOL). Todo sintético: SSID
+`Spectra-Demo-WPA2`, `Spectra-Demo-Abierta` y uno oculto; BSSID/MAC
+`02:aa:bb:cc:dd:01`, `02:cc:dd:ee:ff:02`, `02:11:22:33:44:03`, `02:5e:1d:a6:e0:51`
+(primer octeto 02 = locally administered, sin OUI de fabricante); timestamps fijos
+(2026-05-28 00:26:40 UTC). `cli.py` añade `_seed_demo_artifacts(directory)` y
+`_cmd_demo` lo llama **antes** de `close_session`, con `directory = session_dir(root,
+session.id)` adelantado, para que `session.py:hash_artifacts` registre la captura como
+`Artifact` (nombre, ruta relativa POSIX, sha256, bytes) en `hashes.json`; el cierre
+imprime `artefactos hasheados: 1`. No hace falta tocar `pyproject.toml`: hatchling
+empaqueta todo `src/m5wireless`, y se comprueba con la wheel ya existente
+(`dist/m5stick_wireless_viewer-3.0.1-py3-none-any.whl` incluye
+`m5wireless/data/demo_scan.log`); el test `test_capture_is_packaged` verifica la
+presencia dentro del paquete instalado. Comprobado en disco el 2026-10-31:
+`python -m m5wireless.cli demo --db %TEMP%\f3.db --root %TEMP%\f3sessions` deja
+`artifacts/demo_capture.pcap` y en `hashes.json` la entrada
+`artifacts/demo_capture.pcap` con sha256
+`2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f` y 384 bytes; el
+informe (md y html) ya no contiene "Sin artefactos asociados" y `verify_evidence` da
+`ok: true`. Docs regenerados: `docs/ejemplo-informe/informe-ejemplo.md` y `.html`
+(tabla de artefactos con la captura). Suite: 459 passed, 2 skipped (7 tests nuevos en
+`tests/test_demo_artifacts.py`: empaquetado, determinismo del hash, parseo 802.11,
+identificadores sintéticos, hash+bytes en `hashes.json`, informe y `verify_evidence`);
+`ruff check src tests`, `ruff format --check` en los ficheros nuevos y
+`mypy --strict src/m5wireless` con exit 0.
+
 ---
 
 ## Estado actual

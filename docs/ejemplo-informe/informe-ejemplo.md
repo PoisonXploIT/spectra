@@ -9,17 +9,17 @@
 - Lugar: no declarado
 - Dispositivo: no declarado
 - Fuente: file
-- Periodo: 2026-10-31T14:07:23.547729+00:00 a 2026-10-31T14:07:23.675370+00:00
+- Periodo: 2026-10-31T14:23:34.049109+00:00 a 2026-10-31T14:23:34.187154+00:00
 - Estado de la sesion: cerrada
 - Aplicacion: Spectra 3.5.0
 - Catalogo de reglas: v1
-- Generado: 2026-10-31T14:07:23.679874+00:00
+- Generado: 2026-10-31T14:23:34.192662+00:00
 
 ## Resumen ejecutivo
 
-La sesion 'Demo de evaluacion' (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T14:07:23.547729+00:00 y 2026-10-31T14:07:23.675370+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
+La sesion 'Demo de evaluacion' (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T14:23:34.049109+00:00 y 2026-10-31T14:23:34.187154+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
 
-El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de 'Oficina-A' (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 2 comprobaciones no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.
+El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de 'Oficina-A' (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 1 comprobacion no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.
 
 | Severidad | Hallazgos |
 |---|---|
@@ -30,7 +30,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
 
 - Alcance declarado: no declarado
 - Metodo: captura pasiva de redes y clientes mediante firmware de auditoria; evaluacion con 5 categorias de severidad y un catalogo determinista de reglas (v1).
-- Redes observadas: 5; clientes observados: 2; observaciones: 37.
+- Redes observadas: 5; clientes observados: 2; observaciones: 111.
 
 ## Hallazgos
 
@@ -140,7 +140,6 @@ Las siguientes reglas del catalogo no se pudieron aplicar porque la sesion no ap
 | Regla | Motivo |
 |---|---|
 | `WIFI-WPS` | ningun parser de firmware entrega el flag WPS; no se puede afirmar que no exista |
-| `WIFI-CONFIG-DRIFT` | no hay sesiones cerradas anteriores con las que comparar |
 
 ## Metadatos sin declarar
 
@@ -160,12 +159,14 @@ Estos campos no se han declarado al crear la sesion. **Restan defendibilidad al 
 
 ## Integridad de la evidencia
 
-- Hash de la evidencia (JSON canonico): `14f0f47c63bb82b1f2c80b0db250dbc848b5235ca9b06089930d9de1b94c0d80`
+- Hash de la evidencia (JSON canonico): `ee030641c4812cfd045f2e08174b6f869e849355ab75b6e43faf261f7cba4dc5`
 
-Sin artefactos asociados a la sesion.
+| Artefacto | Bytes | SHA-256 |
+|---|---|---|
+| demo\_capture.pcap | 384 | `2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f` |
 
 ## Autoria
 
 - Elaborado por: Spectra (demo)
-- Fecha de generacion: 2026-10-31T14:07:23.679874+00:00
+- Fecha de generacion: 2026-10-31T14:23:34.192662+00:00
 
