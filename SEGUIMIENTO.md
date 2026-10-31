@@ -277,6 +277,26 @@ check src tests` y `mypy --strict src/m5wireless` con exit 0. Queda ASK_USER: el
 nombre del paquete de PyPI (publicar `spectra` y deprecar `m5stick-wireless-viewer`,
 o mantener el técnico) no se decide aquí.
 
+Cierre (2026-10-31, T-F2-04): el PDF entra en la cadena de custodia. No hace falta tocar
+`writer.py`: `register_report_hashes(directory, paths)` (línea ~30) ya recibe TODOS los
+formatos escritos por `write_report`, y `FORMATS = ("md", "html", "pdf")` hace que el
+`report.pdf` entre por el mismo camino que md y html — SHA-256, bytes y ruta relativa
+POSIX (`Path(...).relative_to(directory).as_posix()`); `hashes.json` no se hashea a sí
+mismo (referencia circular). Lo que faltaba era la cobertura de tests: se añaden en
+`tests/test_report.py` `_chromium_or_skip()`, `test_pdf_registered_with_real_hash_and_bytes`
+(el hash registrado coincide con el SHA-256 real del fichero y `bytes` con su tamaño; la
+portada se verifica con `verify_evidence` y `comprobados == 3`),
+`test_pdf_paths_are_relative_posix_and_self_hash_is_absent` (rutas relativas, sin barra
+invertida, sin `hashes.json` entre los artefactos) y
+`test_pdf_regenerated_updates_the_hash_and_verify_stays_coherent` (regenerar actualiza el
+hash y no duplica la entrada; manipular el PDF después lo detecta `verify_evidence` como
+`diferentes`). Comprobado en disco el 2026-10-31: `python -m m5wireless.cli report --session
+20261031-demo-de-evaluacion --fmt md,html,pdf --db data/ejemplo.db --root data/ejemplo-sessions`
+escribe `report.pdf` (160.247 bytes) y `hashes.json` queda con las tres entradas, la del PDF
+con sha256 `3f43e696897f8c77f33a65e28a7571d19542996db8fffff3667b460b25472729`; el cierre imprime
+`integridad: verificada (3 artefactos)`. Suite: 452 passed, 2 skipped; `ruff check src tests`
+y `mypy --strict src/m5wireless` con exit 0.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

@@ -702,6 +702,76 @@ def test_report_pdf_se_genera_con_chromium_headless(tmp_path: Path) -> None:
     assert "report.pdf" in recorded
 
 
+# --- T-F2-04: el PDF entra en la cadena de custodia (hashes.json con SHA-256 y bytes) ---
+
+
+def _chromium_or_skip() -> None:
+    """Saltar los tests de PDF si no hay navegador, sin ocultar el requisito."""
+    if find_chromium() is None:
+        pytest.skip(
+            "no hay chromium/edge en el sistema: instala Google Chrome o fija "
+            "M5W_CHROMIUM_PATH para generar el PDF"
+        )
+
+
+def test_pdf_registered_with_real_hash_and_bytes(tmp_path: Path) -> None:
+    """T-F2-04: `report.pdf` queda en `hashes.json` con su SHA-256 y sus bytes reales."""
+    _chromium_or_skip()
+    ctx = _context(
+        (
+            _finding("WIFI-OPEN", "critica", "Red abierta sin autenticacion", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WEP", "alta", "Red con WEP", "aa:bb:cc:dd:ee:01"),
+        )
+    )
+    write_report(tmp_path, ctx, ("md", "html", "pdf"))
+    hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
+    entries = {entry["ruta"]: entry for entry in hashes["artifacts"]}
+    assert "report.pdf" in entries
+    entry = entries["report.pdf"]
+    pdf = tmp_path / "report.pdf"
+    data = pdf.read_bytes()
+    assert entry["nombre"] == "report.pdf"
+    assert entry["sha256"] == hashlib.sha256(data).hexdigest()
+    assert entry["bytes"] == len(data) == pdf.stat().st_size
+    check = verify_evidence(tmp_path)
+    assert check["ok"] is True
+    assert check["comprobados"] == 3  # report.md, report.html, report.pdf
+
+
+def test_pdf_paths_are_relative_posix_and_self_hash_is_absent(tmp_path: Path) -> None:
+    """Las rutas registradas son relativas a la sesion en POSIX y `hashes.json` no se hashea."""
+    _chromium_or_skip()
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    write_report(tmp_path, ctx, ("html", "pdf"))
+    hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
+    rutas = [entry["ruta"] for entry in hashes["artifacts"]]
+    assert rutas == ["report.html", "report.pdf"]
+    for ruta in rutas:
+        assert not Path(ruta).is_absolute()
+        assert "\\" not in ruta
+        assert not ruta.startswith(str(tmp_path))
+    assert "hashes.json" not in rutas  # referencia circular: no se hashea a si mismo
+
+
+def test_pdf_regenerated_updates_the_hash_and_verify_stays_coherent(tmp_path: Path) -> None:
+    """Regenerar el PDF actualiza el hash; manipularlo después lo detecta `verify_evidence`."""
+    _chromium_or_skip()
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    write_report(tmp_path, ctx, ("pdf",))
+    first = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))["artifacts"][0]
+    assert first["ruta"] == "report.pdf"
+    assert verify_evidence(tmp_path)["ok"] is True
+    # Solo se pide el PDF: las entradas ya registradas no se pierden.
+    write_report(tmp_path, ctx, ("pdf",))
+    hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
+    assert len(hashes["artifacts"]) == 1
+    assert verify_evidence(tmp_path)["ok"] is True
+    (tmp_path / "report.pdf").write_bytes(b"%PDF\nmanipulado\n")
+    broken = verify_evidence(tmp_path)
+    assert broken["ok"] is False
+    assert broken["diferentes"] == ["report.pdf"]
+
+
 # --- T-F2-02: portada y branding configurable (M5W_BRAND_NAME / M5W_BRAND_LOGO) ---
 
 
