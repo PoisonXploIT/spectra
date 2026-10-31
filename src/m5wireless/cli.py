@@ -45,6 +45,7 @@ from .models import (
     ClientAssociated,
     Network,
     NetworkSeen,
+    Session,
     SourceType,
     utc_now,
 )
@@ -58,6 +59,61 @@ from .store.sqlite_store import SQLiteStore
 from .worker.collector import Collector
 
 logger = logging.getLogger(__name__)
+
+# Metadatos de defendibilidad de la sesion: sin ellos el informe no puede
+# acreditar quien, donde, con que hardware y sobre que alcance ha evaluado.
+METADATA_FIELDS: tuple[str, ...] = ("operador", "lugar", "alcance", "dispositivo")
+
+
+def _missing_metadata(session: Session) -> list[str]:
+    """Campos de defendibilidad que la sesion no declara."""
+    return [field for field in METADATA_FIELDS if not getattr(session, field, "").strip()]
+
+
+def _warn_missing_metadata(session: Session) -> None:
+    """Avisar en stderr de los metadatos vacios: no es un hueco silencioso."""
+    missing = _missing_metadata(session)
+    if missing:
+        print(
+            "aviso: metadatos sin declarar (" + ", ".join(missing) + "); el informe "
+            "pierde defendibilidad y los muestra como 'no declarado'",
+            file=sys.stderr,
+        )
+
+
+def _declare_metadata(
+    store: SQLiteStore, session_id: str, args: argparse.Namespace, root: str | Path
+) -> Session:
+    """Escribir en la sesion los metadatos declarados por la CLI.
+
+    Un argumento no pasado o vacio NO borra lo ya declarado: solo se anade lo
+    que el operador introduce en el comando. Se actualiza tambien el
+    `session.json` de la carpeta de la sesion, que es la evidencia portable: si
+    la sesion ya esta cerrada, `close_session` no vuelve a escribirla.
+    """
+    from .session import _session_payload, session_dir, write_json_atomic
+
+    session = store.get_session(session_id)
+    if session is None:
+        raise KeyError(f"sesion no encontrada: {session_id}")
+    merged = Session(
+        id=session.id,
+        nombre=session.nombre,
+        cliente=session.cliente,
+        operador=args.operador or session.operador,
+        lugar=args.lugar or session.lugar,
+        alcance=args.alcance or session.alcance,
+        dispositivo=args.dispositivo or session.dispositivo,
+        source=session.source,
+        inicio=session.inicio,
+        fin=session.fin,
+        estado=session.estado,
+        version_app=session.version_app,
+        artifacts=session.artifacts,
+    )
+    store.save_session(merged)
+    write_json_atomic(session_dir(root, session_id) / "session.json", _session_payload(merged))
+    return merged
 
 CSV_COLUMNS = (
     "timestamp",
@@ -286,10 +342,14 @@ def _cmd_report(args: argparse.Namespace) -> int:
     db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
     store = SQLiteStore(db)
     try:
+        # Los metadatos declarados en el comando se escriben antes de informar:
+        # si no se declaran, el informe lo dice en lugar de dejar un hueco.
+        _declare_metadata(store, args.session, args, args.root)
         evaluate_session(store, context_from_store(store, args.session))
         ctx = build_context(store, args.session)
     finally:
         store.close()
+    _warn_missing_metadata(ctx.session)
 
     formats = tuple(f.strip().lower() for f in args.fmt.split(",") if f.strip())
     directory = session_dir(args.root, args.session)
@@ -317,6 +377,7 @@ def _cmd_close(args: argparse.Namespace) -> int:
     root = args.root
     store = SQLiteStore(db)
     try:
+        _declare_metadata(store, args.session, args, root)
         evaluate_session(store, context_from_store(store, args.session))
         session = close_session(store, args.session, root=root)
         findings = store.list_findings(session_id=args.session)
@@ -367,6 +428,41 @@ def _cmd_export_findings(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_session(args: argparse.Namespace) -> int:
+    """Crear una sesion abierta y anotar sus metadatos de defendibilidad.
+
+    Los cuatro campos (operador, lugar, alcance, dispositivo) se piden en el
+    comando; si alguno queda vacio se avisa y el informe lo refleja como
+    'no declarado'.
+    """
+    from .session import create_session
+
+    db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
+    store = SQLiteStore(db)
+    try:
+        session = create_session(
+            store,
+            args.nombre,
+            root=args.root,
+            cliente=args.cliente,
+            operador=args.operador,
+            lugar=args.lugar,
+            alcance=args.alcance,
+            dispositivo=args.dispositivo,
+            source=args.source,
+            version_app=__version__,
+        )
+    finally:
+        store.close()
+    print(f"sesion: {session.id}")
+    print(f"metadatos: operador={session.operador or 'no declarado'}, "
+          f"lugar={session.lugar or 'no declarado'}, "
+          f"alcance={session.alcance or 'no declarado'}, "
+          f"dispositivo={session.dispositivo or 'no declarado'}")
+    _warn_missing_metadata(session)
+    return 0
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     """Demo reproducible: fixture sinteticos -> sesion -> cierre -> informe.
 
@@ -390,11 +486,15 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             store,
             "Demo de evaluacion",
             root=root,
-            cliente="Cliente demo",
-            operador="m5wireless",
+            cliente=args.cliente,
+            operador=args.operador or "m5wireless",
+            lugar=args.lugar,
+            alcance=args.alcance,
+            dispositivo=args.dispositivo,
             source="file",
             version_app=__version__,
         )
+        _warn_missing_metadata(session)
         # El fixture se parsea una sola vez; lo que se evalua y lo que se informa
         # sale del store, que es la unica fuente de verdad de la sesion.
         ctx = replace(context_from_fixture(fixture), session_id=session.id)
@@ -776,6 +876,30 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_session_metadata_args(parser: argparse.ArgumentParser) -> None:
+    """Anadir los cuatro metadatos de defendibilidad a un subcomando de sesion.
+
+    Sin ellos la sesion se crea con huecos silenciosos: el informe no puede
+    decir quien, donde, con que dispositivo y sobre que alcance se ha evaluado.
+    """
+    parser.add_argument("--operador", default="", help="tecnico que realiza la evaluacion")
+    parser.add_argument(
+        "--lugar",
+        default="",
+        help="lugar de la evaluacion (oficina, planta, domicilio)",
+    )
+    parser.add_argument(
+        "--alcance",
+        default="",
+        help="alcance declarado: que redes o sistemas se evaluan",
+    )
+    parser.add_argument(
+        "--dispositivo",
+        default="",
+        help="dispositivo de captura (p. ej. M5StickC Plus2, ESP32 con Bruce)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="m5wireless",
@@ -884,6 +1008,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     snap_p.set_defaults(func=_cmd_snapshot)
 
+    session_p = subparsers.add_parser(
+        "session",
+        help="crear una sesion de evaluacion con sus metadatos (operador, lugar, alcance, dispositivo)",
+    )
+    session_p.add_argument("--nombre", required=True, help="nombre de la sesion")
+    session_p.add_argument("--cliente", default="", help="cliente de la evaluacion")
+    _add_session_metadata_args(session_p)
+    session_p.add_argument(
+        "--source",
+        choices=("file", "serial", "sdcard", "bruce", "bruce-web"),
+        default="file",
+        help="fuente de datos de la sesion",
+    )
+    session_p.add_argument("--root", default="data/sessions", help="carpeta de sesiones")
+    session_p.add_argument(
+        "--db", default=None, help="SQLite (por defecto M5W_DB_PATH o m5wireless.db)"
+    )
+    session_p.set_defaults(func=_cmd_session)
+
     report_p = subparsers.add_parser(
         "report", help="generar el informe (Markdown/HTML) y la evidencia de una sesion"
     )
@@ -897,6 +1040,7 @@ def build_parser() -> argparse.ArgumentParser:
     report_p.add_argument(
         "--db", default=None, help="SQLite de la sesion (por defecto M5W_DB_PATH o m5wireless.db)"
     )
+    _add_session_metadata_args(report_p)
     report_p.set_defaults(func=_cmd_report)
 
     close_p = subparsers.add_parser(
@@ -915,6 +1059,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("generic", "discord"),
         help="formato del payload (se autodetecta para Discord)",
     )
+    _add_session_metadata_args(close_p)
     close_p.set_defaults(func=_cmd_close)
 
     findings_p = subparsers.add_parser("findings", help="exportar hallazgos a CSV")
@@ -935,6 +1080,8 @@ def build_parser() -> argparse.ArgumentParser:
     demo_p.add_argument("--serve", action="store_true", help="arrancar el dashboard tras la demo")
     demo_p.add_argument("--host", default="127.0.0.1")
     demo_p.add_argument("--port", type=int, default=8000)
+    demo_p.add_argument("--cliente", default="Cliente demo", help="nombre del cliente de la demo")
+    _add_session_metadata_args(demo_p)
     demo_p.set_defaults(func=_cmd_demo)
 
     deliver_p = subparsers.add_parser(

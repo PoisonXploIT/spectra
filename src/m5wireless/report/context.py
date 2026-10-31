@@ -40,6 +40,7 @@ class ReportContext:
     generated_at: datetime
     previous_sessions: int = 0
     gaps: tuple[dict[str, str], ...] = ()
+    metadata_gaps: tuple[dict[str, str], ...] = ()
 
     def ordered_findings(self) -> tuple[Finding, ...]:
         """Hallazgos en orden determinista, independientemente del orden de entrada."""
@@ -53,6 +54,31 @@ class ReportContext:
 
     def open_findings(self) -> list[Finding]:
         return [f for f in self.ordered_findings() if f.estado == "abierto"]
+
+
+def _metadata_gaps(session: Session) -> tuple[dict[str, str], ...]:
+    """Metadatos de defendibilidad que la sesion no declara.
+
+    Un informe sin operador, lugar, alcance o dispositivo no se puede sostener
+    ante el cliente: quien, donde, con que hardware y sobre que alcance se ha
+    evaluado. La ausencia se escribe, no se calla.
+    """
+    motivo = {
+        "operador": "no se indica quien ha realizado la evaluacion: el informe no se puede atribuir",
+        "lugar": "no se indica donde se ha evaluado: no se puede reproducir ni acotar el entorno",
+        "alcance": "no se declara el alcance: el cliente no sabe que se ha evaluado y que no",
+        "dispositivo": "no se indica con que dispositivo se ha capturado: la evidencia no es verificable",
+    }
+    gaps: list[dict[str, str]] = []
+    for field in ("operador", "lugar", "alcance", "dispositivo"):
+        if not getattr(session, field, "").strip():
+            gaps.append(
+                {
+                    "rule_id": f"META-{field.upper()}",
+                    "motivo": f"campo '{field}' no declarado: {motivo[field]}",
+                }
+            )
+    return tuple(gaps)
 
 
 def _data_gaps(
@@ -124,4 +150,5 @@ def build_context(
         generated_at=generated_at or utc_now(),
         previous_sessions=previous_sessions,
         gaps=_data_gaps(networks, {f.rule_id for f in findings}, previous_sessions),
+        metadata_gaps=_metadata_gaps(session),
     )

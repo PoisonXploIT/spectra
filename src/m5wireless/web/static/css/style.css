@@ -1682,6 +1682,13 @@ tr.skeleton-row td {
   outline-offset: 2px;
 }
 
+.metadata-hint {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin: 0;
+}
+
 .session-actions {
   display: flex;
   gap: 8px;

@@ -20,8 +20,8 @@ Flujo real con hardware o con un log:
 
 ```bash
 m5wireless run --source serial --port COM3      # captura y dashboard
-# en /evaluacion: crear sesion (nombre, cliente, lugar, alcance) y pulsar
-# "Cerrar y evaluar": se aplica el catalogo, se generan los hallazgos y el
+# en /evaluacion: crear sesion (nombre, cliente, operador, lugar, alcance, dispositivo) y
+# pulsar "Cerrar y evaluar": se aplica el catalogo, se generan los hallazgos y el
 # informe. Cada hallazgo se tria (abierto / aceptado / falso positivo /
 # corregido) y se descarga en Markdown o HTML.
 ```
@@ -29,6 +29,8 @@ m5wireless run --source serial --port COM3      # captura y dashboard
 Sin interfaz:
 
 ```bash
+m5wireless session --nombre "Auditoria WiFi" --operador Sammi --lugar "Planta 2" \
+  --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2"
 m5wireless close --session 20261024-demo --csv hallazgos.csv
 m5wireless report --session 20261024-demo --fmt md,html
 m5wireless findings --session 20261024-demo --output hallazgos.csv

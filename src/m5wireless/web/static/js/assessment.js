@@ -78,6 +78,8 @@ function renderSession(session) {
     session.nombre,
     session.cliente || "sin cliente",
     session.operador || "sin operador",
+    session.lugar || "sin lugar",
+    session.dispositivo || "sin dispositivo",
     session.source,
     `inicio ${formatDateTime(session.inicio)}`,
     session.fin ? `fin ${formatDateTime(session.fin)}` : "en curso",
@@ -118,11 +120,19 @@ async function createSession(event) {
     operador: $("session-operador").value.trim(),
     lugar: $("session-lugar").value.trim(),
     alcance: $("session-alcance").value.trim(),
+    dispositivo: $("session-dispositivo").value.trim(),
     source: $("session-source").value,
   };
   if (!payload.nombre) {
     toast("El nombre de la sesion es obligatorio", "warn");
     return;
+  }
+  const missing = ["operador", "lugar", "alcance", "dispositivo"].filter((key) => !payload[key]);
+  if (missing.length) {
+    toast(
+      `Metadatos sin declarar (${missing.join(", ")}): el informe los reflejará como "no declarado" y pierde defendibilidad`,
+      "warn",
+    );
   }
   try {
     const session = await api("/api/sessions", { method: "POST", body: JSON.stringify(payload) });

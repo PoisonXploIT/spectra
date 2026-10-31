@@ -65,6 +65,19 @@ def test_assessment_js_is_served(client: TestClient) -> None:
     assert "/api/sessions" in res.text
 
 
+def test_assessment_form_declares_the_four_metadata_fields() -> None:
+    """T-F1-03: el formulario de /evaluacion pide operador, lugar, alcance y dispositivo."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    for field in ("operador", "lugar", "alcance", "dispositivo"):
+        assert f'id="session-{field}"' in text, field
+        assert f'name="{field}"' in text, field
+    assert "defendibilidad" in text
+    js = ASSESSMENT_JS.read_text(encoding="utf-8")
+    for field in ("operador", "lugar", "alcance", "dispositivo"):
+        assert f'$("session-{field}")' in js, field
+    assert "Metadatos sin declarar" in js
+
+
 def test_assessment_template_has_no_duplicate_ids() -> None:
     ids = re.findall(r'id="([^"]+)"', TEMPLATE.read_text(encoding="utf-8"))
     duplicates = {item for item in ids if ids.count(item) > 1}

@@ -116,6 +116,27 @@ escribe `- Aplicacion: m5wireless 3.5.0` en `report.md` (antes decia "sin versio
 `test_session_records_app_version_when_not_passed` y la asercion de la version en el informe
 de la demo); ruff y mypy --strict exit 0. Commit 4145f20.
 
+Cierre (2026-10-31, T-F1-03): los metadatos de defendibilidad se piden al crear la
+sesion y el informe no deja huecos silenciosos. `cli.py` anade el helper
+`_add_session_metadata_args` (`--operador`, `--lugar`, `--alcance`, `--dispositivo`) a
+`demo`, `report`, `close` y al nuevo subcomando `session` (`m5wireless session --nombre ...
+--cliente ... --operador ... --lugar ... --alcance ... --dispositivo ... --source ...`);
+`_declare_metadata` escribe los metadatos en el store y en `session.json` de la carpeta de
+la sesion (un argumento vacio no borra lo ya declarado) y `_warn_missing_metadata` avisa en
+stderr de los campos sin declarar. `report/context.py` anade `metadata_gaps` al
+`ReportContext` con `_metadata_gaps(session)`; `report/markdown.py` y `report/html.py`
+renderizan la seccion "Metadatos sin declarar" con el aviso de que restan defendibilidad y
+escriben "no declarado" (antes "no indicado") en los campos vacios. En la UI, el formulario
+de `/evaluacion` gana el campo **Dispositivo** y una nota visible sobre los cuatro metadatos;
+`assessment.js` envia `dispositivo`, muestra lugar y dispositivo en la meta de la sesion y
+avisa por toast si falta alguno; `style.css` define `.metadata-hint`. Comprobado en disco el
+2026-10-31: `pytest tests/test_web_assessment.py tests/test_sessions_api.py tests/test_cli.py
+tests/test_report.py -q` = 73 passed; suite completa 408 passed, 2 skipped; ruff y
+mypy --strict exit 0. Tests nuevos: demo con metadatos (el informe refleja los valores),
+demo sin metadatos (aviso en stderr y seccion de metadatos en el informe), subcomando
+`session`, `close` con metadatos, huecos META-* en el informe y ausencia de aviso cuando
+estan declarados, alta por API con los cuatro campos y campo Dispositivo en la plantilla.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

@@ -105,6 +105,40 @@ def test_patch_session_metadata(client: TestClient) -> None:
     assert client.patch(f"/api/sessions/{created['id']}", json={}).status_code == 200
 
 
+def test_create_session_accepts_the_four_metadata_fields(client: TestClient) -> None:
+    """T-F1-03: alta de sesion con operador, lugar, alcance y dispositivo desde /evaluacion."""
+    res = client.post(
+        "/api/sessions",
+        json={
+            "nombre": "Auditoria planta",
+            "operador": "Sammi",
+            "lugar": "Planta 2",
+            "alcance": "Redes del piso 2",
+            "dispositivo": "M5StickC Plus2",
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["operador"] == "Sammi"
+    assert body["lugar"] == "Planta 2"
+    assert body["alcance"] == "Redes del piso 2"
+    assert body["dispositivo"] == "M5StickC Plus2"
+
+
+def test_undeclared_metadata_is_reported_not_silenced(client: TestClient) -> None:
+    """Un campo vacio aparece como 'no declarado' con aviso de defendibilidad."""
+    created = client.post("/api/sessions", json={"nombre": "Sin metadatos"}).json()
+    client.post(f"/api/sessions/{created['id']}/close")
+    report = client.get(f"/api/sessions/{created['id']}/report?fmt=md").text
+    assert "Metadatos sin declarar" in report
+    assert "defendibilidad" in report
+    assert "Operador: no declarado" in report
+    assert "META-DISPOSITIVO" in report
+    html = client.get(f"/api/sessions/{created['id']}/report?fmt=html").text
+    assert "Metadatos sin declarar" in html
+    assert "defendibilidad" in html
+
+
 def test_close_session_evaluates_rules_and_writes_report(client: TestClient, tmp_path) -> None:
     created = client.post("/api/sessions", json={"nombre": "Demo", "operador": "Sammi"}).json()
     session_id = created["id"]

@@ -89,6 +89,9 @@ def render_html(ctx: ReportContext) -> str:
         "<div class='meta'>",
         (
             f"Sesion {_esc(session.id)} | cliente {_esc(session.cliente) or 'interno'} | "
+            f"operador {_esc(session.operador) or 'no declarado'} | "
+            f"lugar {_esc(session.lugar) or 'no declarado'} | "
+            f"dispositivo {_esc(session.dispositivo) or 'no declarado'} | "
             f"periodo {_esc(session.inicio.isoformat())} a "
             f"{_esc(session.fin.isoformat()) if session.fin else 'abierto'} | "
             f"catalogo de reglas v{ctx.catalog_version} | generado {ctx.generated_at.isoformat()}"
@@ -202,6 +205,21 @@ def render_html(ctx: ReportContext) -> str:
             )
         out.append("</table>")
 
+    if ctx.metadata_gaps:
+        out.append("<h2>Metadatos sin declarar</h2>")
+        out.append(
+            "<p class='gap-note'>Estos campos no se han declarado al crear la sesion. "
+            "<strong>Restan defendibilidad al informe</strong>: sin ellos no se puede "
+            "acreditar quien ha evaluado, donde, con que dispositivo y sobre que alcance.</p>"
+        )
+        out.append("<table><tr><th>Campo</th><th>Situacion</th></tr>")
+        for gap in ctx.metadata_gaps:
+            out.append(
+                f"<tr><td><code>{_esc(gap['rule_id'])}</code></td>"
+                f"<td>{_esc(gap['motivo'])}</td></tr>"
+            )
+        out.append("</table>")
+
     out.extend(
         [
             "<h2>Limitaciones</h2>",
@@ -229,7 +247,7 @@ def render_html(ctx: ReportContext) -> str:
         [
             "<h2>Autoria</h2>",
             (
-                f"<p>Elaborado por {_esc(session.operador) or 'no indicado'}. "
+                f"<p>Elaborado por {_esc(session.operador) or 'no declarado'}. "
                 f"Fecha de generacion: {ctx.generated_at.isoformat()}.</p>"
             ),
             "</body>",

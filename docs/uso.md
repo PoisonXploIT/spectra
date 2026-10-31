@@ -17,7 +17,10 @@ cuatro bloques: **Sesion**, **Contadores**, **Hallazgos** e **Informe**.
 
 Flujo de triaje (menos de 5 minutos en una sesion de laboratorio):
 
-1. Rellenar nombre, cliente, operador, lugar y alcance; pulsar **Crear sesion**.
+1. Rellenar nombre, cliente, operador, lugar, alcance y dispositivo; pulsar
+   **Crear sesion**. Los cuatro metadatos (operador, lugar, alcance, dispositivo) son de
+   defendibilidad: si se dejan vacios, el informe los escribe como "no declarado" y avisa
+   de que restan solidez a la evaluacion.
 2. Ver observaciones en `/` (Redes) o importar un pcap con **Importar**.
 3. Pulsar **Cerrar y evaluar**: se ejecutan las 10 reglas del catalogo, se
    escriben `report.md`, `report.html` y `evidence.json`.
@@ -40,6 +43,8 @@ es lo primero que se ve; el detalle se consulta bajo demanda.
 ## CLI
 
 ```bash
+m5wireless session --nombre "Auditoria WiFi" --cliente Acme --operador Sammi \
+  --lugar "Planta 2" --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2"
 m5wireless report --session 20261024-demo --fmt md,html
 m5wireless close --session 20261024-demo --csv hallazgos.csv
 m5wireless findings --session 20261024-demo --output hallazgos.csv

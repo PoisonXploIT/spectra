@@ -297,6 +297,161 @@ def test_demo_cli_creates_session_with_five_findings(
     assert "sin version" not in report
 
 
+def test_demo_cli_declares_metadata_in_the_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """T-F1-03: `m5wireless demo` admite operador, lugar, alcance y dispositivo."""
+    db = tmp_path / "demo.db"
+    root = tmp_path / "sessions"
+    rc = cli.main(
+        [
+            "demo",
+            "--db",
+            str(db),
+            "--root",
+            str(root),
+            "--cliente",
+            "Acme SL",
+            "--operador",
+            "Sammi",
+            "--lugar",
+            "Planta 3",
+            "--alcance",
+            "Redes autorizadas del piso 2",
+            "--dispositivo",
+            "M5StickC Plus2",
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "aviso: metadatos sin declarar" not in captured.err
+    session_id = next(
+        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+    )
+    payload = json.loads((root / session_id / "session.json").read_text(encoding="utf-8"))
+    assert payload["operador"] == "Sammi"
+    assert payload["lugar"] == "Planta 3"
+    assert payload["alcance"] == "Redes autorizadas del piso 2"
+    assert payload["dispositivo"] == "M5StickC Plus2"
+    report = (root / session_id / "report.md").read_text(encoding="utf-8")
+    assert "Operador: Sammi" in report
+    assert "Lugar: Planta 3" in report
+    assert "Dispositivo: M5StickC Plus2" in report
+    assert "Alcance declarado: Redes autorizadas del piso 2" in report
+    assert "Metadatos sin declarar" not in report
+
+
+def test_demo_cli_without_metadata_warns_and_says_no_declarado(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """T-F1-03: un hueco de metadatos se avisa y se escribe, no se calla."""
+    db = tmp_path / "demo.db"
+    root = tmp_path / "sessions"
+    rc = cli.main(["demo", "--db", str(db), "--root", str(root)])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "aviso: metadatos sin declarar" in captured.err
+    session_id = next(
+        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+    )
+    report = (root / session_id / "report.md").read_text(encoding="utf-8")
+    assert "Metadatos sin declarar" in report
+    assert "defendibilidad" in report
+    assert "Lugar: no declarado" in report
+    assert "Dispositivo: no declarado" in report
+    html = (root / session_id / "report.html").read_text(encoding="utf-8")
+    assert "Metadatos sin declarar" in html
+    assert "defendibilidad" in html
+
+
+def test_session_subcommand_creates_session_with_metadata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """T-F1-03: `m5wireless session` crea la sesion con sus cuatro metadatos."""
+    db = tmp_path / "ses.db"
+    root = tmp_path / "sessions"
+    rc = cli.main(
+        [
+            "session",
+            "--nombre",
+            "Auditoria WiFi",
+            "--db",
+            str(db),
+            "--root",
+            str(root),
+            "--cliente",
+            "Acme",
+            "--operador",
+            "Sammi",
+            "--lugar",
+            "Oficina",
+            "--alcance",
+            "2,4 GHz del laboratorio",
+            "--dispositivo",
+            "Bruce ESP32",
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    session_id = next(
+        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+    )
+    payload = json.loads((root / session_id / "session.json").read_text(encoding="utf-8"))
+    assert payload["estado"] == "abierta"
+    assert payload["operador"] == "Sammi"
+    assert payload["lugar"] == "Oficina"
+    assert payload["alcance"] == "2,4 GHz del laboratorio"
+    assert payload["dispositivo"] == "Bruce ESP32"
+    assert "aviso: metadatos sin declarar" not in captured.err
+
+
+def test_session_subcommand_warns_when_metadata_is_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "ses.db"
+    root = tmp_path / "sessions"
+    rc = cli.main(["session", "--nombre", "Suelta", "--db", str(db), "--root", str(root)])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "aviso: metadatos sin declarar" in captured.err
+    assert "no declarado" in captured.out
+
+
+def test_close_cli_declares_metadata_before_closing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """T-F1-03: los metadatos pasados en `close` se escriben en la sesion y en el informe."""
+    db = tmp_path / "demo.db"
+    root = tmp_path / "sessions"
+    cli.main(["demo", "--db", str(db), "--root", str(root)])
+    capsys.readouterr()
+    session_id = next(
+        (root / name).name for name in sorted(p.name for p in root.iterdir() if p.is_dir())
+    )
+    rc = cli.main(
+        [
+            "close",
+            "--session",
+            session_id,
+            "--db",
+            str(db),
+            "--root",
+            str(root),
+            "--lugar",
+            "Planta 2",
+            "--dispositivo",
+            "M5StickC",
+        ]
+    )
+    assert rc == 0
+    payload = json.loads((root / session_id / "session.json").read_text(encoding="utf-8"))
+    assert payload["lugar"] == "Planta 2"
+    assert payload["dispositivo"] == "M5StickC"
+    report = (root / session_id / "report.md").read_text(encoding="utf-8")
+    assert "Lugar: Planta 2" in report
+    assert "META-LUGAR" not in report
+
+
 def test_close_cli_writes_csv_and_reports_integrity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

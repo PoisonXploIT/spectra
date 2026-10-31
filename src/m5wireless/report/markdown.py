@@ -53,9 +53,9 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append("")
     lines.append(f"- Sesion: `{session.id}`")
     lines.append(f"- Cliente: {_esc(session.cliente) or 'interno'}")
-    lines.append(f"- Operador: {_esc(session.operador) or 'no indicado'}")
-    lines.append(f"- Lugar: {_esc(session.lugar) or 'no indicado'}")
-    lines.append(f"- Dispositivo: {_esc(session.dispositivo) or 'no indicado'}")
+    lines.append(f"- Operador: {_esc(session.operador) or 'no declarado'}")
+    lines.append(f"- Lugar: {_esc(session.lugar) or 'no declarado'}")
+    lines.append(f"- Dispositivo: {_esc(session.dispositivo) or 'no declarado'}")
     lines.append(f"- Fuente: {session.source}")
     lines.append(f"- Periodo: {_dt(session.inicio)} a {_dt(session.fin)}")
     lines.append(f"- Estado de la sesion: {session.estado}")
@@ -177,6 +177,22 @@ def render_markdown(ctx: ReportContext) -> str:
             lines.append(f"| `{gap['rule_id']}` | {_esc(gap['motivo'])} |")
         lines.append("")
 
+    # Metadatos sin declarar: el informe lo dice, no deja un hueco silencioso.
+    if ctx.metadata_gaps:
+        lines.append("## Metadatos sin declarar")
+        lines.append("")
+        lines.append(
+            "Estos campos no se han declarado al crear la sesion. **Restan defendibilidad "
+            "al informe**: sin ellos no se puede acreditar quien ha evaluado, donde, con "
+            "que dispositivo y sobre que alcance."
+        )
+        lines.append("")
+        lines.append("| Campo | Situacion |")
+        lines.append("|---|---|")
+        for gap in ctx.metadata_gaps:
+            lines.append(f"| `{gap['rule_id']}` | {_esc(gap['motivo'])} |")
+        lines.append("")
+
     # Limitaciones
     lines.append("## Limitaciones")
     lines.append("")
@@ -208,7 +224,7 @@ def render_markdown(ctx: ReportContext) -> str:
     # Autoria
     lines.append("## Autoria")
     lines.append("")
-    lines.append(f"- Elaborado por: {_esc(session.operador) or 'no indicado'}")
+    lines.append(f"- Elaborado por: {_esc(session.operador) or 'no declarado'}")
     lines.append(f"- Fecha de generacion: {ctx.generated_at.isoformat()}")
     lines.append("")
 

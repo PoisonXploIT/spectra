@@ -238,6 +238,49 @@ def test_verify_evidence_detects_missing_and_unregistered_files(tmp_path: Path) 
     assert result["sin_hash"] == ["artifacts/b.log"]
 
 
+def test_undeclared_metadata_is_a_gap_not_a_hole(tmp_path: Path) -> None:
+    """T-F1-03: si un metadato no se declara, el informe lo dice y avisa."""
+    from m5wireless.store import SQLiteStore
+
+    root = tmp_path / "sessions"
+    store = SQLiteStore(tmp_path / "meta.db")
+    create_session(store, "Sin metadatos", root=root, inicio=T0)
+    ctx = build_context(store, "20261024-sin-metadatos")
+    store.close()
+    assert len(ctx.metadata_gaps) == 4
+    md = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "Metadatos sin declarar" in md
+    assert "defendibilidad" in md
+    assert "Operador: no declarado" in md
+    assert "Metadatos sin declarar" in html
+    assert "defendibilidad" in html
+
+
+def test_declared_metadata_leaves_no_gap_section(tmp_path: Path) -> None:
+    """T-F1-03: con los cuatro campos declarados no hay aviso en el informe."""
+    from m5wireless.store import SQLiteStore
+
+    root = tmp_path / "sessions"
+    store = SQLiteStore(tmp_path / "meta2.db")
+    session = create_session(
+        store,
+        "Con metadatos",
+        root=root,
+        inicio=T0,
+        operador="Sammi",
+        lugar="Oficina",
+        alcance="Redes autorizadas",
+        dispositivo="M5StickC Plus2",
+    )
+    ctx = build_context(store, session.id)
+    store.close()
+    assert ctx.metadata_gaps == ()
+    md = render_markdown(ctx)
+    assert "Metadatos sin declarar" not in md
+    assert "Dispositivo: M5StickC Plus2" in md
+
+
 def test_report_cli_writes_files_for_the_demo_session(tmp_path: Path) -> None:
     from dataclasses import replace
 
