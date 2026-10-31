@@ -102,6 +102,20 @@ hallazgos; ya no aparece "Sin redes registradas". Suite: 396 passed, 2 skipped (
 nuevos: merge de security/wps en ambos stores y anexo del informe de la demo); ruff y
 mypy --strict con exit 0.
 
+Cierre (2026-10-31, T-F1-02, cierra D4): se anota la version real de la aplicacion en
+toda sesion. `grep -rn "create_session(" src/` da cuatro rutas de creacion: `cli.py:389`
+(`_cmd_demo`), `session.py:85` (`create_session`) y `session.py:192` (`get_live_session`),
+mas `web/api.py:718` (POST `/api/sessions`, ya pasaba `version_app=__version__`). Cambios:
+`cli.py:_cmd_demo` pasa `version_app=__version__`; `web/api.py` importa `__version__` arriba
+y lo pasa a `get_live_session(store, root=root, version_app=__version__)`; `session.py`
+`create_session` usa `version_app or __version__` como respaldo, de forma que ninguna ruta
+( tests, worker, scripts) deja el campo vacio por omision. Comprobado en disco el 2026-10-31:
+`python -m m5wireless.cli demo --db %TEMP%\f1bchecksessions2.db --root %TEMP%\f1bchecksessions2`
+escribe `- Aplicacion: m5wireless 3.5.0` en `report.md` (antes decia "sin version") y
+`session.json` guarda `"version_app": "3.5.0"`. Suite: 398 passed, 2 skipped (2 tests nuevos:
+`test_session_records_app_version_when_not_passed` y la asercion de la version en el informe
+de la demo); ruff y mypy --strict exit 0. Commit 4145f20.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
