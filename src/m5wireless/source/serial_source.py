@@ -132,6 +132,11 @@ class SerialSource(AbstractSource):
         self._queue: asyncio.Queue[Any] | None = None
         self._state = "esperando"
         self._last_port: str | None = port
+        # Handle del puerto abierto: lo escribe el hilo lector y lo usa
+        # `send_line`. Sin lock, la reconexion podria cerrar el handle mientras
+        # la consola escribe (T-F6-01, S2.1).
+        self._handle: Any | None = None
+        self._write_lock = threading.Lock()
 
     # ---- API publica ----
     def status(self) -> dict[str, object]:
@@ -178,6 +183,25 @@ class SerialSource(AbstractSource):
             # stop() corre en el mismo loop que start(): put directo.
             self._queue.put_nowait(_SENTINEL)
 
+    def send_line(self, text: str) -> None:
+        """Enviar un comando al dispositivo (T-F6-01, S2.1).
+
+        Marauder/Bruce esperan terminadores CRLF: se escribe `texto\r\n`, nunca
+        solo `\n`. Lanza `RuntimeError` si no hay conexion (puerto cerrado, aun
+        no abierto o caido a mitad de sesion) y `RuntimeError` con el detalle si
+        la escritura falla.
+        """
+        with self._write_lock:
+            handle = self._handle
+            if handle is None:
+                raise RuntimeError("no hay conexion serial")
+            try:
+                handle.write(text.encode("utf-8") + b"\r\n")
+                if hasattr(handle, "flush"):
+                    handle.flush()
+            except Exception as exc:
+                raise RuntimeError(f"no se pudo escribir en el puerto serial: {exc}") from exc
+
     # ---- internos (inyectables para tests sin hardware) ----
     def _open_port(self) -> Any:
         """Abre el puerto real. Inyectable en tests con un transporte falso."""
@@ -192,6 +216,8 @@ class SerialSource(AbstractSource):
         handle: Any = None
         try:
             handle = self._open_port()
+            with self._write_lock:
+                self._handle = handle
             self._state = "conectado"
             while self._running:
                 raw: bytes = handle.readline()  # b'' en timeout/sin datos.
@@ -208,6 +234,8 @@ class SerialSource(AbstractSource):
             self._state = "reconectando"
             logger.exception("error en lectura serial; se reintentara")
         finally:
+            with self._write_lock:
+                self._handle = None
             if handle is not None:
                 try:
                     handle.close()

@@ -32,3 +32,13 @@ class AbstractSource(ABC):
         Implementacion por defecto minima; las fuentes concretas lo amplian.
         """
         return {"state": "desconocido"}
+
+    def send_line(self, text: str) -> None:
+        """Enviar una linea de comando a la fuente, si la fuente es interactiva.
+
+        Solo las fuentes con un canal de escritura (la serial: Marauder, Bruce,
+        M5StickC) lo implementan. El resto de fuentes (archivo, SD, WebUI) son
+        pasivas y lanzan `NotImplementedError`: la consola de la UI deshabilita
+        la entrada en ese caso.
+        """
+        raise NotImplementedError("esta fuente no admite comandos")

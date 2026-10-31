@@ -762,6 +762,58 @@ td.time {
   color: var(--rssi-mid);
 }
 
+/* Consola serial interactiva (T-F6-01, S2.3): eco del comando enviado. */
+.console-line .console-cmd {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.console-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.console-send input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.console-send input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Estado deshabilitado legible: no solo gris, tambien el hint explica el motivo. */
+.console-send input:disabled {
+  color: var(--text-faint);
+  background: var(--panel-2);
+  border-color: var(--border);
+}
+
+.console-send .btn:disabled {
+  color: var(--text-faint);
+  background: var(--panel-2);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+
+.console-send .mini {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  min-width: 0;
+}
+
 /* badge de lineas en espera mientras la consola esta pausada */
 #console-pending {
   padding: 0 7px;

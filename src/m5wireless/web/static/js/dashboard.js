@@ -51,6 +51,11 @@
   const consoleSearchCountEl = $("console-search-count");
   const followBtn = $("console-follow");
   const followLabel = $("console-follow-label");
+  // Consola serial interactiva (T-F6-01, S2.3): solo activa con fuente serial.
+  const serialForm = $("serial-form");
+  const serialInput = $("serial-input");
+  const serialSendBtn = $("serial-send");
+  const serialHint = $("serial-hint");
 
   // ---- utilidades ----
 
@@ -152,6 +157,7 @@
     network_seen: "txt-net",
     client_associated: "txt-client",
     status: "txt-status",
+    cmd: "console-cmd",
   };
 
   function appendConsoleLine(entry) {
@@ -291,6 +297,38 @@
         showToast("No se pudo copiar: permiso denegado", "warn");
       }
     });
+
+    // Consola serial interactiva (T-F6-01, S2.3): enviar comandos al dispositivo.
+    if (serialForm) {
+      serialForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = (serialInput.value || "").trim().slice(0, 200);
+        if (!text) return;
+        const now = new Date().toISOString();
+        try {
+          // Same-origin: la cookie m5w_ui via sola; no se inventan cabeceras de token.
+          const res = await fetch("/api/serial/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            const detail = data && data.detail ? data.detail : `error ${res.status}`;
+            appendConsoleLine({ ts: now, type: "status", text: `error: ${detail}` });
+            showToast(`No se pudo enviar el comando: ${detail}`, "warn");
+            return;
+          }
+          appendConsoleLine({ ts: now, type: "cmd", text: `> ${data.echo}` });
+          serialInput.value = "";
+          announce("comando enviado");
+        } catch (err) {
+          // Un fallo de red o del endpoint no corta el EventSource ni vacia la consola.
+          appendConsoleLine({ ts: now, type: "status", text: `error: no se pudo enviar (${err.message})` });
+          showToast(`No se pudo enviar el comando: ${err.message}`, "warn");
+        }
+      });
+    }
   }
 
   // ---- tabla: render completo e incremental ----
@@ -747,6 +785,18 @@
 
   // ---- estado de conexion (polling ligero) + stats del pipeline (C4) ----
 
+  // Habilitar o no la entrada de comandos segun la fuente activa.
+  function setSerialEnabled(enabled, reason) {
+    if (!serialInput || !serialSendBtn) return;
+    serialInput.disabled = !enabled;
+    serialSendBtn.disabled = !enabled;
+    serialInput.title = enabled ? "Comando para el dispositivo (Enter para enviar)" : reason;
+    serialSendBtn.title = enabled ? "Enviar el comando al dispositivo" : reason;
+    serialHint.textContent = enabled
+      ? "fuente serial: escribe un comando y pulsa Enviar"
+      : reason;
+  }
+
   async function refreshConnStatus() {
     let data;
     try {
@@ -754,12 +804,14 @@
     } catch (_err) {
       connStatusEl.textContent = "fuente: sin datos";
       connStatusEl.className = "status status-offline";
+      setSerialEnabled(false, "no se pudo consultar la fuente");
       showToast("No se pudo consultar el estado de la fuente", "warn");
       return;
     }
     if (!data.source || !data.state) {
       connStatusEl.textContent = "fuente: —";
       connStatusEl.className = "status status-offline";
+      setSerialEnabled(false, "no hay fuente activa");
       return;
     }
     const bits = [];
@@ -774,6 +826,9 @@
     connStatusEl.textContent = `fuente: ${bits.join(" · ")}`;
     connStatusEl.title = connStatusEl.textContent;
     connStatusEl.className = `status ${ok ? "status-online" : "status-warn"}`;
+    // La consola solo funciona con una fuente serial conectada; con file/demo
+    // o SD la entrada queda deshabilitada y el motivo se lee en el hint.
+    setSerialEnabled(data.source === "serial", `la consola de comandos no esta disponible con fuente ${data.source}`);
   }
 
   // Stats del collector expuestos por /api/health (lineas/eventos/errores).

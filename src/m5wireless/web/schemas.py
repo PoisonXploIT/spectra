@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..models import (
     Client,
@@ -342,6 +342,17 @@ class ConsoleLine(BaseModel):
 
 class ConsoleResponse(BaseModel):
     lines: list[ConsoleLine]
+
+
+class SerialSendRequest(BaseModel):
+    """Comando para la consola serial (T-F6-01, S2.2). 200 caracteres max."""
+
+    text: str = Field(min_length=1, max_length=200)
+
+
+class SerialSendResponse(BaseModel):
+    ok: bool
+    echo: str
 
 
 # ---- builders dominio -> esquema ----

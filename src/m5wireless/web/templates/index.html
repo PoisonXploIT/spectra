@@ -166,6 +166,12 @@
         </div>
         <div id="console" class="console" role="region" aria-label="Consola de eventos en vivo"
              tabindex="0" aria-live="off"></div>
+        <form id="serial-form" class="console-send">
+          <input id="serial-input" type="text" maxlength="200" autocomplete="off" spellcheck="false"
+                 placeholder="scanap · sniff · help" aria-label="Comando para el dispositivo" disabled>
+          <button id="serial-send" type="submit" class="btn btn-sm" disabled>Enviar</button>
+          <span id="serial-hint" class="mini">solo disponible con fuente serial</span>
+        </form>
         <p class="console-note" id="console-note">Filtros de la tabla se guardan en la URL (<code>?ssid=</code>, <code>?ch=</code>) y en el navegador: se recuperan al recargar.</p>
       </section>
 

@@ -650,6 +650,21 @@ local (`web/static/fonts/`, 3 ficheros, `OFL.txt`), tres `@font-face`, `--brand`
 exit 0; `mypy --strict src/m5wireless` exit 0 (62 ficheros). Test nuevo:
 `test_tagline_moves_from_topbar_to_footer_with_version`.
 
+Bloque 2 (2026-10-31, T-F6-01 S2.1-S2.4): consola serial interactiva. `send_line(text)` en
+`AbstractSource` (lanza `NotImplementedError`), handle guardado con `threading.Lock` en
+`SerialSource._handle` y limpiado en el `finally` de `_reader`; escribe `texto\r\n` (CRLF, nunca
+solo `\n`) y lanza `RuntimeError` sin conexion. `Collector.source` expone la fuente. Nuevo
+`POST /api/serial/send` sincrono (`SerialSendRequest` con `max_length=200`, saneado de controles
+salvo `\r`/`\n`, 409 sin fuente serial, 503 sin conexion, 400 comando vacio, eco `{"ok": true,
+"echo": ...}`); la autenticacion 401/403 la sigue dando el middleware de `web/security.py`. En la
+UI, `#serial-form` con `#serial-input` (maxlength 200) y `#serial-send` deshabilitados por defecto,
+habilitados solo si `/api/status` reporta `source === "serial"`; el eco se pinta como
+`.console-cmd` con prefijo `> ` y los errores se pintan en la consola sin cortar el `EventSource`.
+Tests nuevos: 6 en `test_serial_source.py` (CRLF, sin conexion, handle a None tras stop, fallo de
+escritura, fuente no serial) y 7 en `test_api.py` (200/409/503/400/422/401/403 y endpoint no async),
+1 en `test_web_ui.py`. Gates: `pytest -q` 503 passed y 2 skipped; `ruff check src tests` exit 0;
+`mypy --strict src/m5wireless` exit 0.
+
 ---
 
 ## Estado actual

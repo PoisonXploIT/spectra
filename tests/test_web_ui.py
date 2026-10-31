@@ -72,6 +72,28 @@ def test_tagline_moves_from_topbar_to_footer_with_version(client: TestClient) ->
         assert 'class="footer-version">v' + __version__ in body, f"{path} no muestra la version"
 
 
+def test_root_page_has_serial_console_input_disabled_by_default(client: TestClient) -> None:
+    """T-F6-01 S2.3: la consola de comandos existe y viene deshabilitada.
+
+    `dashboard.js` la habilita solo si `/api/status` reporta fuente serial; en la
+    demo (fuente file) el input y el boton siguen deshabilitados.
+    """
+    body = client.get("/").text
+    assert 'id="serial-form"' in body
+    assert 'id="serial-input"' in body
+    assert 'id="serial-send"' in body
+    assert 'maxlength="200"' in body
+    assert 'id="serial-input" type="text" maxlength="200"' in body
+    assert body.count('disabled') >= 2
+    assert 'id="serial-hint"' in body
+    js = client.get("/static/js/dashboard.js").text
+    assert "/api/serial/send" in js
+    assert 'data.source === "serial"' in js
+    css = client.get("/static/css/style.css").text
+    assert ".console-send" in css
+    assert ".console-cmd" in css
+
+
 def test_root_head_positioning_is_assessment_not_dashboard(client: TestClient) -> None:
     """T-F4-03: el <title> y la meta description de / se posicionan como consola.
 

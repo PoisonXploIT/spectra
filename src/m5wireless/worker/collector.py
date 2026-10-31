@@ -50,6 +50,12 @@ class Collector:
     def source_type(self) -> SourceType:
         return self._source_type
 
+    @property
+    def source(self) -> AbstractSource:
+        """La fuente activa (T-F6-01, S2.1): la consola serial la necesita para
+        enviar comandos; el resto de fuentes son pasivas."""
+        return self._source
+
     def observe(self, callback: Callable[[ObservationEvent], None]) -> None:
         """Registra un observador de eventos en vivo (p. ej. el hub SSE o el
         exporter Splunk HEC).

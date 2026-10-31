@@ -7,6 +7,7 @@ import hashlib
 import http.server
 import json
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -810,10 +811,16 @@ def test_verify_passes_with_intact_demo_evidence_in_tmp_path(
     Ademas la carpeta de la sesion esta bajo tmp_path, no bajo data/: la prueba
     no escribe en la evidencia real del usuario.
     """
+    inicio = time.time()
     session_id, root = _demo_session(tmp_path)
     directory = root / session_id
     assert directory.is_relative_to(tmp_path), "la sesion de la demo se escribio fuera de tmp_path"
-    assert not (Path("data") / "sessions" / session_id).exists(), "la demo escribio en data/"
+    # El id de la demo lleva la fecha del dia, asi que puede existir ya una carpeta
+    # homonima creada por un servidor o una demo real de hoy (data/sessions). Lo que
+    # este test debe garantizar es que ESTA ejecucion no la ha tocado: si existe,
+    # su mtime es anterior al arranque del test.
+    real = Path("data") / "sessions" / session_id
+    assert not real.exists() or real.stat().st_mtime < inicio, "la demo escribio en data/"
     rc = cli.main(["verify", str(directory)])
     out = capsys.readouterr().out
     assert rc == 0, out

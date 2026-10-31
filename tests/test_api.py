@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
-from web_auth import TEST_TOKEN, auth_client
+from web_auth import LOCAL_BASE_URL, TEST_TOKEN, auth_client
 
 from m5wireless.parser.registry import get_parser
 from m5wireless.source.file_source import FileSource
@@ -301,3 +301,96 @@ def test_channel_distribution(client: TestClient) -> None:
     assert res.status_code == 200
     # Claves de objeto JSON son strings.
     assert res.json() == {"channels": {"1": 1, "6": 1, "11": 1}}
+
+
+# ---- consola serial interactiva (T-F6-01, S2.2) ----
+
+
+class _FakeSerialSource:
+    """Fuente serial falsa que registra lo que se escribe (CRLF incluido)."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.written: list[bytes] = []
+        self._fail = fail
+
+    def send_line(self, text: str) -> None:
+        if self._fail:
+            raise RuntimeError("no hay conexion serial")
+        self.written.append(text.encode("utf-8") + b"\r\n")
+
+    def status(self) -> dict[str, object]:
+        return {"state": "conectado", "port": "COM9", "baudrate": 115200}
+
+
+def _serial_client(fail: bool = False) -> tuple[TestClient, _FakeSerialSource]:
+    source = _FakeSerialSource(fail=fail)
+    app = create_app(MemoryStore(), session_token=TEST_TOKEN)
+    app.state.collector = Collector(source, get_parser("auto"), MemoryStore(), source_type="serial")
+    return auth_client(app), source
+
+
+def test_serial_send_echoes_command_with_crlf() -> None:
+    """200 con fuente serial: el eco coincide con el comando y se escribe CRLF."""
+    client, source = _serial_client()
+    res = client.post("/api/serial/send", json={"text": "scanap"})
+    assert res.status_code == 200
+    assert res.json() == {"ok": True, "echo": "scanap"}
+    assert source.written == [b"scanap\r\n"]
+
+
+def test_serial_send_409_with_file_source(client: TestClient) -> None:
+    """El collector del fixture usa fuente `file`: la consola no esta disponible."""
+    res = client.post("/api/serial/send", json={"text": "scanap"})
+    assert res.status_code == 409
+    assert "fuente serial" in res.json()["detail"]
+
+
+def test_serial_send_503_when_port_is_down() -> None:
+    """Fuente serial declarada pero sin conexion: 503, no 409."""
+    client, _source = _serial_client(fail=True)
+    res = client.post("/api/serial/send", json={"text": "scanap"})
+    assert res.status_code == 503
+    assert "no esta conectada" in res.json()["detail"]
+
+
+def test_serial_send_400_when_command_sanitizes_to_empty() -> None:
+    """Un comando de solo caracteres de control queda vacio tras el saneado."""
+    client, source = _serial_client()
+    res = client.post("/api/serial/send", json={"text": "\x00\x01\x02"})
+    assert res.status_code == 400
+    assert source.written == []
+
+
+def test_serial_send_sanitizes_control_chars_and_truncates() -> None:
+    """Se conservan \r y \n, se eliminan los demas controles y se limita a 200."""
+    client, source = _serial_client()
+    res = client.post("/api/serial/send", json={"text": "  scan\x07ap  "})
+    assert res.status_code == 200
+    assert res.json()["echo"] == "scanap"
+    assert source.written == [b"scanap\r\n"]
+    long = "a" * 300
+    res2 = client.post("/api/serial/send", json={"text": long})
+    assert res2.status_code == 422  # el schema pone el limite duro (max_length 200)
+    exact = "a" * 200
+    res3 = client.post("/api/serial/send", json={"text": exact})
+    assert res3.status_code == 200
+    assert len(res3.json()["echo"]) == 200
+
+
+def test_serial_send_requires_session_and_loopback_host() -> None:
+    """401 sin sesion y 403 con Host ajeno: los da el middleware existente."""
+    app = create_app(MemoryStore(), session_token=TEST_TOKEN)
+    unauthenticated = TestClient(app, base_url=LOCAL_BASE_URL)
+    res = unauthenticated.post("/api/serial/send", json={"text": "scanap"})
+    assert res.status_code == 401
+    foreign = TestClient(app, base_url=LOCAL_BASE_URL, headers={"Host": "evil.example"})
+    assert foreign.post("/api/serial/send", json={"text": "scanap"}).status_code == 403
+
+
+def test_serial_send_is_not_async_def() -> None:
+    """La escritura serial es bloqueante: el endpoint es sincrono (threadpool)."""
+    import inspect
+
+    from m5wireless.web.api import serial_send
+
+    assert not inspect.iscoroutinefunction(serial_send)

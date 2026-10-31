@@ -66,6 +66,8 @@ from .schemas import (
     NetworkDetail,
     NetworkListResponse,
     ReportResponse,
+    SerialSendRequest,
+    SerialSendResponse,
     SessionCreate,
     SessionListResponse,
     SessionRead,
@@ -680,6 +682,45 @@ def console(
     """Ultimas N lineas del historico (con `raw_line`), de la mas antigua a la
     mas reciente. Alimenta el panel de consola serial del dashboard."""
     return ConsoleResponse(lines=[console_line(r) for r in store.get_recent_observations(limit)])
+
+
+# ---- consola serial interactiva (T-F6-01, S2.2) ----
+
+_MAX_COMMAND_CHARS = 200
+
+
+def _sanitize_command(text: str) -> str:
+    """Quitar caracteres de control salvo \r y \n, truncar y recortar.
+
+    El `maxlength` del input es una comodidad de UI; el limite real lo pone el
+    servidor (un cliente puede POSTear lo que quiera).
+    """
+    cleaned = "".join(ch for ch in text if ch in ("\r", "\n") or (ch >= " " and ch != "\x7f"))
+    return cleaned[:_MAX_COMMAND_CHARS].strip()
+
+
+@router.post("/api/serial/send", response_model=SerialSendResponse)
+def serial_send(body: SerialSendRequest, request: Request) -> SerialSendResponse:
+    """Enviar un comando al dispositivo serial (Marauder/Bruce/M5StickC).
+
+    Sincrono a proposito: la escritura serial es bloqueante y FastAPI la mueve al
+    threadpool; declararlo `async` bloquearia el loop. La autenticacion (401/403)
+    la aplica el middleware de `web/security.py`; aqui no se inventa ninguna.
+
+    Codigos: 409 si la fuente no es serial, 503 si el puerto no esta conectado,
+    400 si el comando queda vacio tras el saneado.
+    """
+    collector = getattr(request.app.state, "collector", None)
+    if not isinstance(collector, Collector) or collector.source_type != "serial":
+        raise HTTPException(409, "la consola serial solo esta disponible con fuente serial")
+    text = _sanitize_command(body.text)
+    if not text:
+        raise HTTPException(400, "comando vacio")
+    try:
+        collector.source.send_line(text)
+    except (RuntimeError, NotImplementedError) as exc:
+        raise HTTPException(503, "la fuente serial no esta conectada") from exc
+    return SerialSendResponse(ok=True, echo=text)
 
 
 # ---- stats ----
