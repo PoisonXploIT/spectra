@@ -28,6 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .models import Artifact, Finding, Session, SessionSource, make_session_id, utc_now
 from .store import AbstractStore
 
@@ -110,7 +111,9 @@ def create_session(
         source=source,
         inicio=start,
         estado="abierta",
-        version_app=version_app,
+        # Ninguna sesion se queda sin version: si el llamador no la pasa,
+        # se anota la de la aplicacion en ejecución (D4).
+        version_app=version_app or __version__,
     )
     store.save_session(session)
     directory = session_dir(root, session.id)

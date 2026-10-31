@@ -393,6 +393,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             cliente="Cliente demo",
             operador="m5wireless",
             source="file",
+            version_app=__version__,
         )
         # El fixture se parsea una sola vez; lo que se evalua y lo que se informa
         # sale del store, que es la unica fuente de verdad de la sesion.

@@ -290,6 +290,12 @@ def test_demo_cli_creates_session_with_five_findings(
     ):
         assert bssid in report
 
+    # D4: el informe lleva la version real de la aplicacion, no "sin version".
+    from m5wireless import __version__
+
+    assert f"Aplicacion: m5wireless {__version__}" in report
+    assert "sin version" not in report
+
 
 def test_close_cli_writes_csv_and_reports_integrity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

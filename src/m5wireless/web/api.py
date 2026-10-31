@@ -25,6 +25,7 @@ from typing import cast
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 
+from .. import __version__
 from ..findings.engine import context_from_store, evaluate_session
 from ..findings.registry import CATALOG_VERSION
 from ..models import (
@@ -699,7 +700,7 @@ def list_sessions(
     root: Path = Depends(get_sessions_root),
     estado: str | None = Query(None, description="abierta | cerrada"),
 ) -> SessionListResponse:
-    live = get_live_session(store, root=root)
+    live = get_live_session(store, root=root, version_app=__version__)
     return SessionListResponse(
         sessions=[session_read(s) for s in store.list_sessions(estado=estado)],
         live=session_read(live),
@@ -712,7 +713,6 @@ def create_session_endpoint(
     store: AbstractStore = Depends(get_store),
     root: Path = Depends(get_sessions_root),
 ) -> SessionRead:
-    from .. import __version__
     from ..session import create_session
 
     session = create_session(

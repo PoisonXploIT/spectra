@@ -146,6 +146,18 @@ def test_live_session_is_implicit_and_reusable(store: AbstractStore, root: Path)
     assert len(store.list_sessions()) == 1
 
 
+def test_session_records_app_version_when_not_passed(store: AbstractStore, root: Path) -> None:
+    """D4: ninguna ruta de creacion deja `version_app` vacio por omision."""
+    from m5wireless import __version__
+
+    explicit = create_session(store, "Explicita", root=root, inicio=NOW, version_app="3.5.0")
+    implicit = create_session(store, "Implicita", root=root, inicio=NOW)
+    live = get_live_session(store, root=root)
+    assert explicit.version_app == "3.5.0"
+    assert implicit.version_app == __version__
+    assert live.version_app == __version__
+
+
 # --------------------------------------------------------------------------
 # Hallazgos
 # --------------------------------------------------------------------------
