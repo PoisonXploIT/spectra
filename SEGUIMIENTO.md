@@ -665,6 +665,36 @@ escritura, fuente no serial) y 7 en `test_api.py` (200/409/503/400/422/401/403 y
 1 en `test_web_ui.py`. Gates: `pytest -q` 503 passed y 2 skipped; `ruff check src tests` exit 0;
 `mypy --strict src/m5wireless` exit 0.
 
+Bloque 3 (2026-10-31, T-F6-01 S3.1-S3.4): graficos y impacto en el informe. Nuevo
+`report/charts.py` con `severity_bars`, `channel_histogram` y `findings_by_rule` (SVG inline,
+`role="img"`, `aria-label`, `title`, `viewBox`, sin script ni recursos externos, `html.escape`,
+determinista y vacio sin datos) y `SEVERITY_COLORS` (critica `#e5534b`, alta `#d9822b`, media
+`#d9a021`, baja `#4c8dff`, info `#8490a0`), espejo de `--sev-*` de `style.css`. `report/html.py`
+inserta los `figure.chart` con `figcaption` en Resumen ejecutivo y Anexo tecnico; `report/markdown.py`
+publica tablas equivalentes (sin SVG). Nuevo `report/impact.py` determinista con `SEVERITY_MEANING`,
+`SEVERITY_IMPACT` y `RULE_IMPACT` para las 10 `rule_id` del catalogo mas fallback, y la linea
+`Impacto:` en cada hallazgo de HTML y Markdown. Demo: 4 `<svg>` en `report.html`, 0 en `report.md`,
+5 lineas `Impacto:`; `docs/ejemplo-informe` regenerado. Tests nuevos en `tests/test_charts.py`.
+Gates: `pytest -q` 515 passed y 2 skipped; ruff y mypy --strict exit 0.
+
+Bloque 4 (2026-10-31, T-F6-01 S4.1-S4.4): refinamiento oscuro. `--sev-*` definidas en `:root` y
+usadas en contadores y bordes de hallazgos de `/evaluacion`; cero hex literales fuera de `:root`
+(comprobado con test nuevo, comentarios excluidos). Cabecera: marca a la izquierda, chips de estado
+(`#conn-status`, `#sse-status`, `#session-status`, `#detail-state`) junto a ella y navegacion a la
+derecha (`margin-left: auto`), conservando ids y `aria-live`. Tablas: `td.num` a la derecha con
+`tabular-nums`, cebra en redes/evidencia/detalle y foco visible en `.sort-btn`. Tarjetas, contadores
+y hallazgos comparten la escala de radios y sombras; `h1` de cabecera y `h2` de panel usan
+`--brand`. Se anade el contador `critica` (antes no existia) y se alinea la columna de bytes de la
+evidencia. Gates: `pytest -q` 519 passed y 2 skipped; ruff y mypy --strict exit 0; `scripts/a11y_gate.py`
+0 violaciones `serious`/`critical` en `/` y `/evaluacion` y 0 desbordamientos a 390 px (scrollWidth 375).
+
+S5 (2026-10-31, T-F6-01 S5.1): prueba de humo en el puerto libre 8091 (el 8000 del usuario sigue
+dando 200 y no se toca). `/` responde 200 con title `Spectra`, `brand-mark` en la cabecera, tagline
+solo en el pie con `v4.0.0` y cero referencias a dominios de fuentes; `/evaluacion` 200 con
+`#serial-input` y `#serial-send` deshabilitados (fuente demo); `@font-face` = 3. Informe de la demo
+sintetica en carpeta temporal: 4 `<svg>` en `report.html`, 0 en `report.md`, 5 `Impacto:` y 33 filas
+de tabla en Markdown; `report.pdf` generado (178 KB). Proceso cerrado al terminar.
+
 ---
 
 ## Estado actual
