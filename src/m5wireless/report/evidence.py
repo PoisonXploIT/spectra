@@ -8,6 +8,7 @@ sistema operativo.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -50,6 +51,21 @@ def build_evidence(ctx: ReportContext) -> dict[str, Any]:
         "clients": [asdict(c) for c in ctx.clients],
         "artifacts": [asdict(a) for a in ctx.session.artifacts],
     }
+
+
+def canonical_evidence_json(ctx: ReportContext) -> str:
+    """Evidencia normalizada (claves ordenadas, sin espacios de más): estable y hashable.
+
+    Es la forma canónica usada para el hash de la portada. No depende del orden de
+    las claves ni del formato de escritura, de modo que el hash de la portada y el de
+    la evidencia entregada se calculan sobre los mismos datos.
+    """
+    return json.dumps(build_evidence(ctx), sort_keys=True, ensure_ascii=False, default=str)
+
+
+def evidence_sha256(ctx: ReportContext) -> str:
+    """SHA-256 de la evidencia de la sesión, calculado desde el contexto."""
+    return hashlib.sha256(canonical_evidence_json(ctx).encode("utf-8")).hexdigest()
 
 
 def write_evidence(session_dir: Path, ctx: ReportContext) -> Path:

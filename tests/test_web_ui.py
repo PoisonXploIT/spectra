@@ -49,6 +49,27 @@ def test_root_serves_dashboard_with_empty_store() -> None:
     assert 'id="networks-table"' in res.text
 
 
+def test_header_applies_the_configured_brand(client: TestClient, monkeypatch) -> None:
+    """T-F2-02: M5W_BRAND_NAME cambia la cabecera de la UI sin tocar codigo."""
+    monkeypatch.setenv("M5W_BRAND_NAME", "Acme Security Labs")
+    for path in ("/", "/evaluacion"):
+        body = client.get(path).text
+        assert "Acme Security Labs" in body
+        assert "{{brand_name}}" not in body
+        assert "{{brand_logo}}" not in body
+
+
+def test_header_keeps_the_default_brand_when_nothing_is_configured(
+    client: TestClient, monkeypatch
+) -> None:
+    """Sin variables de marca, la cabecera sigue siendo la de siempre (sobria)."""
+    monkeypatch.delenv("M5W_BRAND_NAME", raising=False)
+    monkeypatch.delenv("M5W_BRAND_LOGO", raising=False)
+    body = client.get("/").text
+    assert "m5wireless" in body
+    assert 'class="brand-mark"' in body
+
+
 def test_static_assets_served(client: TestClient) -> None:
     css = client.get("/static/css/style.css")
     assert css.status_code == 200

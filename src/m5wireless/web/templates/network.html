@@ -8,7 +8,7 @@
       name="description"
       content="Detalle de red: clientes asociados, historico de observaciones y evolucion de RSSI."
     />
-    <title>m5wireless — detalle de red</title>
+    <title>{{brand_name}} — detalle de red</title>
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
     <link rel="mask-icon" href="/static/mask-icon.svg" color="#4c8dff" />
@@ -19,14 +19,8 @@
     <header class="topbar">
       <nav class="breadcrumb" aria-label="Migas de pan">
         <a class="back-link" href="/" title="Volver al dashboard">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
-              <path d="M6 19a10 10 0 0 1 20 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
-              <path d="M10.5 19a5.5 5.5 0 0 1 11 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.6" />
-              <circle cx="16" cy="21" r="2.4" fill="#3fb950" />
-            </svg>
-          </span>
-          m5wireless
+          {{brand_logo}}
+          {{brand_name}}
         </a>
         <span class="crumb-sep" aria-hidden="true">/</span>
         <span id="crumb-ssid" class="crumb-current">red</span>

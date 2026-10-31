@@ -20,15 +20,16 @@
 from __future__ import annotations
 
 import asyncio
+import html
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
+from ..brand import brand_name, logo_html
 from ..store.base import AbstractStore
 from .api import router as api_router
 from .security import (
@@ -51,6 +52,21 @@ _STATIC_DIR = _WEB_DIR / "static"
 _INDEX_HTML = _WEB_DIR / "templates" / "index.html"
 _NETWORK_HTML = _WEB_DIR / "templates" / "network.html"
 _ASSESSMENT_HTML = _WEB_DIR / "templates" / "assessment.html"
+
+# Marca de la cabecera (T-F2-02): `{{brand_name}}` y `{{brand_logo}}` se sustituyen
+# al servir la pagina, de modo que cambiar M5W_BRAND_NAME o M5W_BRAND_LOGO afecta
+# a la UI sin tocar codigo ni regenerar nada.
+_BRAND_PLACEHOLDER_NAME = "{{brand_name}}"
+_BRAND_PLACEHOLDER_LOGO = "{{brand_logo}}"
+
+
+def _render_page(path: Path) -> Response:
+    """Servir una plantilla con la marca aplicada (nombre y logo configurados)."""
+    text = path.read_text(encoding="utf-8")
+    rendered = text.replace(
+        _BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True)
+    ).replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20))
+    return Response(content=rendered, media_type="text/html")
 
 # Rutas cuyo contenido cambia entre versiones del paquete: sin `Cache-Control`
 # el navegador aplica heuristic caching y puede servir CSS/JS viejo tras
@@ -176,18 +192,18 @@ def create_app(
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
-    def root() -> FileResponse:
+    def root() -> Response:
         """Dashboard (Fase 4): HTML + assets, sin build step; siembra la cookie."""
-        return FileResponse(_INDEX_HTML, media_type="text/html")
+        return _render_page(_INDEX_HTML)
 
     @app.get("/network", include_in_schema=False)
-    def network() -> FileResponse:
+    def network() -> Response:
         """Vista de detalle de red (clientes, historico, evolucion RSSI)."""
-        return FileResponse(_NETWORK_HTML, media_type="text/html")
+        return _render_page(_NETWORK_HTML)
 
     @app.get("/evaluacion", include_in_schema=False)
-    def assessment() -> FileResponse:
+    def assessment() -> Response:
         """Consola de evaluacion: sesiones, hallazgos, triaje e informe (Paso 5)."""
-        return FileResponse(_ASSESSMENT_HTML, media_type="text/html")
+        return _render_page(_ASSESSMENT_HTML)
 
     return app

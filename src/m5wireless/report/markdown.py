@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ..brand import brand_name
 from ..models import Finding
 from .context import (
     SEVERITY_LABEL,
@@ -18,6 +19,7 @@ from .context import (
     executive_narrative,
     observed_counts,
 )
+from .evidence import evidence_sha256
 
 
 def _dt(value: datetime | None) -> str:
@@ -55,9 +57,11 @@ def render_markdown(ctx: ReportContext) -> str:
     ordered = ctx.ordered_findings()
     lines: list[str] = []
 
-    # Portada
+    # Portada: marca, operador, cliente, fecha y version (T-F2-02).
+    # La marca sale de M5W_BRAND_NAME; no se inventa nada.
     lines.append(f"# Informe de evaluacion WiFi: {_esc(session.nombre)}")
     lines.append("")
+    lines.append(f"- Marca: {_esc(brand_name())}")
     lines.append(f"- Sesion: `{session.id}`")
     lines.append(f"- Cliente: {_esc(session.cliente) or 'interno'}")
     lines.append(f"- Operador: {_esc(session.operador) or 'no declarado'}")
@@ -232,6 +236,8 @@ def render_markdown(ctx: ReportContext) -> str:
 
     # Integridad
     lines.append("## Integridad de la evidencia")
+    lines.append("")
+    lines.append(f"- Hash de la evidencia (JSON canonico): `{evidence_sha256(ctx)}`")
     lines.append("")
     if session.artifacts:
         lines.append("| Artefacto | Bytes | SHA-256 |")

@@ -8,7 +8,7 @@ PDF se imprime con chromium headless (T-F2-01) y solo si se pide.
 from __future__ import annotations
 
 from .context import ReportContext, build_context
-from .evidence import build_evidence, verify_evidence, write_evidence
+from .evidence import build_evidence, evidence_sha256, verify_evidence, write_evidence
 from .findings_csv import CSV_COLUMNS, findings_csv, write_findings_csv
 from .html import render_html
 from .markdown import render_markdown
@@ -23,6 +23,7 @@ __all__ = [
     "ReportContext",
     "build_context",
     "build_evidence",
+    "evidence_sha256",
     "find_chromium",
     "findings_csv",
     "render_html",

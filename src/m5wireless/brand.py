@@ -1,0 +1,106 @@
+"""Marca configurable del informe y de la interfaz (T-F2-02).
+
+Todo lo que identifica visualmente al informe y a la UI se cambia por
+variables de entorno, sin tocar codigo:
+
+- `M5W_BRAND_NAME`: nombre de la marca que aparece en la portada del informe y
+  en la cabecera de la UI. Defecto: `m5wireless`.
+- `M5W_BRAND_LOGO`: ruta a un fichero de imagen (png, jpg, jpeg, webp, gif o
+  svg) o una data URI `data:image/...`. Si no se fija, o el fichero no existe,
+  se usa el emblema SVG embebido (sobrio, sin dependencias externas).
+
+El logo se incrusta como data URI: el informe HTML sigue autocontenido (sin
+CDN ni recursos externos) y la UI carga la imagen desde la propia respuesta, lo
+que cumple la CSP declarada en `web/security.py` (`img-src 'self' data:`).
+
+Ningun valor se inventa: si la variable no esta fijada, se usa el defecto y la
+portada lo refleja tal cual.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+import os
+from pathlib import Path
+
+ENV_NAME = "M5W_BRAND_NAME"
+ENV_LOGO = "M5W_BRAND_LOGO"
+DEFAULT_BRAND_NAME = "m5wireless"
+
+# Limite practico: un logo de portada no debe inflar el informe. Un SVG de
+# varias decenas de KB cabe; un PNG de 500 KB ya es un aviso de configuracion.
+MAX_LOGO_BYTES = 512_000
+
+_MIME_BY_SUFFIX: dict[str, str] = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".svg": "image/svg+xml",
+}
+
+# Emblema por defecto: ondas de radio y un punto de estado. Sin fuentes, sin
+# imágenes externas, sin color de marca: se adapta al texto circundante.
+DEFAULT_LOGO_SVG = (
+    '<svg class="brand-mark" width="{size}" height="{size}" viewBox="0 0 32 32" '
+    'fill="none" aria-hidden="true">'
+    '<path d="M6 19a10 10 0 0 1 20 0" stroke="currentColor" stroke-width="2.6" '
+    'stroke-linecap="round"/>'
+    '<path d="M10.5 19a5.5 5.5 0 0 1 11 0" stroke="currentColor" stroke-width="2.6" '
+    'stroke-linecap="round" opacity="0.6"/>'
+    '<circle cx="16" cy="21" r="2.4" fill="#3fb950"/>'
+    "</svg>"
+)
+
+
+def brand_name() -> str:
+    """Nombre de la marca: `M5W_BRAND_NAME` o el defecto sobrio."""
+    raw = os.environ.get(ENV_NAME, "").strip()
+    return raw or DEFAULT_BRAND_NAME
+
+
+def brand_logo_src() -> str | None:
+    """Data URI del logo configurado, o None si no hay logo (se usa el emblema).
+
+    Acepta una data URI ya formada o una ruta de fichero. Un fichero inexistente
+    o de un tipo no admitido no rompe el informe: devuelve None y la portada
+    cae al emblema por defecto.
+    """
+    raw = os.environ.get(ENV_LOGO, "").strip()
+    if not raw:
+        return None
+    if raw.startswith("data:image/"):
+        return raw
+    path = Path(raw).expanduser()
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    if not data or len(data) > MAX_LOGO_BYTES:
+        return None
+    mime = _MIME_BY_SUFFIX.get(path.suffix.lower())
+    if mime is None:
+        return None
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def logo_html(size: int = 44) -> str:
+    """HTML del logo, ya escapado y listo para insertar en la portada o la UI.
+
+    Con logo configurado: `<img>` con data URI. Sin logo: el emblema SVG
+    embebido. En ambos casos el resultado es autocontenido.
+    """
+    src = brand_logo_src()
+    name = html.escape(brand_name(), quote=True)
+    if src is not None:
+        return (
+            f'<img class="brand-logo" src="{html.escape(src, quote=True)}" '
+            f'alt="logo de {name}" width="{size}" height="{size}" />'
+        )
+    return DEFAULT_LOGO_SVG.format(size=size)
+
+
+def brand_is_default() -> bool:
+    """True si no se ha configurado ninguna marca (nombre y logo por defecto)."""
+    return brand_name() == DEFAULT_BRAND_NAME and brand_logo_src() is None

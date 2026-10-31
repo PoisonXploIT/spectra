@@ -123,6 +123,14 @@ body {
   color: var(--accent);
 }
 
+/* Logo configurado (M5W_BRAND_LOGO): se sirve como data URI incrustado. */
+.brand-logo {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+
 .status {
   display: inline-flex;
   align-items: center;

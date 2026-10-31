@@ -7,6 +7,7 @@ verificables.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -20,6 +21,7 @@ from m5wireless.models import Active, Artifact, Finding, Session
 from m5wireless.report import (
     build_context,
     build_evidence,
+    evidence_sha256,
     render_html,
     render_markdown,
     verify_evidence,
@@ -139,7 +141,8 @@ def test_executive_summary_has_two_narrative_paragraphs_before_the_table() -> No
     assert "2026-10-24" in parrafos[0]
     assert "WIFI-OPEN" in parrafos[1] and "Conclusion accionable" in parrafos[1]
     html = render_html(ctx)
-    resumen_html = html.split("<h2>Alcance y metodo</h2>")[0]
+    # La portada va antes del resumen: se cuentan solo los parrafos del resumen.
+    resumen_html = html.split("<h2>Resumen ejecutivo</h2>", 1)[1].split("<h2>Alcance y metodo</h2>", 1)[0]
     assert resumen_html.count("<p>") == 2
     assert "<table>" in resumen_html
 
@@ -697,3 +700,116 @@ def test_report_pdf_se_genera_con_chromium_headless(tmp_path: Path) -> None:
     hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
     recorded = {entry["ruta"] for entry in hashes["artifacts"]}
     assert "report.pdf" in recorded
+
+
+# --- T-F2-02: portada y branding configurable (M5W_BRAND_NAME / M5W_BRAND_LOGO) ---
+
+
+def test_cover_shows_brand_operator_client_date_version_and_hashes() -> None:
+    """La portada del HTML lleva marca, operador, cliente, fecha, version e integridad."""
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    html = render_html(ctx)
+    assert "class='cover'" in html
+    assert "Operador" in html and "Sammi" in html
+    assert "Cliente" in html and "Acme" in html
+    assert "2026-10-24T10:00:00" in html  # fecha de generacion del contexto
+    assert "m5wireless 3.5.0" in html  # version de la aplicacion
+    assert "Catalogo de reglas" in html and "v1" in html
+    assert evidence_sha256(ctx) in html
+    assert len(evidence_sha256(ctx)) == 64
+
+
+def test_cover_integrity_hash_is_recalculated_and_stable() -> None:
+    """El hash de la portada se calcula sobre la evidencia, no se inventa."""
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    first = render_html(ctx)
+    second = render_html(ctx)
+    digest = hashlib.sha256(
+        json.dumps(build_evidence(ctx), sort_keys=True, ensure_ascii=False, default=str).encode(
+            "utf-8"
+        )
+    ).hexdigest()
+    assert digest == evidence_sha256(ctx)
+    assert digest in first and digest in second
+    # Un hallazgo mas cambia la evidencia y, por tanto, el hash de la portada.
+    with_more = _context(
+        (
+            _finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WEP", "media", "Red con WEP", "aa:bb:cc:dd:ee:01"),
+        )
+    )
+    assert digest not in render_html(with_more)
+
+
+def test_cover_lists_artifact_hashes_from_the_session() -> None:
+    """Los hashes de la portada son los artefactos reales de la sesion."""
+    digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
+    session = _session(
+        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
+    )
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
+    html = render_html(ctx)
+    assert "captura.log (20 bytes)" in html
+    assert digest in html
+    # Sin artefactos, la portada lo dice: no hay hashes que mostrar.
+    assert "no hay hashes que mostrar" in render_html(_context(()))
+
+
+def test_brand_name_env_changes_the_cover_without_touching_code(monkeypatch) -> None:
+    """Cambiar M5W_BRAND_NAME cambia la portada del HTML y del Markdown."""
+    monkeypatch.setenv("M5W_BRAND_NAME", "Acme Security Labs")
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    html = render_html(ctx)
+    markdown = render_markdown(ctx)
+    assert "<h1>Acme Security Labs</h1>" in html
+    assert "- Marca: Acme Security Labs" in markdown
+    assert "<h1>m5wireless</h1>" not in html
+
+
+def test_brand_name_is_escaped_in_the_cover(monkeypatch) -> None:
+    """Una marca con angulares no se convierte en HTML ejecutable."""
+    monkeypatch.setenv("M5W_BRAND_NAME", "Acme <script>alert(1)</script>")
+    html = render_html(_context(()))
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_brand_logo_env_embeds_the_image_as_data_uri(tmp_path: Path, monkeypatch) -> None:
+    """M5W_BRAND_LOGO con un fichero real se incrusta como data URI (autocontenido)."""
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(b"\x89PNG\r\n\x1a\n" + b"datos")
+    monkeypatch.setenv("M5W_BRAND_LOGO", str(logo))
+    html = render_html(_context(()))
+    assert 'class="brand-logo"' in html
+    assert "data:image/png;base64," in html
+    # Sin logo configurado, se usa el emblema SVG embebido.
+    monkeypatch.delenv("M5W_BRAND_LOGO")
+    assert "brand-logo" not in render_html(_context(()))
+    assert 'class="brand-mark"' in render_html(_context(()))
+
+
+def test_brand_logo_env_ignores_a_missing_file(tmp_path: Path, monkeypatch) -> None:
+    """Un logo que no existe no rompe el informe: cae al emblema por defecto."""
+    monkeypatch.setenv("M5W_BRAND_LOGO", str(tmp_path / "no-existe.png"))
+    html = render_html(_context(()))
+    assert 'class="brand-mark"' in html
+    assert "brand-logo" not in html
+
+
+def test_pdf_cover_is_the_same_html(tmp_path: Path, monkeypatch) -> None:
+    """El PDF se imprime del mismo HTML: la portada con la marca esta en el PDF."""
+    binary = find_chromium()
+    if binary is None:
+        pytest.skip("no hay chromium/edge: no se puede comprobar el PDF")
+    monkeypatch.setenv("M5W_BRAND_NAME", "Acme Security Labs")
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    write_report(tmp_path, ctx, ("html", "pdf"))
+    html_text = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "Acme Security Labs" in html_text
+    data = (tmp_path / "report.pdf").read_bytes()
+    assert data[:4] == b"%PDF"
+    assert len(data) > 1000, "el PDF esta vacio o truncado"
+    # El PDF se imprime del HTML anterior: la portada con la marca es la misma
+    # plantilla (el texto del PDF esta comprimido, no literal).
+    assert b"Title (Informe de evaluacion WiFi" in data
+    assert "class='cover'" in html_text and evidence_sha256(ctx) in html_text

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 
+from ..brand import brand_name, logo_html
 from ..models import Finding
 from .context import (
     SEVERITY_LABEL,
@@ -18,6 +19,7 @@ from .context import (
     executive_narrative,
     observed_counts,
 )
+from .evidence import evidence_sha256
 
 _CSS = """
 :root {
@@ -57,12 +59,63 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .finding { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 12px 0; }
 .empty { color: var(--muted); }
 .gap-note { background: #fff7e6; border: 1px solid var(--media); border-radius: 6px; padding: 10px 12px; color: #1f2933; }
+.cover { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 22px; background: #fbfbfb; }
+.cover-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.cover-brand h1 { font-size: 1.3rem; margin: 0; }
+.cover-title { font-size: 1rem; margin: 0 0 10px; color: var(--ink); font-weight: 600; }
+.cover-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; margin-top: 10px; }
+.cover-meta div { border-top: 1px solid var(--line); padding-top: 6px; }
+.cover-meta dt { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.cover-meta dd { margin: 3px 0 0; font-size: 0.9rem; }
+.integrity { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 0.82rem; color: var(--muted); }
+.integrity ul { margin: 6px 0 0; padding-left: 18px; }
+.integrity code { font-size: 0.78rem; }
 @media (max-width: 420px) { body { padding: 14px; } table { font-size: 0.8rem; } }
+@media print { .cover { page-break-after: always; } }
 """
 
 
 def _esc(value: object) -> str:
     return html.escape("" if value is None else str(value), quote=True)
+
+
+def _cover(ctx: ReportContext) -> list[str]:
+    """Portada del informe: marca, operador, cliente, fecha, version e integridad.
+
+    La marca viene de `M5W_BRAND_NAME` / `M5W_BRAND_LOGO` (ver `m5wireless.brand`):
+    cambiar la variable cambia la portada sin tocar codigo. Los hashes son los de
+    la evidencia y los artefactos de la sesion, calculados, no transcritos.
+    """
+    session = ctx.session
+    out: list[str] = [
+        "<div class='cover'>",
+        f"<div class='cover-brand'>{logo_html(44)}<h1>{_esc(brand_name())}</h1></div>",
+        f"<p class='cover-title'>Informe de evaluacion WiFi: {_esc(session.nombre)}</p>",
+        "<div class='cover-meta'>",
+        f"<div><dt>Operador</dt><dd>{_esc(session.operador) or 'no declarado'}</dd></div>",
+        f"<div><dt>Cliente</dt><dd>{_esc(session.cliente) or 'interno'}</dd></div>",
+        f"<div><dt>Fecha</dt><dd>{_esc(ctx.generated_at.isoformat())}</dd></div>",
+        f"<div><dt>Version</dt><dd>m5wireless {_esc(session.version_app) or 'sin version'}</dd></div>",
+        f"<div><dt>Catalogo de reglas</dt><dd>v{ctx.catalog_version}</dd></div>",
+        f"<div><dt>Sesion</dt><dd><code>{_esc(session.id)}</code></dd></div>",
+        "</div>",
+        "<div class='integrity'>",
+        "<p><strong>Integridad de la evidencia</strong> (SHA-256 recalculado al generar el informe):</p>",
+        f"<p>evidence.json (JSON canonico): <code>{_esc(evidence_sha256(ctx))}</code></p>",
+    ]
+    if session.artifacts:
+        out.append("<ul>")
+        for artifact in session.artifacts:
+            out.append(
+                f"<li>{_esc(artifact.nombre)} ({artifact.bytes} bytes): "
+                f"<code>{_esc(artifact.sha256)}</code></li>"
+            )
+        out.append("</ul>")
+    else:
+        out.append("<p>Sin artefactos asociados a la sesion: no hay hashes que mostrar.</p>")
+    out.append("</div>")
+    out.append("</div>")
+    return out
 
 
 def _activo_text(finding: Finding) -> str:
@@ -93,21 +146,25 @@ def render_html(ctx: ReportContext) -> str:
         f"<style>{_CSS}</style>",
         "</head>",
         "<body>",
-        f"<h1>Informe de evaluacion WiFi: {_esc(session.nombre)}</h1>",
-        "<div class='meta'>",
-        (
-            f"Sesion {_esc(session.id)} | cliente {_esc(session.cliente) or 'interno'} | "
-            f"operador {_esc(session.operador) or 'no declarado'} | "
-            f"lugar {_esc(session.lugar) or 'no declarado'} | "
-            f"dispositivo {_esc(session.dispositivo) or 'no declarado'} | "
-            f"periodo {_esc(session.inicio.isoformat())} a "
-            f"{_esc(session.fin.isoformat()) if session.fin else 'abierto'} | "
-            f"aplicacion m5wireless {_esc(session.version_app) or 'sin version'} | "
-            f"catalogo de reglas v{ctx.catalog_version} | generado {ctx.generated_at.isoformat()}"
-        ),
-        "</div>",
-        "<h2>Resumen ejecutivo</h2>",
     ]
+    out.extend(_cover(ctx))
+    out.extend(
+        [
+            "<div class='meta'>",
+            (
+                f"Sesion {_esc(session.id)} | cliente {_esc(session.cliente) or 'interno'} | "
+                f"operador {_esc(session.operador) or 'no declarado'} | "
+                f"lugar {_esc(session.lugar) or 'no declarado'} | "
+                f"dispositivo {_esc(session.dispositivo) or 'no declarado'} | "
+                f"periodo {_esc(session.inicio.isoformat())} a "
+                f"{_esc(session.fin.isoformat()) if session.fin else 'abierto'} | "
+                f"aplicacion m5wireless {_esc(session.version_app) or 'sin version'} | "
+                f"catalogo de reglas v{ctx.catalog_version} | generado {ctx.generated_at.isoformat()}"
+            ),
+            "</div>",
+            "<h2>Resumen ejecutivo</h2>",
+        ]
+    )
 
     for paragraph in executive_narrative(ctx):
         out.append(f"<p>{_esc(paragraph)}</p>")

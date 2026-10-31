@@ -240,6 +240,28 @@ spool a disco opcional (`max_queue_size`/`spool_path`) y circuit breaker tras fa
 consecutivos. `verify=True` por defecto; desactivar la verificacion TLS es solo
 vía configuracion explicita (`verify_ssl = false`).
 
+## Marca del informe y de la interfaz
+
+La portada del informe (HTML y PDF, que se imprime del mismo HTML) y la cabecera
+de la UI se configan por variables de entorno, sin tocar codigo:
+
+| Variable | Que hace | Defecto |
+|---|---|---|
+| `M5W_BRAND_NAME` | Nombre de la marca en la portada y en la cabecera | `m5wireless` |
+| `M5W_BRAND_LOGO` | Ruta a un PNG/JPG/WebP/GIF/SVG, o una `data:image/...` | emblema SVG embebido |
+
+La portada muestra marca, operador, cliente, fecha de generacion, version de la
+aplicacion, version del catalogo de reglas, id de sesion y un bloque de
+integridad: el SHA-256 de la evidencia (JSON canonico) y los hashes de los
+artefactos de la sesion. Ningun hash se inventa: se calcula al generar el informe.
+Un logo inexistente o de un tipo no admitido no rompe nada: cae al emblema por
+defecto. El logo se incrusta como data URI, de modo que el informe sigue
+autocontenido (sin CDN) y la CSP de la UI (`img-src 'self' data:`) se cumple.
+
+```bash
+M5W_BRAND_NAME="Acme Security Labs" m5wireless report --session <id> --fmt html,pdf
+```
+
 ## Docker
 
 ```bash
