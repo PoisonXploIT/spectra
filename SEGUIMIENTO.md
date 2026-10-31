@@ -480,6 +480,25 @@ marca (`_BRAND_PLACEHOLDER_NAME`), no escribe el `description`. Test nuevo que l
 2026-10-31: `pytest tests/test_web_ui.py -q` da 28 passed; suite completa 476 passed,
 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F4-04): `README.md` reescrito con la primera frase descriptiva del
+producto real (lee la salida del firmware y la convierte en informe con hallazgos triados,
+evidencia hasheada y cadena de custodia), un bloque "Prueba en 5 minutos" (instalar, `m5wireless
+demo`, abrir `report.md`/`report.html` y `m5wireless verify <carpeta>`), una tabla de catalogo con
+las 10 reglas y su severidad tomada de `src/m5wireless/findings/registry.py` y de los ficheros de
+`src/m5wireless/findings/rules/` (coincidentes con `docs/reglas.md`), una seccion "Limites honestos"
+(no es un capturer: Kismet y airodump-ng capturan mejor; no hace pruebas activas, solo lee lo
+capturado; la seguridad de la red solo se evalua si la fuente aporta el dato) y una seccion "Estado
+de PyPI y Docker" verificada en disco el 2026-10-31: PyPI **verificado** con
+`.venv/Scripts/python.exe -m pip index versions m5stick-wireless-viewer` (LATEST 3.4.0, repo en
+3.5.0, la consola de evaluacion no esta en PyPI por el `invalid-publisher` OIDC) y Docker **no
+verificado** (`which docker` y `docker --version`: no instalado en esta maquina; el contenedor nunca
+se ha levantado). La demo se ejecuto de verdad: sesion `20261031-demo-de-evaluacion`, 5 hallazgos
+(4 alta, 1 informativo), report.md/html/pdf, evidence.json, findings.csv y 1 artefacto hasheado;
+`m5wireless verify` sobre esa carpeta da "OK, la evidencia verifica". Comprobado en disco:
+`grep -in dashboard README.md` sin resultados (16 menciones eliminadas, sustituidas por "interfaz
+web" / "consola de evaluacion") y `grep -c "^| \`WIFI" README.md` = 10 filas. Gates: 476 passed,
+2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
+
 ---
 
 ## Estado actual

@@ -1,36 +1,55 @@
 # Spectra
 
-> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+Spectra lee la salida de un firmware de auditoria WiFi (Marauder, Evil-M5Project, Bruce, ...) y convierte esa captura en un informe de evaluacion con hallazgos triados, evidencia hasheada y cadena de custodia.
 
-Pipeline de datos y consola de evaluacion WiFi para firmwares de hardware
-hacking en ESP32 (Marauder, Evil-M5Project, Bruce, ...).
-
-Identificador tecnico: el paquete de PyPI es `m5stick-wireless-viewer`, el
-modulo y el comando de consola son `m5wireless` y el schema de evidencia es
-`m5wireless/evidence/1`. Son nombres de codigo, no la marca: la marca visible
-en la UI, los informes y esta documentacion es **Spectra**.
-
-Fusiona `wifi-marauder-viewer` y `Visualizacion_extendida_M5StickPlus2` sobre una
-arquitectura modular: parsers por firmware, fuentes serial/file/SD/WebUI,
-store con historico (SQLite), API web (FastAPI + SSE), catalogo de reglas de
-hallazgos, informes Markdown/HTML con evidencia verificable y exporter a
-Splunk HEC.
-
-## Consola de evaluacion (en 5 minutos)
+## Prueba en 5 minutos
 
 ```bash
-m5wireless demo --serve          # sesion cerrada con 5 hallazgos de ejemplo
-# abrir http://localhost:8000/evaluacion
+git clone https://github.com/PoisonXploIT/m5wireless.git
+cd m5wireless
+pip install .
+m5wireless demo
 ```
 
-Flujo real con hardware o con un log:
+La demo no necesita hardware: carga un fixture sintetico, cierra la sesion, aplica el catalogo de
+reglas y escribe el informe. Salida real verificada el 2026-10-31 (Python 3.12, repo en 3.5.0):
+
+```text
+escrito: data/sessions/20261031-demo-de-evaluacion/report.md
+escrito: data/sessions/20261031-demo-de-evaluacion/report.html
+escrito: data/sessions/20261031-demo-de-evaluacion/report.pdf
+escrito: data/sessions/20261031-demo-de-evaluacion/evidence.json
+escrito: data/sessions/20261031-demo-de-evaluacion/findings.csv
+sesion: 20261031-demo-de-evaluacion
+hallazgos: 5
+artefacto de ejemplo: .../artifacts/demo_capture.pcap
+artefactos hasheados: 1
+```
+
+Abrir el informe: `report.md` o `report.html` en esa carpeta. Para comprobar la integridad de la
+evidencia (SHA-256 de la captura y de los artefactos):
 
 ```bash
-m5wireless run --source serial --port COM3      # captura y dashboard
+m5wireless verify data/sessions/20261031-demo-de-evaluacion
+# resultado: OK, la evidencia verifica
+```
+
+Para ver la consola de evaluacion (crear sesion, triar hallazgos, descargar el informe) tras la
+demo, instala el extra web y sirve:
+
+```bash
+pip install ".[web]"
+m5wireless demo --serve          # http://localhost:8000/evaluacion
+```
+
+Flujo real con dispositivo o con un log grabado:
+
+```bash
+m5wireless run --source serial --port COM3      # captura en vivo + interfaz web en :8000
 # en /evaluacion: crear sesion (nombre, cliente, operador, lugar, alcance, dispositivo) y
-# pulsar "Cerrar y evaluar": se aplica el catalogo, se generan los hallazgos y el
-# informe. Cada hallazgo se tria (abierto / aceptado / falso positivo /
-# corregido) y se descarga en Markdown o HTML.
+# pulsar "Cerrar y evaluar": se aplica el catalogo, se generan los hallazgos y el informe.
+# Cada hallazgo se tria (abierto / aceptado / falso positivo / corregido) y se descarga
+# en Markdown o HTML.
 ```
 
 Sin interfaz:
@@ -44,104 +63,92 @@ m5wireless findings --session 20261024-demo --output hallazgos.csv
 m5wireless deliver --session 20261024-demo --cliente Acme --dest C:\Auditorias-WiFi
 ```
 
-Cada sesion deja en `data/sessions/<id>/`: `session.json`, `findings.json`,
-`report.md`, `report.html`, `evidence.json`, `hashes.json` y `artifacts/`. El
-informe sale listo para el cliente y la integridad se comprueba con SHA-256:
-`m5wireless report --session <id>` devuelve `integridad: verificada`.
+Cada sesion deja en `data/sessions/<id>/`: `session.json`, `findings.json`, `report.md`,
+`report.html`, `evidence.json`, `hashes.json` y `artifacts/`.
 
-El catalogo (10 reglas: red abierta, WEP, WPS, SSID oculto, gemelo malicioso,
-cliente en red abierta, OUI de infraestructura, congestion de canal, red
-transitoria, deriva de configuracion) esta documentado en
-[docs/reglas.md](docs/reglas.md). Regla de oro: si el firmware no entrega el
-dato, la regla no se escribe.
+## Que hace, en concreto
+
+- **Lee** la salida serial, un log, una SD montada o la WebUI del dispositivo, y la normaliza a
+  redes, clientes y observaciones.
+- **Evalua** la captura con un catalogo determinista de 10 reglas (version del catalogo registrada
+  en el informe).
+- **Informa**: Markdown, HTML y PDF con portada de marca, resumen ejecutivo, hallazgos por
+  severidad, recomendaciones y una seccion de "comprobaciones no evaluadas" para que la ausencia
+  de hallazgo no se lea como cumplimiento.
+- **Custodia**: evidencia JSON canonica, SHA-256 de la evidencia y de cada artefacto, export CSV y
+  entrega a cliente con `m5wireless deliver`.
+
+## Catalogo de reglas (v1, 10 reglas)
+
+Verificado contra `src/m5wireless/findings/registry.py` y los ficheros de
+`src/m5wireless/findings/rules/` el 2026-10-31. Detalle en [docs/reglas.md](docs/reglas.md).
+
+| Regla | Severidad | Que detecta | Estado |
+|---|---|---|---|
+| `WIFI-OPEN` | alta | Red sin autenticacion (seguridad `open`/`none`) | implementada |
+| `WIFI-WEP` | alta | Red con WEP | implementada |
+| `WIFI-WPS` | media | WPS activado, solo si la fuente aporta el flag | registrada; ningun parser de log lo aporta hoy |
+| `WIFI-HIDDEN` | info | SSID vacio con BSSID visible | implementada |
+| `WIFI-EVILTWIN` | alta | Mismo SSID, BSSID distinto y seguridad o canal distinto | implementada |
+| `WIFI-CLIENT-OPEN` | alta | Cliente asociado a una red abierta | implementada |
+| `WIFI-OUI-INFRA` | media | BSSID con OUI de movil o virtual en una red de infraestructura | implementada |
+| `WIFI-CHANNEL-CONGESTION` | baja | Seis o mas redes en el mismo canal | implementada |
+| `WIFI-TRANSIENT` | info | Red vista una sola vez que no vuelve | implementada |
+| `WIFI-CONFIG-DRIFT` | media | Un mismo BSSID cambia de seguridad o de canal entre dos sesiones | implementada |
+
+Regla de oro: **si el firmware no entrega el dato, la regla no se escribe**. No se infiere lo que la
+captura no contiene.
+
+## Limites honestos
+
+- **No es un capturer.** La captura la hace el firmware del dispositivo. Para escanear el aire con
+  mayor sensibilidad, cobertura o canales, Kismet o airodump-ng son mejores herramientas; Spectra
+  trabaja sobre lo que esas fuentes (o el stick) producen.
+- **No hace pruebas activas.** No inyecta trafico, no ataca APs, no fuerza autenticaciones, no
+  descifra nada. Solo lee y evalua lo capturado. Cualquier prueba activa requiere autorizacion
+  escrita del titular de la red; este proyecto no la ejecuta ni la facilita.
+- **La seguridad de la red solo se evalua si la fuente la aporta.** Una red sin hallazgo no es una
+  red segura: puede ser una red que el firmware no reporto (seguridad, canal o clientes ausentes en
+  el log). El informe lista expresamente las comprobaciones no evaluadas por falta de dato.
+- **Depende del firmware.** Los firmwares WiFi Duck, Hash Monster y PacketMonitor estan como stubs
+  documentados, sin fixtures reales que los confirmen.
+- **El PDF requiere chromium** instalado en la maquina; sin el, la demo y el informe siguen
+  funcionando en Markdown y HTML.
+
+## Estado de PyPI y Docker
+
+- **PyPI: verificado (2026-10-31).** `pip index versions m5stick-wireless-viewer` devuelve
+  `LATEST: 3.4.0` (disponibles 3.4.0, 3.3.0, 3.2.3, 3.2.2, 3.2.1, 3.2.0, 3.0.2, 3.0.1, 3.0.0).
+  El repo esta en **3.5.0**, publicada en GitHub (release `v3.5.0` con wheel y sdist) pero **no**
+  en PyPI: el job de publicación falla con `invalid-publisher` (el publisher OIDC del repo no esta
+  registrado en PyPI). Consecuencia practica: `pip install m5stick-wireless-viewer` instala la 3.4.0,
+  que **no** incluye la consola de evaluacion ni las sesiones. Instala desde el repo.
+- **Docker: no verificado.** `Dockerfile` y `docker-compose.yml` existen y el CMD es
+  `m5wireless demo --serve`, pero **no se ha ejecutado el contenedor**: Docker no esta instalado en
+  la maquina de desarrollo (`docker` no esta en el PATH). Considera la imagen sin probar hasta que
+  alguien la levante. La demo local si esta verificada (seccion anterior).
 
 ## Conectar tu dispositivo
 
-El firmware (Marauder, Evil-M5Project, ...) corre en la M5Stick; este proyecto
-lee su **salida serial** por USB. No hay que instalar nada en el stick mas
-allá del firmware habitual.
+El firmware (Marauder, Evil-M5Project, ...) corre en la M5Stick; este proyecto lee su **salida
+serial** por USB. No hay que instalar nada en el stick mas alla del firmware habitual.
 
 ```bash
 # 1. Conecta la M5Stick por USB y verifica que aparece (pista de placa):
 m5wireless ports
 
-# 2. Arranca captura + dashboard (http://localhost:8000).
+# 2. Arranca captura + interfaz web (http://localhost:8000).
 #    --port es opcional: sin el, autodeteccion (prefiere M5Stick/ESP32).
 m5wireless run --source serial --port COM3
 ```
 
 Al arrancar se imprime la conexion resuelta:
 `m5wireless: serial COM3 @ 115200 (USB Serial (COM3)) [posible M5Stick (M5Stack)]`.
-Si no hay ningun puerto, el error lista los encontrados y sugiere `--port`.
-El dashboard muestra en la barra superior puerto, baudrate, firmware y estado
-(conectado / reconectando / esperando).
+Si no hay ningun puerto, el error lista los encontrados y sugiere `--port`. La interfaz muestra en la
+barra superior puerto, baudrate, firmware y estado (conectado / reconectando / esperando).
 
-Sin hardware: `m5wireless run --demo` reproduce un log de ejemplo y deja el
-dashboard listo para probarse. Si ya tienes un log grabado:
-`m5wireless run --source file --log-path scan.log`.
-
-## Estado
-
-v3.5.0: consola de evaluacion (`/evaluacion`) con sesiones, hallazgos, triaje,
-informe Markdown/HTML autocontenido, evidencia con hashes, export CSV y
-webhooks (Discord/generic). v3.4.0: importador de capturas desde el dashboard.
-v3.0.1: claridad de conexion (`m5wireless ports`, salida explicita al arrancar,
-widget de estado en el dashboard, modo `--demo`). v3.0.0: modelos, parsers,
-stores, fuentes, colector, dashboard web en vivo (SSE), export CSV/JSON, CLI
-unificada y Docker. Seguimiento de fases en `SEGUIMIENTO.md`.
-
-## Instalacion
-
-```bash
-pip install .                    # core + CLI (export offline, sin dependencias web)
-pip install .[serial,web,splunk] # completo: serial en vivo + dashboard + Splunk HEC
-```
-
-El paquete crea el comando `m5wireless` (`m5wireless --version`).
-
-> **PyPI**: la ultima version publicada alli es **3.4.0**. La 3.5.0 esta en GitHub
-> (release `v3.5.0` con wheel y sdist) y no se ha podido subir a PyPI porque el
-> publisher OIDC del repo no esta registrado. Si necesitas la consola de
-> evaluacion, instala desde el repo.
-
-## Uso rapido
-
-```bash
-# Listar puertos serie con pista de placa (M5Stick/ESP32)
-m5wireless ports
-
-# Demo sin hardware: log de ejemplo incluido + dashboard
-m5wireless run --demo
-
-# Captura serial en vivo + dashboard web (http://localhost:8000)
-m5wireless run
-
-# Leer un log existente (modo offline/file), dashboard en :8000
-m5wireless run --source file --log-path scan.log
-
-# Export offline de un log a CSV/JSON
-m5wireless export csv  --input scan.log --firmware evil_m5project --output out.csv
-m5wireless export json --input scan.log --firmware marauder      --output out.json
-
-# Guardar el dashboard HTML periodicamente (legacy auto_save_html)
-m5wireless snapshot --url http://localhost:8000 --interval 60 --dir snapshots
-```
-
-Configuracion: CLI > variables de entorno `M5W_*` > fichero `m5wireless.toml`
-(./ o ~/.config/m5wireless/). Ejemplo de toml:
-
-```toml
-[run]
-source = "file"
-log_path = "scan.log"
-firmware = "auto"
-web_port = 8000
-
-[splunk]
-url = "https://splunk:8088/services/collector/event"
-token = "..."
-verify_ssl = true
-```
+Sin hardware: `m5wireless run --demo` reproduce un log de ejemplo y deja la interfaz lista. Si ya
+tienes un log grabado: `m5wireless run --source file --log-path scan.log`.
 
 ## Bruce (M5Stick)
 
@@ -167,16 +174,14 @@ m5wireless bruce reboot              # reinicia el dispositivo
 m5wireless bruce cmd "power reboot"   # shell serial remota
 ```
 
-Aviso: con el sniffer activo la WebUI bloquea la shell; `bruce reboot` es la
-unica salida limpia. Los pcaps descargados por HTTP son byte-identicos a los
-extraidos por serial.
+Aviso: con el sniffer activo la WebUI bloquea la shell; `bruce reboot` es la unica salida limpia.
+Los pcaps descargados por HTTP son byte-identicos a los extraidos por serial.
 
 ## Tarjeta SD montada en el PC (Bruce, Marauder, Flipper, Hound)
 
-El denominador comun de estos firmwares es el fichero de captura en la SD.
-Con un lector USB, la tarjeta se monta como un directorio del PC y la fuente
-`sdcard` escanea las capturas nuevas (`.pcap`/`.cap`) hacia el mismo parser,
-sin depender del dispositivo encendido:
+El denominador comun de estos firmwares es el fichero de captura en la SD. Con un lector USB, la
+tarjeta se monta como un directorio del PC y la fuente `sdcard` escanea las capturas nuevas
+(`.pcap`/`.cap`) hacia el mismo parser, sin depender del dispositivo encendido:
 
 ```bash
 # E:/ es la SD montada; escaneo recursivo con dedup por size+mtime.
@@ -186,38 +191,32 @@ m5wireless run --source sdcard --sdcard-dir E:/
 m5wireless run --source sdcard --sdcard-dir E:/ --artifacts-dir data/artifacts
 ```
 
-El directorio tambien se puede fijar con `M5W_SDCARD_DIR` o
-`m5wireless.toml` (`[run] sdcard_dir`). Los eventos se etiquetan como
-`sdcard` en el dashboard y los exportes.
+El directorio tambien se puede fijar con `M5W_SDCARD_DIR` o `m5wireless.toml` (`[run] sdcard_dir`).
+Los eventos se etiquetan como `sdcard` en la interfaz y en los exportes.
 
-### Importar pcaps desde el dashboard
+### Importar pcaps desde la interfaz web
 
-Si el servidor ya esta en marcha con otra fuente (serial, demo…), el boton
-**Importar** del pie del dashboard abre un navegador de ficheros: eliges un
-`.pcap`/`.cap` o una carpeta completa (la SD montada, capturas sueltas) y
-sus eventos entran en vivo en la tabla, la consola y los exportes, igual
-que los de una fuente binaria. Solo procesa ficheros nuevos: el store
-absorbe las repeticiones, asi que reimportar una carpeta es barato.
+Si el servidor ya esta en marcha con otra fuente (serial, demo...), el boton **Importar** del pie de
+la pantalla abre un navegador de ficheros: eliges un `.pcap`/`.cap` o una carpeta completa (la SD
+montada, capturas sueltas) y sus eventos entran en vivo en la tabla, la consola y los exportes. Solo
+procesa ficheros nuevos: el store absorbe las repeticiones, asi que reimportar una carpeta es barato.
 
-Solo es navegable desde el propio equipo (localhost): el servidor escucha
-en `0.0.0.0` por defecto para el acceso movil, y el filesystem del
-anfitrion no se expone a la red.
+Solo es navegable desde el propio equipo (localhost): el servidor escucha en `0.0.0.0` por defecto
+para el acceso movil, y el filesystem del anfitrion no se expone a la red.
 
 ### Sesion de la WebUI (Host validado + token)
 
 Desde la P0.1 de seguridad, la superficie web tiene dos controles:
 
-- **`Host`**: solo se admiten `localhost`, `127.0.0.1` y `::1`. Un `Host`
-  ajeno responde `403`, lo que cierra el DNS rebinding (una pagina externa
-  que resuelva su dominio a 127.0.0.1 no puede hablar con el puerto local).
-  Para acceder por una IP o un nombre de LAN, declaralo: `M5W_ALLOWED_HOSTS`
-  (separado por comas) o `create_app(allowed_hosts=[...])`.
-- **Token de sesion**: `/api/*` (incluido el SSE `/api/events`) exige el token,
-  en la cookie `m5w_ui` (`HttpOnly`, `SameSite=Strict`, emitida al entrar en
-  `/` o `/network`) o en la cabecera `X-M5W-Token` para clientes de script.
-  El token sale de `M5W_UI_TOKEN` o de `<data_dir>/.ui_token` (creado con
-  permisos 0600; `data_dir` es el directorio de la SQLite, o `data/`). Sin
-  sesion, la API responde `401`.
+- **`Host`**: solo se admiten `localhost`, `127.0.0.1` y `::1`. Un `Host` ajeno responde `403`, lo
+  que cierra el DNS rebinding (una pagina externa que resuelva su dominio a 127.0.0.1 no puede
+  hablar con el puerto local). Para acceder por una IP o un nombre de LAN, declaralo:
+  `M5W_ALLOWED_HOSTS` (separado por comas) o `create_app(allowed_hosts=[...])`.
+- **Token de sesion**: `/api/*` (incluido el SSE `/api/events`) exige el token, en la cookie
+  `m5w_ui` (`HttpOnly`, `SameSite=Strict`, emitida al entrar en `/` o `/network`) o en la cabecera
+  `X-M5W-Token` para clientes de script. El token sale de `M5W_UI_TOKEN` o de `<data_dir>/.ui_token`
+  (creado con permisos 0600; `data_dir` es el directorio de la SQLite, o `data/`). Sin sesion, la
+  API responde `401`.
 
 ```bash
 m5wireless serve --source serial --port COM3   # sesion: token en .ui_token
@@ -225,32 +224,31 @@ m5wireless serve --source file --log_path scan.log
 # curl -H "X-M5W-Token: $(cat data/.ui_token)" http://localhost:8000/api/networks
 ```
 
-### Seguridad antes de usar la WebUI en campo
+### Seguridad antes de usar la WebUI de Bruce en campo
 
 Los defaults de fabrica del firmware Bruce son publicos:
 
-- AP: SSID `BruceNet`, password `brucenet`, IP fija `172.0.0.1/24` sin DHCP
-  (el cliente necesita IP estatica, p. ej. `172.0.0.2`).
+- AP: SSID `BruceNet`, password `brucenet`, IP fija `172.0.0.1/24` sin DHCP (el cliente necesita IP
+  estatica, p. ej. `172.0.0.2`).
 - WebUI: usuario `admin`, password `bruce`.
 - El sniffer emite con SSID oculto `BruceSniffer`.
 
-Un dispositivo en modo sniffer + AP con credenciales publicas es accesible
-para cualquiera en la red: cambia el user/pwd de la WebUI y la password del
-AP antes de llevarlo a campo (configuracion desde la shell de Bruce).
+Un dispositivo en modo sniffer + AP con credenciales publicas es accesible para cualquiera en la red:
+cambia el user/pwd de la WebUI y la password del AP antes de llevarlo a campo (configuracion desde la
+shell de Bruce).
 
 ## Splunk HEC
 
-Se activa automaticamente cuando hay URL y token configurados (`M5W_SPLUNK_HEC_URL`
-y `M5W_SPLUNK_HEC_TOKEN`, o la seccion `[splunk]` del toml); el colector reenvia
-cada evento sin accion manual. Robustez: envio por lotes, cola en memoria con
-spool a disco opcional (`max_queue_size`/`spool_path`) y circuit breaker tras fallos
-consecutivos. `verify=True` por defecto; desactivar la verificacion TLS es solo
-vía configuracion explicita (`verify_ssl = false`).
+Se activa automaticamente cuando hay URL y token configurados (`M5W_SPLUNK_HEC_URL` y
+`M5W_SPLUNK_HEC_TOKEN`, o la seccion `[splunk]` del toml); el colector reenvia cada evento sin accion
+manual. Robustez: envio por lotes, cola en memoria con spool a disco opcional
+(`max_queue_size`/`spool_path`) y circuit breaker tras fallos consecutivos. `verify=True` por defecto;
+desactivar la verificacion TLS es solo via configuracion explicita (`verify_ssl = false`).
 
 ## Marca del informe y de la interfaz
 
-La portada del informe (HTML y PDF, que se imprime del mismo HTML) y la cabecera
-de la UI se configan por variables de entorno, sin tocar codigo:
+La portada del informe (HTML y PDF, que se imprime del mismo HTML) y la cabecera de la UI se
+configan por variables de entorno, sin tocar codigo:
 
 | Variable | Que hace | Defecto |
 |---|---|---|
@@ -258,13 +256,12 @@ de la UI se configan por variables de entorno, sin tocar codigo:
 | `M5W_BRAND_TAGLINE` | Frase de marca bajo el nombre | tagline de Spectra |
 | `M5W_BRAND_LOGO` | Ruta a un PNG/JPG/WebP/GIF/SVG, o una `data:image/...` | emblema SVG embebido |
 
-La portada muestra marca, operador, cliente, fecha de generacion, version de la
-aplicacion, version del catalogo de reglas, id de sesion y un bloque de
-integridad: el SHA-256 de la evidencia (JSON canonico) y los hashes de los
-artefactos de la sesion. Ningun hash se inventa: se calcula al generar el informe.
-Un logo inexistente o de un tipo no admitido no rompe nada: cae al emblema por
-defecto. El logo se incrusta como data URI, de modo que el informe sigue
-autocontenido (sin CDN) y la CSP de la UI (`img-src 'self' data:`) se cumple.
+La portada muestra marca, operador, cliente, fecha de generacion, version de la aplicacion, version
+del catalogo de reglas, id de sesion y un bloque de integridad: el SHA-256 de la evidencia (JSON
+canonico) y los hashes de los artefactos de la sesion. Ningun hash se inventa: se calcula al generar
+el informe. Un logo inexistente o de un tipo no admitido no rompe nada: cae al emblema por defecto.
+El logo se incrusta como data URI, de modo que el informe sigue autocontenido (sin CDN) y la CSP de
+la UI (`img-src 'self' data:`) se cumple.
 
 ```bash
 M5W_BRAND_NAME="Acme Security Labs" m5wireless report --session <id> --fmt html,pdf
@@ -274,15 +271,33 @@ M5W_BRAND_NAME="Acme Security Labs" m5wireless report --session <id> --fmt html,
 
 ```bash
 docker compose up                 # demo: sesion cerrada con 5 hallazgos en :8000
-docker compose up -d m5wireless   # dashboard sobre ./data/scan.log
+docker compose up -d m5wireless   # evaluacion sobre ./data/scan.log
 docker compose --profile splunk up -d
 ```
 
-La demo (`m5wireless demo --serve`) deja una sesion evaluada lista para
-inspeccionar en `http://localhost:8000/evaluacion`. **El contenedor no se ha
-ejecutado** (no hay Docker en la maquina de desarrollo); la demo local si esta
-verificada. La captura serial en vivo se recomienda como host nativo (USB); el log
-lo aporta el volumen `./data`.
+Estado: **no verificado** (ver seccion "Estado de PyPI y Docker"). La captura serial en vivo se
+recomienda como host nativo (USB); el log lo aporta el volumen `./data`.
+
+## Configuracion
+
+CLI > variables de entorno `M5W_*` > fichero `m5wireless.toml` (./ o ~/.config/m5wireless/).
+
+```toml
+[run]
+source = "file"
+log_path = "scan.log"
+firmware = "auto"
+web_port = 8000
+
+[splunk]
+url = "https://splunk:8088/services/collector/event"
+token = "..."
+verify_ssl = true
+```
+
+Otros subcomandos: `m5wireless export csv|json --input scan.log --firmware marauder --output out.csv`
+(conversion offline sin servidor) y `m5wireless snapshot --url http://localhost:8000 --interval 60
+--dir snapshots` (guardar la interfaz HTML periodicamente, legacy `auto_save_html`).
 
 ## Firmwares soportados
 
@@ -290,7 +305,17 @@ lo aporta el volumen `./data`.
 |----------|--------|
 | WiFi Marauder (M5StickC/ESP32) | Implementado |
 | Evil-M5Project (M5Stick Plus 2) | Implementado |
+| Bruce (M5Stick) | Implementado (serial y WebUI) |
 | WiFi Duck, Hash Monster, PacketMonitor | Stubs documentados, pendiente de fixtures reales |
+
+## Estado
+
+v3.5.0: consola de evaluacion (`/evaluacion`) con sesiones, hallazgos, triaje, informe
+Markdown/HTML/PDF autocontenido, evidencia con hashes, export CSV y webhooks (Discord/generic).
+v3.4.0: importador de capturas desde la interfaz web. v3.0.1: claridad de conexion
+(`m5wireless ports`, salida explicita al arrancar, widget de estado, modo `--demo`). v3.0.0:
+modelos, parsers, stores, fuentes, colector, interfaz web en vivo (SSE), export CSV/JSON, CLI
+unificada y Docker. Seguimiento de fases en `SEGUIMIENTO.md`.
 
 ## Desarrollo
 
