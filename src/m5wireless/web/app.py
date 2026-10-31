@@ -77,7 +77,7 @@ def _render_page(path: Path) -> Response:
     text = path.read_text(encoding="utf-8")
     rendered = (
         text.replace(_BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True))
-        .replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20))
+        .replace(_BRAND_PLACEHOLDER_LOGO, logo_html(24))
         .replace(_BRAND_PLACEHOLDER_TAGLINE, html.escape(brand_tagline(), quote=True))
         .replace(_BRAND_PLACEHOLDER_VERSION, f"v{__version__}")
     )

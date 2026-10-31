@@ -55,6 +55,11 @@
   --rssi-mid: #d9a021;
   --rssi-bad: #e5534b;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  /* Identidad visual (2026-10-31): escala tipografica y acento espectral.
+     --accent sigue siendo el azul de foco/enlaces; el degradado es solo identidad. */
+  --wordmark-size: 24px;
+  --h2-size: 17px;
+  --accent-gradient: linear-gradient(90deg, #58a6ff 0%, #8b7cf5 50%, #d07bf5 100%);
   --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   /* marca: wordmark y titulos de panel; el cuerpo sigue con --sans */
   --brand: "Space Grotesk", var(--sans);
@@ -149,9 +154,9 @@ body {
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 10px 12px;
+  gap: 12px 16px;
   flex-wrap: wrap;
-  padding: 14px 20px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(10, 14, 22, 0.85);
   backdrop-filter: blur(12px);
@@ -160,26 +165,30 @@ body {
 .topbar h1 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   font-family: var(--brand);
-  font-size: 1.05rem;
+  font-size: var(--wordmark-size);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   color: var(--text);
 }
 
 .brand-mark {
   display: inline-flex;
+  width: var(--wordmark-size);
+  height: var(--wordmark-size);
+  flex: 0 0 auto;
   color: var(--accent);
 }
 
 /* Logo configurado (M5W_BRAND_LOGO): se sirve como data URI incrustado. */
 .brand-logo {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
 }
 
 /* Tagline de la marca (T-F2-03): frase bajo el nombre en la cabecera. */
@@ -187,6 +196,43 @@ body {
   font-size: 0.8rem;
   color: var(--text-dim);
   max-width: 46ch;
+}
+
+
+/* Acento espectral (identidad): wordmark, numeros destacados y enlace activo.
+   Va dentro de @supports porque `background-clip: text` con color transparente
+   dejaria el texto invisible en un motor que no lo soporte; fuera queda el color
+   solido de cada regla. Contrastes medidos sobre #0a0e16: 7.65, 5.79 y 7.20. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .topbar h1 {
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* El prisma del logo no hereda el transparente: conserva su color. */
+  .topbar h1 .brand-mark {
+    color: var(--accent);
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .stat-value {
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .nav-link.is-active {
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
 }
 
 /* S4.2: los estados de fuente y SSE son chips; la navegacion va a la derecha. */
@@ -498,13 +544,13 @@ body {
 }
 
 .panel h2 {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-family: var(--brand);
-  font-size: 0.78rem;
+  font-size: var(--h2-size);
   font-weight: 600;
-  color: var(--text-dim);
+  color: var(--text);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 /* ---- tabla de redes ---- */
@@ -1804,6 +1850,7 @@ tr.skeleton-row td {
 
 .nav-link.is-active {
   color: var(--text);
+  font-weight: 600;
   border-color: var(--border-strong);
   background: var(--panel-2);
 }

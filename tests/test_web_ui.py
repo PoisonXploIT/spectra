@@ -206,7 +206,13 @@ _PAGES = ("/", "/network")
 
 
 def _rule(css: str, selector: str) -> str:
-    """Devuelve el cuerpo de la primera regla exacta de `selector`."""
+    """Devuelve el cuerpo de la primera regla exacta de `selector`.
+
+    Normaliza finales de linea con splitlines/join: en Windows el CSS puede llegar
+    con CRLF segun core.autocrlf y buscar "selector + espacio + llave" fallaba sin
+    motivo real (2026-10-31).
+    """
+    css = "\n".join(css.splitlines())
     start = css.index(selector + " {")
     end = css.index("}", start)
     return css[start:end]
