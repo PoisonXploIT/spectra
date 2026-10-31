@@ -66,7 +66,9 @@ def _parse_dt(value: Any) -> datetime | None:
 def network_facts(store: AbstractStore) -> tuple[NetworkFact, ...]:
     """Redes con el numero de veces vistas, calculado del historico.
 
-    La seguridad no existe en los logs de firmware: queda `None`.
+    La seguridad y el flag WPS salen del store (`Network.security` / `Network.wps`):
+    los conservan los upsert cuando la fuente los aportó. Con logs de firmware puros
+    siguen siendo `None`/False, y las reglas dependientes no disparan.
     """
     observations = tuple(store.iter_observations())
     seen: dict[str, int] = {}
@@ -79,8 +81,8 @@ def network_facts(store: AbstractStore) -> tuple[NetworkFact, ...]:
             ssid=n.ssid,
             channel=n.channel,
             rssi=n.rssi,
-            security=None,
-            wps=False,
+            security=n.security,
+            wps=bool(n.wps),
             seen_count=max(seen.get(n.bssid, 1), 1),
             first_seen=n.first_seen,
             last_seen=n.last_seen,
@@ -95,11 +97,12 @@ def context_from_store(
     *,
     previous_networks: tuple[NetworkFact, ...] = (),
 ) -> RuleContext:
-    """Contexto a partir de lo que el store sabe.
+    """Contexto a partir de lo que el store sabe (unica fuente de verdad).
 
-    La seguridad no existe en los logs de firmware: queda `None` y las reglas
-    que dependen de ella (open, WEP, gemelo) no disparan. Es honesto: no se
-    inventa lo que el dispositivo no midio.
+    La seguridad y WPS vienen de lo que el store guardó. Con logs de firmware
+    puros no existen: quedan `None`/False y las reglas que dependen de ellas
+    (open, WEP, gemelo) no disparan. Es honesto: no se inventa lo que el
+    dispositivo no midio.
     """
     observations = tuple(store.iter_observations())
     networks = network_facts(store)

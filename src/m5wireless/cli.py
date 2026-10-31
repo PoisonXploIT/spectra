@@ -38,8 +38,16 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .findings.base import RuleContext
 from .findings.registry import CATALOG_VERSION
-from .models import SourceType, utc_now
+from .models import (
+    Client,
+    ClientAssociated,
+    Network,
+    NetworkSeen,
+    SourceType,
+    utc_now,
+)
 from .parser.registry import get_parser
 from .source.base import AbstractSource
 from .source.file_source import FileSource
@@ -368,7 +376,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     from dataclasses import replace
     from pathlib import Path as _Path
 
-    from .findings.engine import context_from_fixture, evaluate_session
+    from .findings.engine import context_from_fixture, context_from_store, evaluate_session
     from .report import build_context, write_report
     from .report.findings_csv import write_findings_csv
     from .session import close_session, create_session, session_dir
@@ -386,8 +394,11 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             operador="m5wireless",
             source="file",
         )
+        # El fixture se parsea una sola vez; lo que se evalua y lo que se informa
+        # sale del store, que es la unica fuente de verdad de la sesion.
         ctx = replace(context_from_fixture(fixture), session_id=session.id)
-        created = evaluate_session(store, ctx)
+        _persist_fixture(store, ctx)
+        created = evaluate_session(store, context_from_store(store, session.id))
         close_session(store, session.id, root=root)
         directory = session_dir(root, session.id)
         for path in write_report(directory, build_context(store, session.id), ("md", "html")):
@@ -422,6 +433,49 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         if not args.serve:
             store.close()
     return 0
+
+
+def _persist_fixture(store: SQLiteStore, ctx: RuleContext) -> None:
+    """Sembrar el store desde el contexto del fixture, sin duplicar el parseo.
+
+    Se reproducen las observaciones en orden cronologico: cada `network_seen`
+    actualiza la red (conservando seguridad y WPS del fixture) y cada
+    `client_associated` el cliente. Con eso el store reconstruye el mismo
+    `seen_count`, `first_seen` y `last_seen` que declara el fixture.
+    """
+    by_bssid = {net.bssid: net for net in ctx.networks}
+    for row in sorted(ctx.observations, key=lambda r: r.timestamp):
+        if row.event_type == "network_seen" and row.bssid:
+            net = by_bssid.get(row.bssid)
+            if net is None:
+                continue
+            store.apply(
+                NetworkSeen(
+                    timestamp=row.timestamp,
+                    firmware=row.firmware,
+                    source=row.source,
+                    raw_line=row.raw_line,
+                    network=Network(
+                        bssid=net.bssid,
+                        ssid=net.ssid,
+                        channel=net.channel,
+                        rssi=net.rssi,
+                        security=net.security,
+                        wps=net.wps,
+                    ),
+                )
+            )
+        elif row.event_type == "client_associated" and row.client_mac:
+            store.upsert_client(Client(mac=row.client_mac, bssid=row.bssid), at=row.timestamp)
+            store.record_observation(
+                ClientAssociated(
+                    timestamp=row.timestamp,
+                    firmware=row.firmware,
+                    source=row.source,
+                    raw_line=row.raw_line,
+                    client=Client(mac=row.client_mac, bssid=row.bssid),
+                )
+            )
 
 
 def _safe_component(value: str) -> str:

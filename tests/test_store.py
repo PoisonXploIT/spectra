@@ -65,6 +65,38 @@ def test_upsert_network_new_and_update(store: AbstractStore) -> None:
     assert updated.last_seen == LATER
 
 
+def test_upsert_network_preserves_security_and_wps(store: AbstractStore) -> None:
+    store.upsert_network(
+        Network(
+            bssid=BSSID_A,
+            ssid="Net",
+            channel=6,
+            rssi=-70,
+            security="wpa2",
+            wps=True,
+        ),
+        at=NOW,
+    )
+    (net,) = store.get_networks()
+    assert net.security == "wpa2"
+    assert net.wps is True
+
+    # Una lectura posterior sin seguridad ni WPS (log de firmware) NO borra lo que
+    # otra fuente ya midio: la seguridad se conserva y WPS es acumulativo.
+    store.upsert_network(_net(BSSID_A, None, None, -50), at=LATER)
+    (net,) = store.get_networks()
+    assert net.security == "wpa2"
+    assert net.wps is True
+
+    # Una seguridad nueva si actualiza la registrada.
+    store.upsert_network(
+        Network(bssid=BSSID_A, ssid=None, channel=None, rssi=None, security="wpa3"), at=LATER
+    )
+    (net,) = store.get_networks()
+    assert net.security == "wpa3"
+    assert net.wps is True
+
+
 def test_upsert_client_and_reassociation(store: AbstractStore) -> None:
     store.upsert_client(Client(mac="ff:ee:dd:cc:bb:aa", bssid=BSSID_A), at=NOW)
     store.upsert_client(Client(mac="ff:ee:dd:cc:bb:aa", bssid=BSSID_B), at=LATER)

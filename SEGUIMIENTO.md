@@ -81,6 +81,27 @@ bash, da exit 1 en los tres casos rotos (4 hallazgos, informes ausentes, comando
 exit 1) y exit 0 con el demo real. pytest 394 passed / 2 skipped, ruff y mypy --strict sin
 cambios (solo se toca el YAML).
 
+Cierre (2026-10-31, T-F1-01, cierra D3): el store pasa a ser la unica fuente de verdad
+de la demo. `models.Network` anade `security: str | None = None` y `wps: bool = False`;
+`findings/engine.py:network_facts` pasa `security=n.security` y `wps=n.wps` (antes
+`None`/`False` fijos) y se reescriben los docstrings que afirmaban que la seguridad no
+existe; `MemoryStore.upsert_network` y `SQLiteStore.upsert_network` conservan la
+seguridad (COALESCE) y hacen WPS acumulativo (MAX); la schema de SQLite anade
+`security TEXT` y `wps INTEGER NOT NULL DEFAULT 0` con un ALTER de migracion para bases
+creadas antes. `cli.py:_cmd_demo` parsea el fixture una sola vez con
+`context_from_fixture`, siembra el store con `_persist_fixture` (reproduce las 37
+observaciones en orden cronologico: `store.apply(NetworkSeen(...))` por red y
+`store.upsert_client(Client(...), at=...)` por cliente) y evalua con
+`evaluate_session(store, context_from_store(store, session.id))`; `build_context(store,
+session.id)` alimenta el informe. `context_from_fixture` se conserva intacto (lo usan
+los tests de reglas). Comprobado en disco el 2026-10-31: `m5wireless demo --db %TEMP%\f1.db
+--root %TEMP%\f1sessions` da `Redes observadas: 5; clientes observados: 2; observaciones: 37`,
+cinco filas de hallazgos y el anexo tecnico lista las cinco redes (11:22:33:44:55:01,
+11:22:33:44:55:02, 22:33:44:55:66:77, 99:88:77:66:55:44, a8:bb:cc:dd:ee:01) que citan esos
+hallazgos; ya no aparece "Sin redes registradas". Suite: 396 passed, 2 skipped (2 tests
+nuevos: merge de security/wps en ambos stores y anexo del informe de la demo); ruff y
+mypy --strict con exit 0.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

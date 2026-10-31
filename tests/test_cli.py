@@ -275,6 +275,21 @@ def test_demo_cli_creates_session_with_five_findings(
     csv_text = (directory / "findings.csv").read_text(encoding="utf-8")
     assert csv_text.count("\n") == 6  # cabecera + 5 hallazgos
 
+    # D3: el store es la unica fuente de verdad. El informe debe listar las redes
+    # que citan los hallazgos, no decir "Sin redes registradas".
+    report = (directory / "report.md").read_text(encoding="utf-8")
+    assert "Redes observadas: 5" in report
+    assert "clientes observados: 2" in report
+    assert "Sin redes registradas" not in report
+    for bssid in (
+        "11:22:33:44:55:01",
+        "11:22:33:44:55:02",
+        "22:33:44:55:66:77",
+        "99:88:77:66:55:44",
+        "a8:bb:cc:dd:ee:01",
+    ):
+        assert bssid in report
+
 
 def test_close_cli_writes_csv_and_reports_integrity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

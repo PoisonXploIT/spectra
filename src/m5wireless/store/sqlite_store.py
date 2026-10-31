@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS networks (
     ssid TEXT,
     channel INTEGER,
     rssi INTEGER,
+    security TEXT,
+    wps INTEGER NOT NULL DEFAULT 0,
     first_seen TIMESTAMP,
     last_seen TIMESTAMP
 );
@@ -173,7 +175,19 @@ class SQLiteStore(AbstractStore):
         self._lock = threading.Lock()
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
+        self._migrate()
         self._conn.commit()
+
+    def _migrate(self) -> None:
+        """Anadir columnas que faltan en bases de datos antiguas.
+
+        `CREATE TABLE IF NOT EXISTS` no añade columnas a una tabla ya creada,
+        asi que las bases previas a la seguridad/WPS necesitan un ALTER.
+        """
+        existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(networks)")}
+        for column, ddl in (("security", "TEXT"), ("wps", "INTEGER NOT NULL DEFAULT 0")):
+            if column not in existing:
+                self._conn.execute(f"ALTER TABLE networks ADD COLUMN {column} {ddl}")
 
     def _write(self, sql: str, params: tuple[object, ...]) -> sqlite3.Cursor:
         """Ejecutar y confirmar bajo lock: las rutas FastAPI corren en threadpool."""
@@ -186,12 +200,14 @@ class SQLiteStore(AbstractStore):
     def upsert_network(self, network: Network, *, at: datetime) -> None:
         self._write(
             """
-            INSERT INTO networks (bssid, ssid, channel, rssi, first_seen, last_seen)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO networks (bssid, ssid, channel, rssi, security, wps, first_seen, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(bssid) DO UPDATE SET
                 ssid = COALESCE(excluded.ssid, networks.ssid),
                 channel = COALESCE(excluded.channel, networks.channel),
                 rssi = COALESCE(excluded.rssi, networks.rssi),
+                security = COALESCE(excluded.security, networks.security),
+                wps = MAX(networks.wps, excluded.wps),
                 last_seen = excluded.last_seen
             """,
             (
@@ -199,6 +215,8 @@ class SQLiteStore(AbstractStore):
                 network.ssid,
                 network.channel,
                 network.rssi,
+                network.security,
+                1 if network.wps else 0,
                 _iso(at),
                 _iso(at),
             ),
@@ -249,6 +267,8 @@ class SQLiteStore(AbstractStore):
             ssid=row["ssid"],
             channel=row["channel"],
             rssi=row["rssi"],
+            security=row["security"],
+            wps=bool(row["wps"]),
             n_clients=len(clients),
             clients=clients,
             first_seen=_from_iso(row["first_seen"]),
@@ -341,6 +361,8 @@ class SQLiteStore(AbstractStore):
                     ssid=row["ssid"],
                     channel=row["channel"],
                     rssi=row["rssi"],
+                    security=row["security"],
+                    wps=bool(row["wps"]),
                     n_clients=len(clients),
                     clients=clients,
                     first_seen=_from_iso(row["first_seen"]),

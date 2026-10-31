@@ -36,6 +36,8 @@ class MemoryStore(AbstractStore):
                 ssid=network.ssid,
                 channel=network.channel,
                 rssi=network.rssi,
+                security=network.security,
+                wps=bool(network.wps),
                 first_seen=at,
                 last_seen=at,
             )
@@ -46,6 +48,13 @@ class MemoryStore(AbstractStore):
                 existing.channel = network.channel
             if network.rssi is not None:
                 existing.rssi = network.rssi
+            # La seguridad y WPS se conservan: una lectura posterior sin el campo
+            # no borra lo que otra fuente (inventario, pcap) ya midio. WPS es
+            # acumulativo: si se vio una vez, sigue siendo True.
+            if network.security is not None:
+                existing.security = network.security
+            if network.wps:
+                existing.wps = True
             existing.last_seen = at
 
     def upsert_client(self, client: Client, *, at: datetime) -> None:
@@ -78,6 +87,8 @@ class MemoryStore(AbstractStore):
             ssid=net.ssid,
             channel=net.channel,
             rssi=net.rssi,
+            security=net.security,
+            wps=net.wps,
             n_clients=len(clients),
             clients=clients,
             first_seen=net.first_seen,
@@ -130,6 +141,8 @@ class MemoryStore(AbstractStore):
                     ssid=net.ssid,
                     channel=net.channel,
                     rssi=net.rssi,
+                    security=net.security,
+                    wps=net.wps,
                     n_clients=len(clients),
                     clients=clients,
                     first_seen=net.first_seen,

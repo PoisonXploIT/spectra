@@ -75,6 +75,11 @@ class Network:
     ssid: str | None
     channel: int | None
     rssi: int | None
+    # Seguridad y WPS: solo existen si la fuente de datos los aporta (inventario
+    # importado, pcap, fixture). Los logs de firmware no los dan, asi que quedan
+    # en None/False y las reglas dependientes no disparan.
+    security: str | None = None
+    wps: bool = False
     n_clients: int = 0
     clients: set[str] = field(default_factory=set)
     first_seen: datetime = field(default_factory=utc_now)
