@@ -178,6 +178,29 @@ WIFI-WEP desde beacons parseados); suite completa 426 passed, 2 skipped; `ruff c
 tests` y `mypy --strict src/m5wireless` con exit 0. Sobre el captureo real de casa (no
 commiteado) el beacon de MiFibra-B6E8 ahora reporta `security=wpa2` y `wps=True`.
 
+Cierre (2026-10-31, T-F1-06): los cuatro tests de coherencia del informe. `report/context.py`
+añade `cited_assets(ctx)` (BSSID y MAC que citan los hallazgos) y `observed_counts(ctx)`, que
+devuelve el conteo de redes y clientes: un `0` solo se escribe si no hay hallazgos que citen
+activos; si el store está vacío pero los hallazgos citan BSSID o MAC, se escribe
+«sin datos observados» (constante `NO_DATA`) y la narrativa del resumen ejecutivo lo dice
+también. `report/markdown.py` y `report/html.py` usan esos contadores en «Redes observadas /
+Clientes observados» y, en el anexo técnico, listan los BSSID o MAC citados en lugar de
+«Sin redes registradas». El HTML incorpora la versión de la aplicación en la meta (solo el
+Markdown la llevaba). Tests nuevos con `tmp_path` (nunca `data/` compartido):
+`test_report_annex_lists_the_fixture_networks_and_clients` (5 redes y 2 clientes en el anexo),
+`test_report_says_sin_datos_observados_when_the_store_is_empty` (store vacío con hallazgos que
+citan activos: nunca «Redes observadas: 0»), `test_report_with_empty_store_and_no_findings_reports_zero`
+(el 0 es honesto sin hallazgos), `test_report_version_app_matches_the_package_version`
+(`version_app` == `m5wireless.__version__` en md y html) y, en `tests/test_cli.py`,
+`test_demo_report_is_internally_coherent` (el demo regenera un informe donde resumen, tabla de
+severidad, tabla de hallazgos, detalle y anexo coinciden: 5 redes, 2 clientes, 5 hallazgos).
+Comprobado en disco el 2026-10-31: `pytest tests/test_report.py tests/test_cli.py -q` = 50
+passed; suite completa 431 passed, 2 skipped; `ruff check src tests` y `mypy --strict
+src/m5wireless` con exit 0. Prueba de mutación: al sustituir `observed_counts` por
+`str(len(ctx.networks))` (la contradicción de «0 redes» con hallazgos que citan redes) vuelve a
+fallar `test_report_says_sin_datos_observados_when_the_store_is_empty`; el código se restauró.
+Commit e8c7bba.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
