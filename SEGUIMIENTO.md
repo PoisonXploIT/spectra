@@ -155,6 +155,29 @@ invención, caso de cero hallazgos, SSID malicioso escapado); suite completa 411
 antes de la tabla: 5 redes y 2 clientes citados, 5 hallazgos (4 alta, 1 informativo) y
 prioridad WIFI-CLIENT-OPEN con su recomendación; sin HTML roto.
 
+Cierre (2026-10-31, T-F1-05, opcion A): el parser de pcap saca la seguridad de los
+beacons. `parser/pcap.py` añade `subtype = (frame_control >> 4) & 0x0F` al dataclass
+`_Frame` y la funcion `_extract_security(body, subtype)`, que solo evalua beacon (8) y
+probe response (5): Capability Info en little-endian, bit Privacy (0x0010) y los IEs
+id/longitud/datos. Orden de decision: RSN (id 48) -> `wpa3` si la lista AKM trae SAE
+(00:0F:AC:08) u OWE (00:0F:AC:09), si no `wpa2`; WPA vendor (id 221, OUI 00:50:f2:01) ->
+`wpa`; bit Privacy sin RSN ni vendor -> `wep`; en caso contrario `open`. El OUI
+00:50:f2:04 del mismo IE vendor marca `wps=True`, independiente de la seguridad. Como el
+captureo real de Bruce mete un artefacto de 8 bytes entre la cabecera y los IEs (las
+capabilities caen en `body[10:12]` y los IEs arrancan en `body[12:]`), `_pick_alignment`
+prueba las dos alineaciones y se queda con la que reconoce mas IEs; si el cuerpo es en
+realidad LLC/SNAP + EAPOL (otro artefacto de Bruce) la seguridad queda `None`, no `open`,
+para no inventar. `_management_event` pasa `security` y `wps` al `Network`, y el merge del
+store (T-F1-01) los conserva: una lectura posterior sin el campo no borra lo medido. No se
+usa el pcap real en los tests (MACs reales, no commiteado). Comprobado en disco el
+2026-10-31: `pytest tests/test_pcap_parser.py -q` = 29 passed (12 tests nuevos de
+seguridad: open, WEP por bit Privacy, WPA vendor, RSN wpa2, RSN con SAE y con OWE = wpa3,
+WPS, RSN gana al bit Privacy, probe response, probe request sin seguridad, alineacion con
+artefato Bruce, cuerpo EAPOL = desconocido, merge del store y disparo de WIFI-OPEN y
+WIFI-WEP desde beacons parseados); suite completa 426 passed, 2 skipped; `ruff check src
+tests` y `mypy --strict src/m5wireless` con exit 0. Sobre el captureo real de casa (no
+commiteado) el beacon de MiFibra-B6E8 ahora reporta `security=wpa2` y `wps=True`.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

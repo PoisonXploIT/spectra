@@ -49,6 +49,17 @@ _MAGIC_LE = b"\xd4\xc3\xb2\xa1"
 _MAGIC_BE = b"\xa1\xb2\xc3\xd4"
 _LINKTYPE_IEEE_802_11 = 105
 _EAPOL_ETHERTYPE = b"\x88\x8e"
+# Subtipos de gestion cuyo cuerpo trae capabilities y elementos de informacion.
+_SUBTYPE_BEACON = 8
+_SUBTYPE_PROBE_RESPONSE = 5
+# Bit Privacy de la Capability Info (little-endian): WEP activado.
+_CAP_PRIVACY_BIT = 0x0010
+_IE_RSN = 48
+_IE_VENDOR = 221
+_OUI_WPA = b"\x00\x50\xf2\x01"
+_OUI_WPS = b"\x00\x50\xf2\x04"
+# AKM del RSN que implican WPA3: SAE (00:0F:AC:08) y OWE (00:0F:AC:09).
+_AKM_WPA3 = (b"\x00\x0f\xac\x08", b"\x00\x0f\xac\x09")
 # LLC/SNAP: AA AA 03 00 00 (00|FF) FF 88 8E.
 _SNAP_PREFIX_RE = re.compile(rb"\xaa\xaa\x03\x00\x00[\x00\xff]\xff")
 # Margin de reloj futuro tolerado antes de anclar al tiempo de recepcion.
@@ -63,6 +74,7 @@ class PcapParseError(ValueError):
 class _Frame:
     timestamp: datetime
     frame_type: int  # bits bajos de frame_control: 0 mgmt, 3 data...
+    subtype: int  # bits 4-7 de frame_control: 8 beacon, 5 probe response...
     ra: str  # addr1
     ta: str  # addr2
     sca: str  # addr3
@@ -152,13 +164,21 @@ class PcapParser:
             if previous == ssid or ssid is None:
                 return None, ap_mac
         seen_networks[bssid] = ssid
-        network = Network(bssid=bssid, ssid=ssid, channel=None, rssi=None)
+        security, wps = _extract_security(frame.payload, frame.subtype)
+        network = Network(
+            bssid=bssid,
+            ssid=ssid,
+            channel=None,
+            rssi=None,
+            security=security,
+            wps=wps,
+        )
         return (
             NetworkSeen(
                 timestamp=frame.timestamp,
                 firmware="bruce",
                 source=source,
-                raw_line=f"mgmt {bssid} ssid={ssid!r}",
+                raw_line=f"mgmt {bssid} ssid={ssid!r} security={security} wps={wps}",
                 network=network,
             ),
             ap_mac,
@@ -192,6 +212,7 @@ def _decode_frame(payload: bytes, ts_sec: int, ts_usec: int, received: datetime)
         return None
     frame_control = int.from_bytes(payload[0:2], "little")
     frame_type = frame_control & 0x03
+    subtype = (frame_control >> 4) & 0x0F
     is_qos = (frame_control >> 2) & 0x03 == 3
     ra = normalize_mac(payload[4:10].hex(":"))
     ta = normalize_mac(payload[10:16].hex(":"))
@@ -201,7 +222,112 @@ def _decode_frame(payload: bytes, ts_sec: int, ts_usec: int, received: datetime)
     if ts_usec:
         timestamp = timestamp.replace(microsecond=ts_usec % 1_000_000)
     timestamp = _sanitize_ts(timestamp, received)
-    return _Frame(timestamp, frame_type, ra, ta, sca, body)
+    return _Frame(timestamp, frame_type, subtype, ra, ta, sca, body)
+
+
+# Alineaciones posibles del cuerpo de un beacon. El beacon estandar trae
+# Capability Info e Interval y luego los IEs (IEs desde el offset 4). El captureo
+# real de Bruce mete un artefacto de 8 bytes entre la cabecera y los IEs: alli
+# las capabilities caen en body[10:12] y los IEs empiezan en body[12:]. Se prueba
+# cada alineacion y se queda la que reconoce mas IEs reales.
+_IE_ALIGNMENTS = ((4, 0), (12, 10))  # (inicio de IEs, offset de Capability Info)
+_RECOGNIZED_IE_IDS = frozenset({0, 1, 3, 5, 48, 221})
+
+
+def _looks_like_data_payload(body: bytes) -> bool:
+    """True si el 'cuerpo' es en realidad un payload de datos (LLC/SNAP + EAPOL)."""
+    match = _SNAP_PREFIX_RE.search(body[:16])
+    if match is None:
+        return False
+    return body[match.end() : match.end() + 2] == _EAPOL_ETHERTYPE
+
+
+def _pick_alignment(body: bytes) -> tuple[int, int]:
+    """(inicio de los IEs, offset de la Capability Info) mas plausible."""
+    best: tuple[int, int, int] | None = None
+    for ie_start, caps_start in _IE_ALIGNMENTS:
+        if caps_start + 2 > len(body):
+            continue
+        score = sum(
+            1 for ie_id, _ in _iter_ies(body[ie_start:]) if ie_id in _RECOGNIZED_IE_IDS
+        )
+        if best is None or score > best[2]:
+            best = (ie_start, caps_start, score)
+    return (4, 0) if best is None else (best[0], best[1])
+
+
+def _iter_ies(body: bytes) -> list[tuple[int, bytes]]:
+    """Elementos de informacion (id, longitud, datos) del cuerpo de un beacon.
+
+    El cuerpo de un beacon/probe response va: Capability Info (2 B), Interval (2 B)
+    y luego los IEs. Aqui se recibe ya la parte de los IEs.
+    """
+    ies: list[tuple[int, bytes]] = []
+    cursor = 0
+    while cursor + 2 <= len(body):
+        ie_id = body[cursor]
+        length = body[cursor + 1]
+        data = body[cursor + 2 : cursor + 2 + length]
+        if len(data) < length:
+            break  # IE truncado: el resto no es fiable.
+        ies.append((ie_id, data))
+        cursor += 2 + length
+    return ies
+
+
+def _rsn_admits_wpa3(rsn: bytes) -> bool:
+    """True si la lista AKM del RSN incluye SAE (00:0F:AC:08) u OWE (00:0F:AC:09).
+
+    Estructura RSN: version(4) | cipher de grupo(4) | n_AKM(2) | AKMs (4 B cada uno).
+    """
+    if len(rsn) < 10:
+        return False
+    akm_count = int.from_bytes(rsn[8:10], "little")
+    akm_block = rsn[10 : 10 + 4 * akm_count]
+    return any(akm_block[i : i + 4] in _AKM_WPA3 for i in range(0, len(akm_block), 4))
+
+
+def _extract_security(body: bytes, subtype: int) -> tuple[str | None, bool]:
+    """Seguridad y WPS de un beacon o probe response; (None, False) si no aplica.
+
+    Solo se evaluan beacon (8) y probe response (5): son los unicos frames de
+    gestion cuyo cuerpo trae Capability Info y los IEs RSN/vendor. El orden de
+    decision es: RSN (id 48) -> WPA vendor (id 221, OUI 00:50:f2:01) -> bit
+    Privacy de la capability (WEP) -> open. WPS se marca con el OUI 00:50:f2:04
+    del mismo IE vendor y es independiente de la seguridad.
+    """
+    if subtype not in (_SUBTYPE_BEACON, _SUBTYPE_PROBE_RESPONSE):
+        return None, False
+    if len(body) < 2:
+        # Beacon sin cuerpo: no se puede afirmar nada (queda None, no 'open').
+        return None, False
+    # Artefacto de la captura Bruce: un frame etiquetado como beacon cuyo cuerpo
+    # es en realidad un payload de datos (LLC/SNAP + EAPOL). No trae capabilities
+    # ni IEs: no se puede afirmar nada, y decir 'open' seria inventar.
+    if _looks_like_data_payload(body):
+        return None, False
+    ie_start, caps_start = _pick_alignment(body)
+    capabilities = int.from_bytes(body[caps_start : caps_start + 2], "little")
+    rsn: bytes | None = None
+    wpa_vendor = False
+    wps = False
+    for ie_id, ie_data in _iter_ies(body[ie_start:]):
+        if ie_id == _IE_RSN:
+            rsn = ie_data
+        elif ie_id == _IE_VENDOR:
+            if ie_data[:4] == _OUI_WPA:
+                wpa_vendor = True
+            elif ie_data[:4] == _OUI_WPS:
+                wps = True
+    if rsn is not None:
+        security = "wpa3" if _rsn_admits_wpa3(rsn) else "wpa2"
+    elif wpa_vendor:
+        security = "wpa"
+    elif capabilities & _CAP_PRIVACY_BIT:
+        security = "wep"
+    else:
+        security = "open"
+    return security, wps
 
 
 def _extract_ssid(body: bytes) -> str | None:
