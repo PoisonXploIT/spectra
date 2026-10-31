@@ -11,6 +11,7 @@ import html
 
 from ..brand import brand_name, brand_tagline, logo_html
 from ..models import Finding
+from .charts import channel_histogram, findings_by_rule, severity_bars
 from .context import (
     SEVERITY_LABEL,
     SEVERITY_ORDER,
@@ -20,6 +21,7 @@ from .context import (
     observed_counts,
 )
 from .evidence import evidence_sha256
+from .impact import SEVERITY_MEANING, impact_for
 
 _CSS = """
 :root {
@@ -58,6 +60,11 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .badge-info { background: var(--info); }
 .finding { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 12px 0; }
 .empty { color: var(--muted); }
+.chart { margin: 14px 0; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #fbfbfb; }
+.chart svg { display: block; width: 100%; max-width: 320px; height: auto; }
+.chart figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+.chart text { font-family: inherit; font-size: 11px; fill: var(--ink); }
+.severity-meaning { font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
 .gap-note { background: #fff7e6; border: 1px solid var(--media); border-radius: 6px; padding: 10px 12px; color: #1f2933; }
 .cover { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 22px; background: #fbfbfb; }
 .cover-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
@@ -182,6 +189,23 @@ def render_html(ctx: ReportContext) -> str:
             if grouped[sev]:
                 out.append(f"<tr><td>{SEVERITY_LABEL[sev]}</td><td>{len(grouped[sev])}</td></tr>")
         out.append("</table>")
+        bars = severity_bars(ctx)
+        if bars:
+            out.append("<figure class='chart'>")
+            out.append(bars)
+            out.append(
+                "<figcaption>Hallazgos por severidad: el mismo dato de la tabla anterior, "
+                "en barras.</figcaption>"
+            )
+            out.append("</figure>")
+        meanings = [
+            SEVERITY_MEANING[sev] for sev in SEVERITY_ORDER if grouped[sev] and sev in SEVERITY_MEANING
+        ]
+        if meanings:
+            out.append("<ul class='severity-meaning'>")
+            for meaning in meanings:
+                out.append(f"<li>{_esc(meaning)}</li>")
+            out.append("</ul>")
 
     out.extend(
         [
@@ -231,9 +255,22 @@ def render_html(ctx: ReportContext) -> str:
         out.append(
             f"<p><strong>Recomendacion:</strong> {_esc(finding.recomendacion) or 'no definida'}</p>"
         )
+        out.append(f"<p><strong>Impacto:</strong> {_esc(impact_for(finding))}</p>")
         out.append("</div>")
 
     out.append("<h2>Anexo tecnico</h2>")
+    histogram = channel_histogram(ctx)
+    if histogram:
+        out.append("<figure class='chart'>")
+        out.append(histogram)
+        out.append("<figcaption>Redes observadas por canal.</figcaption>")
+        out.append("</figure>")
+    by_rule = findings_by_rule(ctx)
+    if by_rule and len({finding.rule_id for finding in ordered}) > 1:
+        out.append("<figure class='chart'>")
+        out.append(by_rule)
+        out.append("<figcaption>Hallazgos por regla aplicada.</figcaption>")
+        out.append("</figure>")
     out.append("<h3>Redes observadas</h3>")
     if ctx.networks:
         out.append(

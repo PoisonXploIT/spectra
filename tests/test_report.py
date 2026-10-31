@@ -137,9 +137,18 @@ def test_narrative_agrees_in_number_with_the_counts() -> None:
 
 
 def _summary_paragraphs(md: str) -> list[str]:
-    """Lineas del Resumen ejecutivo, sin el titulo ni la tabla de severidad."""
+    """Lineas narrativas del Resumen ejecutivo, sin el titulo, la tabla ni las viñetas.
+
+    T-F6-01 S3.3 anade al resumen una viñeta por severidad presente ("critica: ...");
+    la narrativa original sigue siendo de dos parrafos, y esa es la cifra que se
+    comprueba aqui.
+    """
     resumen = md.split("## Resumen ejecutivo", 1)[1].split("## Alcance y metodo", 1)[0]
-    return [line for line in resumen.splitlines() if line.strip() and not line.startswith("|")]
+    return [
+        line
+        for line in resumen.splitlines()
+        if line.strip() and not line.startswith("|") and not line.startswith("-")
+    ]
 
 
 def test_executive_summary_has_two_narrative_paragraphs_before_the_table() -> None:
@@ -161,6 +170,12 @@ def test_executive_summary_has_two_narrative_paragraphs_before_the_table() -> No
     assert "Oficina" in parrafos[0] and "Oficina-A" in parrafos[0]
     assert "2026-10-24" in parrafos[0]
     assert "WIFI-OPEN" in parrafos[1] and "Conclusion accionable" in parrafos[1]
+    # T-F6-01 S3.3: una linea por severidad presente, sin inventar severidades vacias.
+    assert "- critica: compromiso activo confirmado" in md
+    assert "- alta: riesgo inmediato" in md
+    assert "- info: contexto relevante" in md
+    assert "- media: requiere" not in md  # no hay hallazgos de severidad media
+    assert "Los graficos (barras por severidad y histograma de canales) estan en la" in md
     html = render_html(ctx)
     # La portada va antes del resumen: se cuentan solo los parrafos del resumen.
     resumen_html = html.split("<h2>Resumen ejecutivo</h2>", 1)[1].split(
@@ -1025,3 +1040,75 @@ def test_pdf_cover_is_the_same_html(tmp_path: Path, monkeypatch) -> None:
     # plantilla (el texto del PDF esta comprimido, no literal).
     assert b"Title (Informe de evaluacion WiFi" in data
     assert "class='cover'" in html_text and evidence_sha256(ctx) in html_text
+
+
+# ---- impacto por hallazgo (T-F6-01, S3.3) ----
+
+
+def test_every_registered_rule_has_an_impact_phrase() -> None:
+    """Cobertura del mapa: si se anade una regla sin frase, este test falla.
+
+    `RULE_IMPACT` debe tener entrada para cada `rule_id` de `findings/registry.py`.
+    """
+    from m5wireless.findings.registry import RULE_IDS
+    from m5wireless.report.impact import RULE_IMPACT, SEVERITY_IMPACT, SEVERITY_MEANING
+
+    missing = [rule_id for rule_id in RULE_IDS if rule_id not in RULE_IMPACT]
+    assert not missing, f"reglas sin impacto redactado: {missing}"
+    assert set(RULE_IMPACT) == set(RULE_IDS), "RULE_IMPACT tiene reglas que ya no existen"
+    from m5wireless.models import SEVERITIES
+
+    assert set(SEVERITY_MEANING) == set(SEVERITIES)
+    assert set(SEVERITY_IMPACT) == set(SEVERITIES)
+
+
+def test_each_finding_detail_shows_an_impact_line() -> None:
+    """Cada hallazgo del informe lleva su linea de impacto, en HTML y Markdown."""
+    ctx = _context(
+        (
+            _finding("WIFI-OPEN", "critica", "Red abierta", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WEP", "alta", "Red con WEP", "aa:bb:cc:dd:ee:02"),
+        )
+    )
+    html_text = render_html(ctx)
+    markdown = render_markdown(ctx)
+    assert html_text.count("<strong>Impacto:</strong>") == 2
+    assert markdown.count("- Impacto:") == 2
+    assert "compromiso activo confirmado" in html_text
+    assert "WEP se rompe en minutos" in markdown
+
+
+def test_impact_falls_back_for_unknown_rule() -> None:
+    """Un `rule_id` no registrado usa el fallback, no una frase inventada."""
+    from m5wireless.report.impact import GENERIC_IMPACT, impact_for
+
+    finding = _finding("WIFI-NO-EXISTE", "baja", "Regla nueva", "aa:bb:cc:dd:ee:03")
+    text = impact_for(finding)
+    assert GENERIC_IMPACT in text
+    assert "baja: higiene de configuracion" in text
+
+
+def test_impact_text_is_escaped_in_html() -> None:
+    """Un SSID con angulares no rompe el HTML de la linea de impacto."""
+    ctx = _context(
+        (_finding("WIFI-OPEN", "media", "Red <script>alert(1)</script>", "aa:bb:cc:dd:ee:04"),)
+    )
+    html_text = render_html(ctx)
+    assert "<script>alert(1)</script>" not in html_text
+    assert "&lt;script&gt;" in html_text
+    assert "Impacto:" in html_text
+
+
+def test_markdown_has_equivalent_tables_and_no_svg() -> None:
+    """S3.2: Markdown no puede llevar SVG; trae las tablas equivalentes."""
+    ctx = _context(
+        (_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),),
+    )
+    markdown = render_markdown(ctx)
+    html_text = render_html(ctx)
+    assert "<svg" not in markdown
+    assert html_text.count("<svg") >= 2, "el HTML debe traer al menos dos graficos"
+    assert "| Severidad | Hallazgos |" in markdown
+    assert "### Redes por canal" in markdown
+    assert "| Canal | Redes |" in markdown
+    assert "Los graficos (barras por severidad y histograma de canales) estan en la" in markdown

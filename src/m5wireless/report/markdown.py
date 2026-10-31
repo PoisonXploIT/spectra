@@ -20,6 +20,7 @@ from .context import (
     observed_counts,
 )
 from .evidence import evidence_sha256
+from .impact import SEVERITY_MEANING, impact_for
 
 
 def _dt(value: datetime | None) -> str:
@@ -91,6 +92,15 @@ def render_markdown(ctx: ReportContext) -> str:
         for sev in SEVERITY_ORDER:
             if grouped[sev]:
                 lines.append(f"| {SEVERITY_LABEL[sev]} | {len(grouped[sev])} |")
+        lines.append("")
+        # Que significa cada severidad presente (S3.3): solo las que tienen hallazgos.
+        for sev in SEVERITY_ORDER:
+            if grouped[sev] and sev in SEVERITY_MEANING:
+                lines.append(f"- {SEVERITY_MEANING[sev]}")
+        lines.append(
+            "- Los graficos (barras por severidad y histograma de canales) estan en la "
+            "version HTML/PDF del informe."
+        )
     lines.append("")
 
     # Alcance y metodo
@@ -143,11 +153,24 @@ def render_markdown(ctx: ReportContext) -> str:
         else:
             lines.append("  - (sin evidencia adicional)")
         lines.append(f"- Recomendacion: {_esc(finding.recomendacion) or 'no definida'}")
+        lines.append(f"- Impacto: {_esc(impact_for(finding))}")
         lines.append("")
 
     # Anexo tecnico
     lines.append("## Anexo tecnico")
     lines.append("")
+    channel_counts: dict[int, int] = {}
+    for net in ctx.networks:
+        if net.channel is not None:
+            channel_counts[net.channel] = channel_counts.get(net.channel, 0) + 1
+    if channel_counts:
+        lines.append("### Redes por canal")
+        lines.append("")
+        lines.append("| Canal | Redes |")
+        lines.append("|---|---|")
+        for channel in sorted(channel_counts):
+            lines.append(f"| {channel} | {channel_counts[channel]} |")
+        lines.append("")
     lines.append("### Redes observadas")
     lines.append("")
     if ctx.networks:

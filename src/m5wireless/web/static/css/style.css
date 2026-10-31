@@ -58,6 +58,14 @@
   --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   /* marca: wordmark y titulos de panel; el cuerpo sigue con --sans */
   --brand: "Space Grotesk", var(--sans);
+  /* paleta semantica de severidades (T-F6-01, S4.1). Espejo exacto de
+     SEVERITY_COLORS en report/charts.py: cambiar una sin la otra rompe la
+     coherencia y lo detecta tests/test_charts.py. */
+  --sev-critica: #e5534b;
+  --sev-alta: #d9822b;
+  --sev-media: #d9a021;
+  --sev-baja: #4c8dff;
+  --sev-info: #8490a0;
   /* escala de radios y sombras */
   --radius-sm: 6px;
   --radius: 10px;

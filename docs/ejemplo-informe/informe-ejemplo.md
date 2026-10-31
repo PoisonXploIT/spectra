@@ -9,28 +9,32 @@
 - Lugar: no declarado
 - Dispositivo: no declarado
 - Fuente: file
-- Periodo: 2026-10-31T14:23:34.049109+00:00 a 2026-10-31T14:23:34.187154+00:00
+- Periodo: 2026-10-31T19:29:23.039179+00:00 a 2026-10-31T19:29:23.167428+00:00
 - Estado de la sesion: cerrada
-- Aplicacion: Spectra 3.5.0
+- Aplicacion: Spectra 4.0.0
 - Catalogo de reglas: v1
-- Generado: 2026-10-31T14:23:34.192662+00:00
+- Generado: 2026-10-31T19:29:23.171937+00:00
 
 ## Resumen ejecutivo
 
-La sesion 'Demo de evaluacion' (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T14:23:34.049109+00:00 y 2026-10-31T14:23:34.187154+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
+La sesion 'Demo de evaluacion' (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T19:29:23.039179+00:00 y 2026-10-31T19:29:23.167428+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
 
-El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de 'Oficina-A' (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 1 comprobacion no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.
+El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de 'Oficina-A' (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 2 comprobaciones no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.
 
 | Severidad | Hallazgos |
 |---|---|
 | Alta | 4 |
 | Informativo | 1 |
 
+- alta: riesgo inmediato
+- info: contexto relevante
+- Los graficos (barras por severidad y histograma de canales) estan en la version HTML/PDF del informe.
+
 ## Alcance y metodo
 
 - Alcance declarado: no declarado
 - Metodo: captura pasiva de redes y clientes mediante firmware de auditoria; evaluacion con 5 categorias de severidad y un catalogo determinista de reglas (v1).
-- Redes observadas: 5; clientes observados: 2; observaciones: 111.
+- Redes observadas: 5; clientes observados: 2; observaciones: 37.
 
 ## Hallazgos
 
@@ -56,6 +60,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
   - primera_vez: 2026-10-24T09:14:00+00:00
   - ultima_vez: 2026-10-24T09:32:00+00:00
 - Recomendacion: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa.
+- Impacto: alta: riesgo inmediato. Un cliente con la red abierta expone su tráfico aunque la red esté bien configurada: el eslabón débil está en el dispositivo.
 
 ### 2. WIFI-EVILTWIN (Alta)
 
@@ -70,6 +75,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
   - variantes: [{'bssid': '11:22:33:44:55:01', 'seguridad': 'wpa2', 'canal': 6, 'rssi': -60}, {'bssid': 'a8:bb:cc:dd:ee:01', 'seguridad': 'open', 'canal': 1, 'rssi': -55}]
   - referencia: 11:22:33:44:55:01
 - Recomendacion: Verificar fisicamente el punto de acceso. Un SSID legitimo con otro BSSID y seguridad distinta es la firma de un AP falso: los clientes conectados a el salen de la red corporativa.
+- Impacto: alta: riesgo inmediato. Un clon de la red legítima intercepta el tráfico de los clientes conectados a él: credenciales y datos pasan por el atacante.
 
 ### 3. WIFI-OPEN (Alta)
 
@@ -84,6 +90,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
   - primera_vez: 2026-10-24T09:12:00+00:00
   - ultima_vez: 2026-10-24T09:33:00+00:00
 - Recomendacion: Activar WPA2/WPA3 en la red o eliminar la red abierta. Una red sin clave cualquiera puede leerse y asociarse a ella.
+- Impacto: alta: riesgo inmediato. Una red abierta se puede usar sin contraseña: trafico y dispositivos quedan al alcance de cualquiera que esté en el rango.
 
 ### 4. WIFI-WEP (Alta)
 
@@ -98,6 +105,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
   - primera_vez: 2026-10-24T09:05:00+00:00
   - ultima_vez: 2026-10-24T09:30:00+00:00
 - Recomendacion: Migrar a WPA2/WPA3. WEP se rompe en minutos con herramientas de auditoria y no admite parches.
+- Impacto: alta: riesgo inmediato. WEP se rompe en minutos con herramientas comunes: la red parece protegida pero no lo es, y el acceso se obtiene sin esfuerzo.
 
 ### 5. WIFI-TRANSIENT (Informativo)
 
@@ -113,8 +121,19 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
   - primera_vez: 2026-10-24T09:20:00+00:00
   - ultima_vez: 2026-10-24T09:20:00+00:00
 - Recomendacion: No se puede evaluar una red que aparece una vez. Si vuelve a aparecer en otra sesion, se reevalua automaticamente.
+- Impacto: info: contexto relevante. Una red que aparece y desaparece no se puede evaluar: la ausencia de datos impide afirmar que sea segura, y oculta posibles puntos de acceso provisionales.
 
 ## Anexo tecnico
+
+### Redes por canal
+
+| Canal | Redes |
+|---|---|
+| 1 | 1 |
+| 3 | 1 |
+| 6 | 1 |
+| 11 | 1 |
+| 12 | 1 |
 
 ### Redes observadas
 
@@ -140,6 +159,7 @@ Las siguientes reglas del catalogo no se pudieron aplicar porque la sesion no ap
 | Regla | Motivo |
 |---|---|
 | `WIFI-WPS` | ningun parser de firmware entrega el flag WPS; no se puede afirmar que no exista |
+| `WIFI-CONFIG-DRIFT` | no hay sesiones cerradas anteriores con las que comparar |
 
 ## Metadatos sin declarar
 
@@ -159,14 +179,14 @@ Estos campos no se han declarado al crear la sesion. **Restan defendibilidad al 
 
 ## Integridad de la evidencia
 
-- Hash de la evidencia (JSON canonico): `ee030641c4812cfd045f2e08174b6f869e849355ab75b6e43faf261f7cba4dc5`
+- Hash de la evidencia (JSON canonico): `c77dbe449430db57a33654a073b5e8eab56eb2cad2730843a13cc0548807b791`
 
-| Artefacto | Bytes | SHA-256 |
-|---|---|---|
-| demo\_capture.pcap | 384 | `2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f` |
+| Artefacto | Ruta relativa | Bytes | SHA-256 |
+|---|---|---|---|
+| demo\_capture.pcap | `artifacts/demo_capture.pcap` | 384 | `2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f` |
 
 ## Autoria
 
 - Elaborado por: Spectra (demo)
-- Fecha de generacion: 2026-10-31T14:23:34.192662+00:00
+- Fecha de generacion: 2026-10-31T19:29:23.171937+00:00
 
