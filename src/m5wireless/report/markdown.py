@@ -10,7 +10,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from ..models import Finding
-from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext, executive_narrative
+from .context import (
+    SEVERITY_LABEL,
+    SEVERITY_ORDER,
+    ReportContext,
+    cited_assets,
+    executive_narrative,
+    observed_counts,
+)
 
 
 def _dt(value: datetime | None) -> str:
@@ -89,8 +96,9 @@ def render_markdown(ctx: ReportContext) -> str:
         f"auditoria; evaluacion con {len(SEVERITY_ORDER)} categorias de severidad "
         f"y un catalogo determinista de reglas (v{ctx.catalog_version})."
     )
+    redes, clientes = observed_counts(ctx)
     lines.append(
-        f"- Redes observadas: {len(ctx.networks)}; clientes observados: {len(ctx.clients)}; "
+        f"- Redes observadas: {redes}; clientes observados: {clientes}; "
         f"observaciones: {len(ctx.observations)}."
     )
     lines.append("")
@@ -145,7 +153,15 @@ def render_markdown(ctx: ReportContext) -> str:
                 f"| {net.rssi if net.rssi is not None else '-'} | {net.security or 'no detectada'} |"
             )
     else:
-        lines.append("Sin redes registradas.")
+        bssids, _ = cited_assets(ctx)
+        if bssids:
+            lines.append(
+                f"Sin datos observados: el store no registra redes, pero los hallazgos citan "
+                f"estos BSSID: {', '.join(f'`{bssid}`' for bssid in bssids)}. "
+                "No se afirma que no hubiese redes: no se guardaron."
+            )
+        else:
+            lines.append("Sin redes registradas.")
     lines.append("")
     lines.append("### Clientes observados")
     lines.append("")
@@ -155,7 +171,15 @@ def render_markdown(ctx: ReportContext) -> str:
         for client in sorted(ctx.clients, key=lambda c: c.mac):
             lines.append(f"| `{client.mac}` | `{client.bssid or '-'}` |")
     else:
-        lines.append("Sin clientes registrados.")
+        _, client_macs = cited_assets(ctx)
+        if client_macs:
+            lines.append(
+                f"Sin datos observados: el store no registra clientes, pero los hallazgos citan "
+                f"estas MAC: {', '.join(f'`{mac}`' for mac in client_macs)}. "
+                "No se afirma que no hubiese clientes: no se guardaron."
+            )
+        else:
+            lines.append("Sin clientes registrados.")
     lines.append("")
 
     # Comprobaciones no evaluadas (el cliente no debe leer "sin hallazgos" como "ok")

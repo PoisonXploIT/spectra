@@ -57,6 +57,37 @@ class ReportContext:
 
 
 HIGH_SEVERITIES: tuple[str, ...] = ("critica", "alta")
+NO_DATA = "sin datos observados"
+
+
+def cited_assets(ctx: ReportContext) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """BSSID de redes y MAC de clientes citados por los hallazgos de la sesion.
+
+    Sirve para detectar la contradiccion: un informe puede tener el anexo vacio y a
+    la vez hallazgos que citan activos. Ese contraste hay que decirlo, no callarlo.
+    """
+    bssids = sorted({f.activo.bssid for f in ctx.ordered_findings() if f.activo.bssid})
+    client_macs = sorted({f.activo.client_mac for f in ctx.ordered_findings() if f.activo.client_mac})
+    return tuple(bssids), tuple(client_macs)
+
+
+def observed_counts(ctx: ReportContext) -> tuple[str, str]:
+    """Contadores honestos del anexo tecnico (redes, clientes).
+
+    Un '0' solo es defendible si no hay hallazgos que citen activos. Si el store esta
+    vacio pero los hallazgos citan BSSID o MAC, se escribe 'sin datos observados':
+    el informe no puede afirmar que no habia redes cuando a la vez las menciona.
+    """
+    bssids, client_macs = cited_assets(ctx)
+    if ctx.networks:
+        redes = str(len(ctx.networks))
+    else:
+        redes = NO_DATA if bssids else "0"
+    if ctx.clients:
+        clientes = str(len(ctx.clients))
+    else:
+        clientes = NO_DATA if client_macs else "0"
+    return redes, clientes
 
 
 def _plural(count: int, singular: str, plural: str) -> str:
@@ -108,7 +139,14 @@ def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
             "anexo tecnico."
         )
     else:
-        contexto += " No se ha registrado ninguna red ni cliente en esta sesion."
+        bssids, client_macs = cited_assets(ctx)
+        if bssids or client_macs:
+            contexto += (
+                f" El store de la sesion no tiene redes ni clientes registrados: {NO_DATA}, "
+                "aunque los hallazgos citan activos que se detallan en el anexo tecnico."
+            )
+        else:
+            contexto += " No se ha registrado ninguna red ni cliente en esta sesion."
 
     if not ordered:
         riesgos = (

@@ -54,13 +54,20 @@ def _session(**overrides) -> Session:
     return Session(**base)
 
 
-def _finding(rule_id: str, severidad: str, titulo: str, bssid: str) -> Finding:
+def _finding(
+    rule_id: str,
+    severidad: str,
+    titulo: str,
+    bssid: str,
+    session_id: str = DEMO_SESSION,
+    client_mac: str | None = None,
+) -> Finding:
     from m5wireless.models import make_finding_id
 
-    activo = Active(bssid=bssid)
+    activo = Active(bssid=bssid, client_mac=client_mac)
     return Finding(
         id=make_finding_id(rule_id, activo),
-        session_id=DEMO_SESSION,
+        session_id=session_id,
         rule_id=rule_id,
         rule_version=1,
         severidad=severidad,
@@ -470,6 +477,137 @@ def test_build_context_computes_the_gaps_from_the_store(tmp_path: Path) -> None:
     } <= rule_ids
     assert ctx.previous_sessions == 0
     store.close()
+
+
+def _annex_rows(markdown: str, section: str) -> list[str]:
+    """Filas de la tabla del anexo tecnico de una seccion ('Redes observadas')."""
+    block = markdown.split(f"### {section}", 1)[1]
+    block = block.split("\n### ", 1)[0].split("\n## ", 1)[0]
+    return [line for line in block.splitlines() if line.startswith("| `")]
+
+
+def _finding_table_rows(markdown: str) -> list[str]:
+    """Filas de la tabla de hallazgos del resumen (las que empiezan por el indice)."""
+    block = markdown.split("## Hallazgos", 1)[1].split("## Detalle", 1)[0]
+    return [line for line in block.splitlines() if line.startswith("| ") and not line.startswith("| # ")]
+
+
+def test_report_annex_lists_the_fixture_networks_and_clients(tmp_path: Path) -> None:
+    """T-F1-06 (a): con el fixture, el anexo tecnico muestra 5 redes y 2 clientes, no 0.
+
+    Cierra la contradiccion D3: el informe ya no puede decir 'Redes observadas: 0'
+    mientras lista hallazgos que citan esas redes.
+    """
+    from m5wireless.cli import _persist_fixture
+    from m5wireless.findings.engine import context_from_store
+    from m5wireless.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "anexo.db")
+    root = tmp_path / "sessions"
+    fixture = Path(__file__).parent / "fixtures" / "assessment" / "redes.json"
+    session = create_session(store, "Anexo del fixture", root=root, inicio=T0)
+    fixture_ctx = replace(context_from_fixture(fixture), session_id=session.id)
+    _persist_fixture(store, fixture_ctx)
+    evaluate_session(store, context_from_store(store, session.id))
+    close_session(store, session.id, root=root, closed_at=T0)
+    ctx = build_context(store, session.id)
+    store.close()
+
+    assert len(ctx.networks) == 5
+    assert len(ctx.clients) == 2
+    markdown = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "Redes observadas: 5" in markdown
+    assert "clientes observados: 2" in markdown
+    assert len(_annex_rows(markdown, "Redes observadas")) == 5
+    assert len(_annex_rows(markdown, "Clientes observados")) == 2
+    assert "Sin redes registradas" not in markdown
+    assert "Sin clientes registrados" not in markdown
+    assert "Sin datos observados" not in markdown
+    assert "Sin redes registradas" not in html
+    assert "Sin clientes registrados" not in html
+    for bssid in sorted(net.bssid for net in ctx.networks):
+        assert bssid in markdown and bssid in html
+
+
+def test_report_says_sin_datos_observados_when_the_store_is_empty(tmp_path: Path) -> None:
+    """T-F1-06 (b): store vacio + hallazgos que citan activos = 'sin datos observados'.
+
+    El informe nunca afirma '0 redes' cuando a la vez detalla hallazgos con BSSID:
+    eso es una contradiccion, no un dato. Si no hay hallazgos, el 0 si es honesto.
+    """
+    from m5wireless.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "vacio.db")
+    root = tmp_path / "sessions"
+    session = create_session(store, "Store vacio", root=root, inicio=T0)
+    store.save_finding(
+        _finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01", session_id=session.id)
+    )
+    store.save_finding(
+        _finding(
+            "WIFI-CLIENT-OPEN",
+            "media",
+            "Cliente asociado a una red abierta",
+            "aa:bb:cc:dd:ee:01",
+            session_id=session.id,
+            client_mac="aa:aa:aa:aa:aa:01",
+        )
+    )
+    close_session(store, session.id, root=root, closed_at=T0)
+    ctx = build_context(store, session.id)
+    store.close()
+
+    assert ctx.networks == ()
+    assert ctx.clients == ()
+    markdown = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "Redes observadas: sin datos observados" in markdown
+    assert "clientes observados: sin datos observados" in markdown
+    assert "Redes observadas: 0" not in markdown
+    assert "Clientes observados: 0" not in markdown
+    assert "Redes observadas: 0." not in html
+    assert "Clientes observados: 0." not in html
+    assert "Sin datos observados" in markdown and "aa:bb:cc:dd:ee:01" in markdown
+    assert "Sin datos observados" in html and "aa:bb:cc:dd:ee:01" in html
+    assert "sin datos observados" in markdown.split("## Alcance y metodo")[0]
+
+
+def test_report_with_empty_store_and_no_findings_reports_zero(tmp_path: Path) -> None:
+    """Sin hallazgos y sin redes, el 0 es correcto: no hay contradiccion que matizar."""
+    from m5wireless.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "vacio2.db")
+    root = tmp_path / "sessions"
+    session = create_session(store, "Sin nada", root=root, inicio=T0)
+    close_session(store, session.id, root=root, closed_at=T0)
+    ctx = build_context(store, session.id)
+    store.close()
+    markdown = render_markdown(ctx)
+    assert "Redes observadas: 0" in markdown
+    assert "Sin redes registradas" in markdown
+    assert "Sin datos observados" not in markdown
+
+
+def test_report_version_app_matches_the_package_version(tmp_path: Path) -> None:
+    """T-F1-06 (c): la version anotada en la sesion es la real del paquete."""
+    from m5wireless import __version__
+    from m5wireless.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "version.db")
+    root = tmp_path / "sessions"
+    session = create_session(store, "Version real", root=root, inicio=T0)
+    close_session(store, session.id, root=root, closed_at=T0)
+    ctx = build_context(store, session.id)
+    store.close()
+
+    assert ctx.session.version_app == __version__
+    markdown = render_markdown(ctx)
+    html = render_html(ctx)
+    assert f"m5wireless {__version__}" in markdown
+    assert f"m5wireless {__version__}" in html
+    assert "sin version" not in markdown
+    assert "sin version" not in html
 
 
 def test_build_context_no_gap_when_rules_fire(tmp_path: Path) -> None:

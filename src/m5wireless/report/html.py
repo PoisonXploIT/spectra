@@ -10,7 +10,14 @@ from __future__ import annotations
 import html
 
 from ..models import Finding
-from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext, executive_narrative
+from .context import (
+    SEVERITY_LABEL,
+    SEVERITY_ORDER,
+    ReportContext,
+    cited_assets,
+    executive_narrative,
+    observed_counts,
+)
 
 _CSS = """
 :root {
@@ -75,6 +82,7 @@ def render_html(ctx: ReportContext) -> str:
     session = ctx.session
     ordered = ctx.ordered_findings()
     grouped = ctx.by_severity()
+    redes, clientes = observed_counts(ctx)
     out: list[str] = [
         "<!DOCTYPE html>",
         '<html lang="es">',
@@ -94,6 +102,7 @@ def render_html(ctx: ReportContext) -> str:
             f"dispositivo {_esc(session.dispositivo) or 'no declarado'} | "
             f"periodo {_esc(session.inicio.isoformat())} a "
             f"{_esc(session.fin.isoformat()) if session.fin else 'abierto'} | "
+            f"aplicacion m5wireless {_esc(session.version_app) or 'sin version'} | "
             f"catalogo de reglas v{ctx.catalog_version} | generado {ctx.generated_at.isoformat()}"
         ),
         "</div>",
@@ -114,7 +123,7 @@ def render_html(ctx: ReportContext) -> str:
             "<h2>Alcance y metodo</h2>",
             f"<p>Alcance declarado: {_esc(session.alcance) or 'no declarado'}</p>",
             (
-                f"<p>Redes observadas: {len(ctx.networks)}. Clientes observados: {len(ctx.clients)}. "
+                f"<p>Redes observadas: {redes}. Clientes observados: {clientes}. "
                 f"Observaciones: {len(ctx.observations)}.</p>"
             ),
             "<h2>Hallazgos</h2>",
@@ -173,7 +182,16 @@ def render_html(ctx: ReportContext) -> str:
             )
         out.append("</table>")
     else:
-        out.append("<p class='empty'>Sin redes registradas.</p>")
+        bssids, _ = cited_assets(ctx)
+        if bssids:
+            out.append(
+                "<p class='empty'>Sin datos observados: el store no registra redes, pero los "
+                "hallazgos citan estos BSSID: "
+                + ", ".join(f"<code>{_esc(bssid)}</code>" for bssid in bssids)
+                + ". No se afirma que no hubiese redes: no se guardaron.</p>"
+            )
+        else:
+            out.append("<p class='empty'>Sin redes registradas.</p>")
 
     out.append("<h3>Clientes observados</h3>")
     if ctx.clients:
@@ -184,7 +202,16 @@ def render_html(ctx: ReportContext) -> str:
             )
         out.append("</table>")
     else:
-        out.append("<p class='empty'>Sin clientes registrados.</p>")
+        _, client_macs = cited_assets(ctx)
+        if client_macs:
+            out.append(
+                "<p class='empty'>Sin datos observados: el store no registra clientes, pero los "
+                "hallazgos citan estas MAC: "
+                + ", ".join(f"<code>{_esc(mac)}</code>" for mac in client_macs)
+                + ". No se afirma que no hubiese clientes: no se guardaron.</p>"
+            )
+        else:
+            out.append("<p class='empty'>Sin clientes registrados.</p>")
 
     if ctx.gaps:
         out.append("<h2>Comprobaciones no evaluadas en esta sesion</h2>")

@@ -297,6 +297,74 @@ def test_demo_cli_creates_session_with_five_findings(
     assert "sin version" not in report
 
 
+def _markdown_section(markdown: str, title: str) -> str:
+    """Contenido de una seccion '## titulo' hasta la siguiente seccion de nivel 2."""
+    block = markdown.split(f"## {title}", 1)[1]
+    return block.split("\n## ", 1)[0]
+
+
+def test_demo_report_is_internally_coherent(tmp_path: Path) -> None:
+    """T-F1-06 (d): el demo regenera un informe coherente.
+
+    El resumen ejecutivo, la tabla de hallazgos y el anexo tecnico tienen que decir lo
+    mismo: mismas redes, mismos clientes y mismos hallazgos. Si alguien reintroduce la
+    contradiccion (anexo vacio con hallazgos que citan redes), este test falla.
+    """
+    db = tmp_path / "demo.db"
+    root = tmp_path / "sessions"
+    rc = cli.main(["demo", "--db", str(db), "--root", str(root)])
+    assert rc == 0
+    directory = next((p for p in root.iterdir() if (p / "report.md").is_file()), None)
+    assert directory is not None, "el demo no ha dejado informe en la carpeta de sesion"
+    markdown = (directory / "report.md").read_text(encoding="utf-8")
+    html = (directory / "report.html").read_text(encoding="utf-8")
+
+    annex = _markdown_section(markdown, "Anexo tecnico")
+    network_rows = [
+        line
+        for line in annex.split("### Redes observadas", 1)[1].split("### Clientes observados", 1)[0]
+        .splitlines()
+        if line.startswith("| `")
+    ]
+    client_rows = [
+        line for line in annex.split("### Clientes observados", 1)[1].splitlines()
+        if line.startswith("| `")
+    ]
+    finding_rows = [
+        line
+        for line in _markdown_section(markdown, "Hallazgos").splitlines()
+        if line.startswith("| ") and not line.startswith("| # ")
+    ]
+    detail_sections = [
+        line for line in markdown.splitlines() if line.startswith("### ") and "(" in line
+    ]
+    summary_table = [
+        line
+        for line in _markdown_section(markdown, "Resumen ejecutivo").splitlines()
+        if line.startswith("| ") and not line.startswith("| Severidad") and not line.startswith("|---")
+    ]
+    total_from_table = sum(int(line.split("|")[2].strip()) for line in summary_table)
+
+    assert len(network_rows) == 5
+    assert len(client_rows) == 2
+    assert len(finding_rows) == len(detail_sections) == 5
+    assert total_from_table == 5
+    assert "Redes observadas: 5" in markdown
+    assert "clientes observados: 2" in markdown
+    assert "5 redes" in markdown.split("## Alcance y metodo")[0]
+    assert "2 clientes" in markdown.split("## Alcance y metodo")[0]
+    assert "Sin redes registradas" not in markdown and "Sin redes registradas" not in html
+    assert "Sin datos observados" not in markdown and "Sin datos observados" not in html
+
+    # Cada BSSID citado por un hallazgo aparece en el anexo: resumen y anexo coinciden.
+    for line in finding_rows:
+        rule_id = line.split("`")[1]
+        assert rule_id in markdown
+    for bssid in ("11:22:33:44:55:01", "a8:bb:cc:dd:ee:01", "11:22:33:44:55:02"):
+        assert any(bssid in row for row in network_rows)
+        assert bssid in html
+
+
 def test_demo_cli_declares_metadata_in_the_report(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
