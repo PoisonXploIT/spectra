@@ -336,7 +336,7 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
 def _cmd_report(args: argparse.Namespace) -> int:
     """Evaluar las reglas de una sesion y escribir su informe."""
     from .findings.engine import context_from_store, evaluate_session
-    from .report import build_context, verify_evidence, write_report
+    from .report import ChromiumNotFoundError, build_context, verify_evidence, write_report
     from .session import session_dir
 
     db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
@@ -353,7 +353,12 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
     formats = tuple(f.strip().lower() for f in args.fmt.split(",") if f.strip())
     directory = session_dir(args.root, args.session)
-    for path in write_report(directory, ctx, formats):
+    try:
+        written = write_report(directory, ctx, formats)
+    except ChromiumNotFoundError as exc:
+        print(f"error al generar el PDF: {exc}", file=sys.stderr)
+        return 1
+    for path in written:
         print(f"escrito: {path}")
     check = verify_evidence(directory)
     if check["ok"]:
@@ -1028,13 +1033,16 @@ def build_parser() -> argparse.ArgumentParser:
     session_p.set_defaults(func=_cmd_session)
 
     report_p = subparsers.add_parser(
-        "report", help="generar el informe (Markdown/HTML) y la evidencia de una sesion"
+        "report", help="generar el informe (Markdown/HTML/PDF) y la evidencia de una sesion"
     )
     report_p.add_argument("--session", required=True, help="id de la sesion, p. ej. 20261024-demo")
     report_p.add_argument(
         "--fmt",
         default="md,html",
-        help="formatos separados por coma: md, html (por defecto ambos)",
+        help=(
+            "formatos separados por coma: md, html, pdf (por defecto md y html). "
+            "pdf requiere chromium; su ruta se fija con M5W_CHROMIUM_PATH"
+        ),
     )
     report_p.add_argument("--root", default="data/sessions", help="carpeta de sesiones")
     report_p.add_argument(

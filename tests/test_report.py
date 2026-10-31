@@ -26,6 +26,7 @@ from m5wireless.report import (
     write_report,
 )
 from m5wireless.report.context import ReportContext
+from m5wireless.report.pdf import ChromiumNotFoundError, find_chromium, render_pdf
 from m5wireless.session import close_session, create_session
 
 GENERATED = datetime(2026, 10, 24, 10, 0, 0, tzinfo=UTC)
@@ -625,3 +626,74 @@ def test_build_context_no_gap_when_rules_fire(tmp_path: Path) -> None:
     assert "WIFI-OPEN" in fired
     assert all(gap["rule_id"] not in fired for gap in ctx.gaps)
     store.close()
+
+
+# --- T-F2-01: PDF por chromium headless (misma plantilla HTML, sin WeasyPrint) ---
+
+
+def test_find_chromium_sin_navegador_devuelve_none(monkeypatch) -> None:
+    """Sin M5W_CHROMIUM_PATH y sin rutas candidatas, no hay navegador."""
+    monkeypatch.delenv("M5W_CHROMIUM_PATH", raising=False)
+    monkeypatch.setattr("m5wireless.report.pdf._candidate_paths", list)
+    assert find_chromium() is None
+
+
+def test_render_pdf_sin_chromium_da_error_claro(tmp_path: Path, monkeypatch) -> None:
+    """El mensaje dice que no se encontro chromium y como fijar la variable."""
+    monkeypatch.delenv("M5W_CHROMIUM_PATH", raising=False)
+    monkeypatch.setattr("m5wireless.report.pdf._candidate_paths", list)
+    with pytest.raises(ChromiumNotFoundError) as excinfo:
+        render_pdf("<html><body>x</body></html>", tmp_path / "report.pdf")
+    message = str(excinfo.value)
+    assert "no se encontro chromium" in message
+    assert "M5W_CHROMIUM_PATH" in message
+    assert not (tmp_path / "report.pdf").exists()
+
+
+def test_render_pdf_con_M5W_CHROMIUM_PATH_inexistente_lo_dice(tmp_path: Path, monkeypatch) -> None:
+    """Una variable mal fijada se reporta como error de configuracion, no como ausencia."""
+    monkeypatch.setenv("M5W_CHROMIUM_PATH", str(tmp_path / "no-existe.exe"))
+    with pytest.raises(ChromiumNotFoundError) as excinfo:
+        render_pdf("<html><body>x</body></html>", tmp_path / "report.pdf")
+    assert "no existe" in str(excinfo.value)
+
+
+def test_write_report_pdf_sin_navegador_no_deja_un_pdf_a_medias(tmp_path: Path, monkeypatch) -> None:
+    """El md y el html se escriben; el pdf falla con mensaje claro y sin fichero roto."""
+    monkeypatch.delenv("M5W_CHROMIUM_PATH", raising=False)
+    monkeypatch.setattr("m5wireless.report.pdf._candidate_paths", list)
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
+    with pytest.raises(ChromiumNotFoundError):
+        write_report(tmp_path, ctx, ("md", "html", "pdf"))
+    assert (tmp_path / "report.md").is_file() and (tmp_path / "report.html").is_file()
+    assert not (tmp_path / "report.pdf").exists()
+
+
+def test_write_report_rechaza_formatos_desconocidos(tmp_path: Path) -> None:
+    with pytest.raises(ValueError):
+        write_report(tmp_path, _context(()), ("docx",))
+
+
+def test_report_pdf_se_genera_con_chromium_headless(tmp_path: Path) -> None:
+    """T-F2-01: el mismo contexto del HTML produce un PDF real (cabecera %PDF)."""
+    binary = find_chromium()
+    if binary is None:
+        pytest.skip(
+            "no hay chromium/edge en el sistema: instala Google Chrome o fija "
+            "M5W_CHROMIUM_PATH para generar el PDF"
+        )
+    ctx = _context(
+        (
+            _finding("WIFI-OPEN", "critica", "Red abierta sin autenticacion", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WEP", "alta", "Red con WEP", "aa:bb:cc:dd:ee:01"),
+        )
+    )
+    written = write_report(tmp_path, ctx, ("md", "html", "pdf"))
+    pdf = tmp_path / "report.pdf"
+    assert pdf in written and pdf.is_file()
+    data = pdf.read_bytes()
+    assert data[:4] == b"%PDF"
+    assert len(data) > 1000, "el PDF esta vacio o truncado"
+    hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
+    recorded = {entry["ruta"] for entry in hashes["artifacts"]}
+    assert "report.pdf" in recorded

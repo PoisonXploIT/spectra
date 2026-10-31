@@ -2,6 +2,8 @@
 
 Flujo normal: cerrar sesion -> evaluar reglas -> `write_report` deja
 `report.md`, `report.html` y `evidence.json` listos para entregar al cliente.
+El `report.pdf` se pide explicitamente (`--fmt pdf`) y se imprime con chromium
+headless desde el mismo HTML: no existe una segunda plantilla.
 
 Los propios informes se registran en `hashes.json`, de modo que
 `verify_evidence` puede afirmar que el documento entregado no se ha tocado.
@@ -17,8 +19,12 @@ from .context import ReportContext
 from .evidence import write_evidence
 from .html import render_html
 from .markdown import render_markdown
+from .pdf import render_pdf
 
-FORMATS = ("md", "html")
+# Formatos soportados; el PDF no se genera por defecto porque exige un navegador
+# instalado: se pide con --fmt pdf (o fmt=pdf en la API).
+FORMATS = ("md", "html", "pdf")
+DEFAULT_FORMATS = ("md", "html")
 
 
 def register_report_hashes(directory: Path, paths: list[Path]) -> list[dict[str, object]]:
@@ -55,19 +61,26 @@ def register_report_hashes(directory: Path, paths: list[Path]) -> list[dict[str,
 
 
 def write_report(
-    session_dir: Path | str, ctx: ReportContext, formats: tuple[str, ...] = FORMATS
+    session_dir: Path | str, ctx: ReportContext, formats: tuple[str, ...] = DEFAULT_FORMATS
 ) -> list[Path]:
     """Generar los ficheros del informe. Devuelve las rutas escritas."""
     directory = Path(session_dir)
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
+    html_text: str | None = None
     for fmt in formats:
         if fmt == "md":
             path = directory / "report.md"
             path.write_text(render_markdown(ctx), encoding="utf-8")
         elif fmt == "html":
+            html_text = render_html(ctx)
             path = directory / "report.html"
-            path.write_text(render_html(ctx), encoding="utf-8")
+            path.write_text(html_text, encoding="utf-8")
+        elif fmt == "pdf":
+            # Misma plantilla HTML: si ya se ha generado el HTML en esta llamada,
+            # se reutiliza su texto; si no, se rendera igual.
+            path = directory / "report.pdf"
+            render_pdf(html_text if html_text is not None else render_html(ctx), path)
         else:
             raise ValueError(f"formato de informe no soportado: {fmt}")
         written.append(path)

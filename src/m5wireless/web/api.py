@@ -34,7 +34,13 @@ from ..models import (
     Session,
     normalize_mac,
 )
-from ..report import build_context, verify_evidence, write_evidence, write_report
+from ..report import (
+    ChromiumNotFoundError,
+    build_context,
+    verify_evidence,
+    write_evidence,
+    write_report,
+)
 from ..report.findings_csv import findings_csv
 from ..report.writer import FORMATS
 from ..session import close_session, get_live_session
@@ -875,7 +881,7 @@ def generate_report(
     session_id: str,
     store: AbstractStore = Depends(get_store),
     root: Path = Depends(get_sessions_root),
-    fmt: str = Query("md,html", description="md, html o ambos"),
+    fmt: str = Query("md,html", description="md, html, pdf o varios"),
 ) -> ReportResponse:
     _get_session_or_404(store, session_id)
     formats = tuple(f.strip().lower() for f in fmt.split(",") if f.strip())
@@ -883,7 +889,10 @@ def generate_report(
         if item not in FORMATS:
             raise HTTPException(status_code=422, detail=f"fmt no valido: {item!r}")
     ctx = build_context(store, session_id)
-    written = write_report(root / session_id, ctx, formats)
+    try:
+        written = write_report(root / session_id, ctx, formats)
+    except ChromiumNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return ReportResponse(
         session_id=session_id,
         formats=list(formats),
