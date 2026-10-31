@@ -551,6 +551,23 @@ identificadores tecnicos"; el aviso de fusion legacy (`docs/legacy/`) menciona S
 Gates: `pytest -q` 476 passed y 2 skipped, `ruff check src tests` exit 0,
 `mypy --strict src/m5wireless` exit 0. Ningun identificador tecnico tocado.
 
+Cierre (2026-10-31, T-F5-01): `tests/test_e2e_assessment.py` recorre el ciclo completo
+sin tocar la UI: fixture sintetico -> store en `tmp_path` -> sesion por la API -> cierre
+-> triaje -> informe `md`/`html`/`pdf` -> evidencia -> CSV -> `verify` -> `deliver`. Añade
+fixtures `db_path` y `sessions_root` (cada test, SQLite y `data_dir` propios; nunca el
+`data/` del repo) y cinco tests nuevos: el PDF se escribe, se registra en `hashes.json`
+con SHA-256 y bytes y se conserva al regenerarlo; sin navegador `_chromium_or_skip()` salta
+con el requisito documentado y la API devuelve 500 con el mensaje de `M5W_CHROMIUM_PATH`
+sin dejar `report.pdf` a medias; `verify --json` da `ok: true` y detecta la manipulacion
+(`diferentes: ["report.md"]`, exit 1); `deliver` copia el paquete verificado a
+`<dest>/<cliente>/<fecha>`, no sobrescribe sin `--force`, y se niega si la sesion no esta
+cerrada o la evidencia no verifica. Gates comprobados en disco el 2026-10-31:
+`pytest tests/test_e2e_assessment.py -q` 10 passed (con Chrome en
+`C:\Program Files\Google\Chrome\Application\chrome.exe`); con `M5W_CHROMIUM_PATH` apuntando
+a una ruta inexistente, 9 passed y 1 skipped (el paso de PDF) mostrando el motivo con `-rs`;
+`pytest -q` 483 passed y 2 skipped (los dos skips son de symlinks de Windows, ajenos a esta
+tarea); `ruff check src tests` exit 0; `mypy --strict src/m5wireless` exit 0.
+
 ---
 
 ## Estado actual
