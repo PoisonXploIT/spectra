@@ -60,15 +60,20 @@ _ASSESSMENT_HTML = _WEB_DIR / "templates" / "assessment.html"
 _BRAND_PLACEHOLDER_NAME = "{{brand_name}}"
 _BRAND_PLACEHOLDER_LOGO = "{{brand_logo}}"
 _BRAND_PLACEHOLDER_TAGLINE = "{{brand_tagline}}"
+# Version de la app para el pie (T-F6-01, S1.3): se sustituye por `v<__version__>`.
+_BRAND_PLACEHOLDER_VERSION = "{{app_version}}"
 
 
 def _render_page(path: Path) -> Response:
-    """Servir una plantilla con la marca aplicada (nombre, logo y tagline)."""
+    """Servir una plantilla con la marca aplicada (nombre, logo, tagline y version)."""
+    from .. import __version__
+
     text = path.read_text(encoding="utf-8")
     rendered = (
         text.replace(_BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True))
         .replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20))
         .replace(_BRAND_PLACEHOLDER_TAGLINE, html.escape(brand_tagline(), quote=True))
+        .replace(_BRAND_PLACEHOLDER_VERSION, f"v{__version__}")
     )
     return Response(content=rendered, media_type="text/html")
 

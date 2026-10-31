@@ -21,7 +21,6 @@
         {{brand_logo}}
         {{brand_name}}
       </h1>
-      <span class="brand-tagline">{{brand_tagline}}</span>
       <nav class="nav" aria-label="Secciones">
         <a class="nav-link" href="/">Redes</a>
         <a class="nav-link is-active" href="/evaluacion" aria-current="page">Evaluacion</a>
@@ -160,6 +159,10 @@
     <footer class="footer">
       <a class="btn btn-ghost" href="/api/health">Health</a>
       <a class="btn btn-ghost" href="/">Volver a redes</a>
+      <div class="footer-meta">
+        <span class="brand-tagline">{{brand_tagline}}</span>
+        <span class="footer-version">{{app_version}}</span>
+      </div>
     </footer>
 
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>

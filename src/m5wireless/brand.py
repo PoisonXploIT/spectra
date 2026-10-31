@@ -51,17 +51,32 @@ _MIME_BY_SUFFIX: dict[str, str] = {
     ".svg": "image/svg+xml",
 }
 
-# Emblema por defecto: ondas de radio y un punto de estado. Sin fuentes, sin
-# imágenes externas, sin color de marca: se adapta al texto circundante.
+# Emblema por defecto (T-F6-01, S1.1): prisma y abanico espectral. Un rayo entra
+# por la cara izquierda del prisma (currentColor) y sale dispersado en tres haces
+# de longitudes de onda distintas, con los colores fijos de la paleta Spectra
+# (#58a6ff, #8b7cf5, #d07bf5). Sin fuentes, sin imágenes externas y sin JavaScript:
+# se imprime tal cual en el PDF. El prisma y el rayo de entrada usan currentColor
+# para adaptarse al texto circundante; los tres haces mantienen su color porque
+# son la identidad del abanico espectral y, sobre los fondos oscuros de la UI y
+# del informe, su contraste grafico es suficiente (trazo de 2 sobre #0a0e16).
+# Si el emblema se usa sobre un fondo claro y el haz central pierde legibilidad,
+# sustituir su stroke por currentColor.
+_PRISM = "M7 7 14 14 7 21Z"
+_BEAMS = (
+    ("M14 14 24 9", "#58a6ff"),
+    ("M14 14 26 14", "#8b7cf5"),
+    ("M14 14 24 19", "#d07bf5"),
+)
 DEFAULT_LOGO_SVG = (
     '<svg class="brand-mark" width="{size}" height="{size}" viewBox="0 0 32 32" '
     'fill="none" aria-hidden="true">'
-    '<path d="M6 19a10 10 0 0 1 20 0" stroke="currentColor" stroke-width="2.6" '
-    'stroke-linecap="round"/>'
-    '<path d="M10.5 19a5.5 5.5 0 0 1 11 0" stroke="currentColor" stroke-width="2.6" '
-    'stroke-linecap="round" opacity="0.6"/>'
-    '<circle cx="16" cy="21" r="2.4" fill="#3fb950"/>'
-    "</svg>"
+    '<path d="M3 14h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    f'<path d="{_PRISM}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+    + "".join(
+        f'<path d="{d}" stroke="{c}" stroke-width="2" stroke-linecap="round"/>'
+        for d, c in _BEAMS
+    )
+    + "</svg>"
 )
 
 

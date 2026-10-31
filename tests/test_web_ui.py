@@ -56,6 +56,22 @@ def test_root_page_shows_the_canonical_tagline(client: TestClient) -> None:
     assert f'<span class="brand-tagline">{canonical}</span>' in body
 
 
+def test_tagline_moves_from_topbar_to_footer_with_version(client: TestClient) -> None:
+    """T-F6-01 S1.3: la tagline sale del topbar y se muestra en el pie con la version.
+
+    La cabecera queda logo + wordmark + nav. El pie lleva la tagline y la version
+    (`v<__version__>`), sustituida por `_render_page` desde `{{app_version}}`.
+    """
+    from m5wireless import __version__
+
+    for path in ("/", "/evaluacion"):
+        body = client.get(path).text
+        topbar = body.split('<nav class="nav"', 1)[0]
+        assert 'class="brand-tagline"' not in topbar, f"la tagline sigue en la cabecera de {path}"
+        assert '<footer class="footer">' in body, f"{path} no tiene pie"
+        assert 'class="footer-version">v' + __version__ in body, f"{path} no muestra la version"
+
+
 def test_root_head_positioning_is_assessment_not_dashboard(client: TestClient) -> None:
     """T-F4-03: el <title> y la meta description de / se posicionan como consola.
 

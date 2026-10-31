@@ -2,6 +2,33 @@
    Direccion de arte (Plan UI/UX v2): sobrio, mucho aire, grises azulados,
    acento unico; la mono solo para datos (BSSID, MAC, RSSI, timestamps). */
 
+/* Tipografia de marca (T-F6-01, S1.2): Space Grotesk (SIL OFL 1.1) servida local
+   desde /static/fonts/. Sin CDN ni @import remoto: con la red cortada la
+   tipografia sigue aplicandose. Licencia en fonts/OFL.txt. */
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/static/fonts/space-grotesk-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/static/fonts/space-grotesk-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/static/fonts/space-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* superficies: 3 niveles de elevacion (mas alto = mas cerca del usuario) */
   --bg: #0a0e16;
@@ -25,6 +52,8 @@
   --rssi-bad: #e5534b;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  /* marca: wordmark y titulos de panel; el cuerpo sigue con --sans */
+  --brand: "Space Grotesk", var(--sans);
   /* escala de radios y sombras */
   --radius-sm: 6px;
   --radius: 10px;
@@ -113,9 +142,11 @@ body {
   align-items: center;
   gap: 10px;
   margin: 0;
+  font-family: var(--brand);
   font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .brand-mark {
@@ -439,6 +470,7 @@ body {
 
 .panel h2 {
   margin: 0 0 10px;
+  font-family: var(--brand);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-dim);
@@ -669,6 +701,7 @@ td.time {
   margin-bottom: 10px;
 }
 
+/* h2 de secciones: misma familia de marca (S1.2) */
 .panel-head h2 {
   margin: 0;
 }
@@ -879,6 +912,27 @@ mark.hl {
   padding: 4px 20px 28px;
   color: var(--text-dim);
   font-size: 0.85rem;
+}
+
+/* pie: tagline de marca y version (T-F6-01, S1.3). La tagline ya no va en el topbar. */
+.footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.footer-meta .brand-tagline {
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.footer-version {
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- botones: jerarquia primary / default / ghost (Hito B los reutiliza) ---- */

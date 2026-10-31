@@ -628,6 +628,28 @@ del buzon: `C:\OpervantaDatos\proyectos\te39354a3\NOTAS-RELEASE-v4.0.0.md` y
 Docker en la maquina). Gates de nuevo tras el bump: `pytest -q` 489 passed y 2 skipped,
 `ruff check` exit 0, `ruff format --check` exit 0, `mypy --strict` exit 0.
 
+Bloque 0 (2026-10-31, T-F6-01 S0.1-S0.2): backup previo verificado — `git bundle verify`
+`C:\OpervantaDatos\_backups\spectra-f6-20261031-194435\repo-f6-20261031-194435.bundle` dice
+"The bundle records a complete history" y su HEAD es `2a325dc05b634c4182710aa9f0d193a4dc4cdc1c`;
+`git status --short` vacio antes del primer cambio. Puerto de prueba elegido: **8091** (bind
+comprobado libre); el 8000 del dashboard del usuario no se toca. Baseline de la tripleta:
+`pytest -q` 489 passed, 2 skipped, 1 failed (fallo preexistente de entorno en
+`tests/test_cli.py::test_verify_passes_with_intact_demo_evidence_in_tmp_path`, que compara el slug
+de la demo con `data/sessions/` y choca con la sesion demo creada hoy 19:22 por el dashboard del
+usuario; no es un defecto de codigo y no se borra evidencia del usuario).
+
+Bloque 1 (2026-10-31, T-F6-01 S1.1-S1.3): emblema prisma + abanico espectral en
+`brand.DEFAULT_LOGO_SVG` (rayo `M3 14h4`, prisma `M7 7 14 14 7 21Z`, haces a `24 9`/`26 14`/`24 19`
+en `#58a6ff`/`#8b7cf5`/`#d07bf5`), sin los arcos WiFi antiguos en `brand.py`, `favicon.svg`
+(rect `rx 7`, `#0a0e16`) ni `mask-icon.svg` (monocromo); `apple-touch-icon.png` regenerado a 180x180
+con `scripts/build_icons.py` (chromium headless, sin Pillow). Space Grotesk 500/600/700 en WOFF2
+local (`web/static/fonts/`, 3 ficheros, `OFL.txt`), tres `@font-face`, `--brand` en `:root` aplicada a
+`.topbar h1` y a `.panel h2`/`.panel-head h2`; CSP con `font-src 'self'`. Tagline fuera del topbar de
+`/` y `/evaluacion`, y en el pie con la version (`{{app_version}}` -> `v4.0.0`). Gates: `pytest -q`
+490 passed, 2 skipped, 1 failed (el mismo fallo de entorno preexistente); `ruff check src tests`
+exit 0; `mypy --strict src/m5wireless` exit 0 (62 ficheros). Test nuevo:
+`test_tagline_moves_from_topbar_to_footer_with_version`.
+
 ---
 
 ## Estado actual
