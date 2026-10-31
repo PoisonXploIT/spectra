@@ -36,5 +36,7 @@ reevaluaciones de la misma sesion.
 Desde aqui se puede exportar la tabla a CSV para Splunk o Excel
 (`m5wireless findings --session <id> --output hallazgos.csv`), comprobar la
 integridad de la evidencia (`m5wireless verify <carpeta>`) y entregar el informe al
-cliente (`m5wireless deliver --session <id> --dest ...`). El flujo completo esta en
+cliente (`m5wireless deliver --session <id> --dest ...`). Sin hardware, el flujo completo
+se ve con la demo: `m5wireless demo` carga el fixture sintetico, cierra la sesion, aplica
+estas 10 reglas y deja el informe; luego `verify` y `deliver`. El detalle esta en
 [uso.md](uso.md) y las integraciones externas en [integraciones.md](integraciones.md).
