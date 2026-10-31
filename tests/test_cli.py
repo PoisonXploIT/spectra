@@ -684,11 +684,15 @@ def test_deliver_refuses_overwrite_and_tampered_evidence(
 
 def test_verify_passes_with_intact_evidence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     session_id, root = _demo_session(tmp_path)
-    rc = cli.main(["verify", str(root / session_id)])
+    directory = root / session_id
+    # T-F3-04: la demo imprime tambien el PDF, asi que report.pdf entra en la
+    # evidencia cuando hay navegador; sin navegador la demo avisa y se queda en 3.
+    expected = 4 if (directory / "report.pdf").is_file() else 3
+    rc = cli.main(["verify", str(directory)])
     out = capsys.readouterr().out
     assert rc == 0, out
     assert "resultado: OK" in out
-    assert "artefactos comprobados: 3" in out
+    assert f"artefactos comprobados: {expected}" in out
 
 
 def test_verify_fails_when_a_report_is_tampered(
@@ -745,9 +749,11 @@ def test_verify_reports_unregistered_artifact(tmp_path: Path, capsys: pytest.Cap
 
 def test_verify_json_output_and_missing_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    expected = 4 if (directory / "report.pdf").is_file() else 3
     capsys.readouterr()
-    rc = cli.main(["verify", str(root / session_id), "--json"])
+    rc = cli.main(["verify", str(directory), "--json"])
     payload = json.loads(capsys.readouterr().out)
-    assert rc == 0 and payload["ok"] is True and payload["comprobados"] == 3
+    assert rc == 0 and payload["ok"] is True and payload["comprobados"] == expected
     assert cli.main(["verify", str(tmp_path / "no-existe")]) == 1
     assert "no existe la carpeta" in capsys.readouterr().err

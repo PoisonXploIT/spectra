@@ -244,10 +244,13 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append(f"- Hash de la evidencia (JSON canonico): `{evidence_sha256(ctx)}`")
     lines.append("")
     if session.artifacts:
-        lines.append("| Artefacto | Bytes | SHA-256 |")
-        lines.append("|---|---|---|")
+        lines.append("| Artefacto | Ruta relativa | Bytes | SHA-256 |")
+        lines.append("|---|---|---|---|")
         for artifact in session.artifacts:
-            lines.append(f"| {_esc(artifact.nombre)} | {artifact.bytes} | `{artifact.sha256}` |")
+            lines.append(
+                f"| {_esc(artifact.nombre)} | `{artifact.ruta}` | {artifact.bytes} "
+                f"| `{artifact.sha256}` |"
+            )
     else:
         lines.append("Sin artefactos asociados a la sesion.")
     lines.append("")

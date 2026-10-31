@@ -503,6 +503,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     from .findings.engine import context_from_fixture, context_from_store, evaluate_session
     from .report import build_context, write_report
     from .report.findings_csv import write_findings_csv
+    from .report.pdf import ChromiumNotFoundError
     from .session import close_session, create_session, session_dir
 
     fixture = _Path(__file__).parent / "data" / "assessment_demo.json"
@@ -533,7 +534,16 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         directory = session_dir(root, session.id)
         seeded = _seed_demo_artifacts(directory)
         closed = close_session(store, session.id, root=root)
-        for path in write_report(directory, build_context(store, session.id), ("md", "html")):
+        # La demo entrega los tres formatos (md, html y pdf). El PDF se imprime con
+        # chromium headless: si no hay navegador instalado, la demo sigue siendo
+        # util con md y html y lo avisa en lugar de fallar.
+        context = build_context(store, session.id)
+        try:
+            written = write_report(directory, context, ("md", "html", "pdf"))
+        except ChromiumNotFoundError as exc:
+            written = write_report(directory, context, ("md", "html"))
+            print(f"aviso: no se genero report.pdf ({exc})")
+        for path in written:
             print(f"escrito: {path}")
         csv_path = write_findings_csv(directory / "findings.csv", created)
         print(f"escrito: {csv_path}")

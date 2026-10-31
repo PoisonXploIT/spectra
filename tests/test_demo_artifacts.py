@@ -15,10 +15,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 import m5wireless
 from m5wireless import cli
 from m5wireless.parser.pcap import PcapParser
 from m5wireless.report.evidence import verify_evidence
+from m5wireless.report.pdf import find_chromium
 from m5wireless.session import sha256_file
 
 CAPTURE = Path(m5wireless.__file__).resolve().parent / "data" / "demo_capture.pcap"
@@ -92,6 +95,23 @@ class TestDemoArtifacts:
             assert "Sin artefactos asociados" not in text
             # Markdown escapa el guion bajo: demo\_capture.pcap.
             assert "capture.pcap" in text
+
+    def test_demo_leaves_a_pdf_with_the_artifact_table(self, tmp_path: Path) -> None:
+        """T-F3-04: la demo genera tambien el PDF, con la tabla de artefactos.
+
+        El PDF se imprime del HTML autocontenido; si no hay navegador instalado,
+        la demo avisa y se queda con md y html, asi que el test se salta.
+        """
+        if find_chromium() is None:
+            pytest.skip("no hay chromium/edge instalado: la demo no puede imprimir el PDF")
+        directory = _run_demo(tmp_path)
+        pdf = directory / "report.pdf"
+        assert pdf.is_file(), "la demo no dejo report.pdf"
+        assert pdf.read_bytes()[:4] == b"%PDF"
+        html = (directory / "report.html").read_text(encoding="utf-8")
+        assert "<th>Ruta relativa</th>" in html
+        assert "artifacts/demo_capture.pcap" in html
+        assert CAPTURE_SHA256 in html
 
     def test_demo_evidence_verification_passes(self, tmp_path: Path) -> None:
         """La cadena de custodia cierra: la captura presente coincide con su hash."""

@@ -393,6 +393,27 @@ punta sin UI" con los tres comandos, precondiciones, salida esperada y tabla de 
 de salida. Suite: 465 passed, 2 skipped; `ruff check src tests` y
 `mypy --strict src/m5wireless` con exit 0 (solo cambia la documentación).
 
+Cierre (2026-10-31, T-F3-04): la tabla de artefactos del informe lista ruta relativa,
+bytes y SHA-256, y la demo nunca la deja vacía. `report/markdown.py` cambia la
+cabecera a `| Artefacto | Ruta relativa | Bytes | SHA-256 |` y cada fila imprime
+`artifact.ruta` entre backticks; `report/html.py` añade la columna `Ruta relativa` en
+la tabla de *Integridad de la evidencia* y la ruta en la lista de la portada. No hay
+plantilla propia de PDF: `report/pdf.py` imprime el mismo HTML, así que la tabla viaja
+al PDF. La demo escribía solo md y html: `_cmd_demo` pide ahora `("md", "html", "pdf")`
+y, si no hay chromium/edge, avisa (`aviso: no se genero report.pdf (...)`) y se queda
+con md y html sin fallar. Comprobado en disco el 2026-10-31 con `m5wireless 3.5.0` sobre
+`C:\Users\Sammi\AppData\Local\Temp\bt\_t363544e5_f3`: la demo deja `report.md`,
+`report.html` y `report.pdf` (166 KB, cabecera `%PDF`) con la fila
+`demo_capture.pcap | artifacts/demo_capture.pcap | 384 | 2847dcfd...bf56c07f`; el texto
+del PDF (extraído con LiteParse) muestra `Artefacto / Ruta relativa / Bytes / SHA-256`
+con esa fila; `verify` sale exit 0 con `artefactos comprobados: 4` (report.md,
+report.html, report.pdf y evidence.json) y `deliver` copia el PDF al entregable
+(`integridad: verificada (4 artefactos)`). Tests nuevos: 2 en `tests/test_report.py`
+(columnas de la tabla en md/html y PDF impreso desde ese HTML) y 1 en
+`tests/test_demo_artifacts.py` (la demo deja el PDF con la tabla); dos tests de
+`tests/test_cli.py` pasan a contar 4 artefactos cuando existe `report.pdf`. Suite:
+468 passed, 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
+
 ---
 
 ## Estado actual

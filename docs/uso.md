@@ -96,6 +96,7 @@ Salida esperada (el id de sesion lleva la fecha del dia, `AAAAMMDD-demo-de-evalu
 ```text
 escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\report.md
 escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\report.html
+escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\report.pdf
 escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\evidence.json
 escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\findings.csv
 sesion: 20261031-demo-de-evaluacion
@@ -104,15 +105,20 @@ artefacto de ejemplo: ...\artifacts\demo_capture.pcap
 artefactos hasheados: 1
 
 verificación de evidencia: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion
-artefactos comprobados: 3
+artefactos comprobados: 4
 resultado: OK, la evidencia verifica
 
 entregable: C:\Temp\spectra-f3\entregables\Acme\2026-10-31
-hallazgos: 5; integridad: verificada (3 artefactos)
+hallazgos: 5; integridad: verificada (4 artefactos)
 ```
 
-En el entregable quedan `report.md`, `report.html`, `evidence.json`, `findings.csv`,
-`findings.json`, `hashes.json`, `session.json` y `artifacts/` (la captura de ejemplo).
+El `report.pdf` se imprime con chromium headless desde el mismo HTML. Si no hay
+navegador instalado, la demo avisa (`aviso: no se genero report.pdf (...)`) y se
+queda con `report.md` y `report.html`; entonces `verify` reporta 3 artefactos.
+
+En el entregable quedan `report.md`, `report.html`, `report.pdf`, `evidence.json`,
+`findings.csv`, `findings.json`, `hashes.json`, `session.json` y `artifacts/` (la
+captura de ejemplo).
 `verify` sobre la carpeta entregada también da `OK`: la copia conserva los hashes.
 
 Codigos de salida y errores reales observados:

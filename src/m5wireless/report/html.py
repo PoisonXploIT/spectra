@@ -113,7 +113,8 @@ def _cover(ctx: ReportContext) -> list[str]:
         out.append("<ul>")
         for artifact in session.artifacts:
             out.append(
-                f"<li>{_esc(artifact.nombre)} ({artifact.bytes} bytes): "
+                f"<li>{_esc(artifact.nombre)} ({artifact.bytes} bytes) en "
+                f"<code>{_esc(artifact.ruta)}</code>: "
                 f"<code>{_esc(artifact.sha256)}</code></li>"
             )
         out.append("</ul>")
@@ -320,10 +321,15 @@ def render_html(ctx: ReportContext) -> str:
         ]
     )
     if session.artifacts:
-        out.append("<table><tr><th>Artefacto</th><th>Bytes</th><th>SHA-256</th></tr>")
+        out.append(
+            "<table><tr><th>Artefacto</th><th>Ruta relativa</th>"
+            "<th>Bytes</th><th>SHA-256</th></tr>"
+        )
         for artifact in session.artifacts:
             out.append(
-                f"<tr><td>{_esc(artifact.nombre)}</td><td>{artifact.bytes}</td>"
+                f"<tr><td>{_esc(artifact.nombre)}</td>"
+                f"<td><code>{_esc(artifact.ruta)}</code></td>"
+                f"<td>{artifact.bytes}</td>"
                 f"<td><code>{_esc(artifact.sha256)}</code></td></tr>"
             )
         out.append("</table>")

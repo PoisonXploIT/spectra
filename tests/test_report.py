@@ -825,6 +825,49 @@ def test_cover_lists_artifact_hashes_from_the_session() -> None:
     assert "no hay hashes que mostrar" in render_html(_context(()))
 
 
+def test_artifact_table_lists_relative_path_bytes_and_sha256() -> None:
+    """T-F3-04: la tabla de artefactos lista ruta relativa, bytes y SHA-256 en md y html."""
+    digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
+    session = _session(
+        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
+    )
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
+    markdown = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "| Artefacto | Ruta relativa | Bytes | SHA-256 |" in markdown
+    assert "| captura.log | `artifacts/captura.log` | 20 |" in markdown
+    assert f"`{digest}`" in markdown
+    assert "<th>Artefacto</th><th>Ruta relativa</th><th>Bytes</th><th>SHA-256</th>" in html
+    assert "<td><code>artifacts/captura.log</code></td><td>20</td>" in html
+    assert digest in html
+    # La portada del HTML (la misma plantilla que se imprime al PDF) tambien cita la ruta.
+    assert "en <code>artifacts/captura.log</code>" in html
+    # Sin artefactos no se inventa la tabla: se dice expresamente que no hay.
+    assert "Sin artefactos asociados a la sesion." in render_markdown(_context(()))
+    assert "Sin artefactos asociados a la sesion." in render_html(_context(()))
+
+
+def test_pdf_prints_the_artifact_table_from_the_same_html(tmp_path: Path) -> None:
+    """T-F3-04: el PDF se imprime del HTML con la tabla de artefactos (ruta, bytes, hash)."""
+    binary = find_chromium()
+    if binary is None:
+        pytest.skip("no hay chromium/edge: no se puede comprobar el PDF")
+    digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
+    session = _session(
+        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
+    )
+    ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
+    write_report(tmp_path, ctx, ("html", "pdf"))
+    html_text = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "<th>Ruta relativa</th>" in html_text
+    assert "artifacts/captura.log" in html_text
+    assert digest in html_text
+    data = (tmp_path / "report.pdf").read_bytes()
+    assert data[:4] == b"%PDF" and len(data) > 1000, "el PDF esta vacio o truncado"
+    hashes = json.loads((tmp_path / "hashes.json").read_text(encoding="utf-8"))
+    assert "report.pdf" in {entry["ruta"] for entry in hashes["artifacts"]}
+
+
 def test_brand_name_env_changes_the_cover_without_touching_code(monkeypatch) -> None:
     """Cambiar M5W_BRAND_NAME cambia la portada del HTML y del Markdown."""
     monkeypatch.setenv("M5W_BRAND_NAME", "Acme Security Labs")
