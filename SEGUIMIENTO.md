@@ -29,7 +29,7 @@ No duplicar en otras secciones (motivo: el prompt duplicado de la seccion
 Continúa m5wireless (repo github.com/PoisonXploIT/m5wireless; el paquete
 de PyPI sigue siendo m5stick-wireless-viewer) en C:\Users\Sammi\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
-196 tests; ruff + mypy --strict limpios). Lee SEGUIMIENTO.md (changelog
+394 tests passed + 2 skipped; ruff + mypy --strict limpios). Lee SEGUIMIENTO.md (changelog
 v3.4.0). Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
@@ -57,6 +57,16 @@ tests/` (26 apariciones en texto, mas 5 `.pyc` de `__pycache__`). Ninguna aserci
 depende ya del calendario: las fechas literales dentro de un `assert` se derivan de
 la constante sintetica del propio test (`NOW`, `T0`) o de un identificador nombrado,
 y `grep -rn "assert.*202610" tests/` no devuelve lineas.
+
+Verificacion (2026-10-31, T-F0-03): los tres comandos de calidad salen con exit 0 en el
+venv del repo (`C:\Users\Sammi\m5stick-wireless-viewer\.venv\Scripts\python.exe`), con la
+fecha real del dia confirmada por `date` (sab., 31 de oct. de 2026, 13:30):
+- `python -m pytest -q` -> 394 passed, 2 skipped in 16.79 s (exit 0).
+- `python -m ruff check src tests` -> All checks passed! (exit 0).
+- `python -m mypy --strict src/m5wireless` -> Success: no issues found in 60 source files
+  (exit 0).
+Conteo anotado = conteo real de la salida. Nada que arreglar: la suite ya estaba verde tras
+T-F0-01 y T-F0-02.
 
 Listado revisado (26 apariciones, 5 ficheros de test):
 
