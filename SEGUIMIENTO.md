@@ -521,6 +521,18 @@ usa ahora un ejemplo de ruta literal. Comprobado en disco el 2026-10-31:
 ejecutarse en `C:\Temp\spectra-f4` (demo exit 0, verify exit 0 con 4 artefactos, deliver
 exit 0 y deliver repetido exit 1 con "usa --force").
 
+Cierre (2026-10-31, T-F4-06): cuatro capturas reales de la interfaz en `docs/img/`
+(`home-1440.png` 1440x900, `evaluacion-1440.png` 1440x900, `home-390.png` 390x844,
+`evaluacion-390.png` 390x844), tomadas con Chrome CDP (puerto 9222) sobre la demo
+sintetica servida en `127.0.0.1:8012` (`m5wireless demo --serve`, sesion
+`20261031-demo-de-evaluacion`, 5 hallazgos). Referenciadas en el README en la seccion
+"Pantallas". Verificado en disco: las imagenes muestran SSID y BSSID inventados del
+fixture (`Oficina-A`, `Legacy-IOT`, `Guest-Printer`, `Cafe-Gratis`; BSSID
+`11:22:33:44:55:01`, `a8:bb:cc:dd:ee:01`, `99:88:77:66:55:44`, `22:33:44:55:66:77`,
+`bb:bb:bb:bb:bb:02`, `aa:aa:aa:aa:aa:01`); en `/evaluacion` no aparece ninguna MAC.
+Nota tecnica: crear la pestana con `/json/new?url=...` no rendera el documento (el
+`innerText` queda vacio); hay que abrir una pestana en blanco y hacer `Page.navigate`.
+
 ---
 
 ## Estado actual

@@ -2,6 +2,21 @@
 
 Spectra lee la salida de un firmware de auditoria WiFi (Marauder, Evil-M5Project, Bruce, ...) y convierte esa captura en un informe de evaluacion con hallazgos triados, evidencia hasheada y cadena de custodia.
 
+## Pantallas
+
+Capturas reales de la interfaz, tomadas el 2026-10-31 con Chrome (CDP) sobre la demo sintetica
+(`m5wireless demo --serve`). Los SSID y BSSID que se ven son inventados (`Oficina-A`,
+`Legacy-IOT`, `Guest-Printer`, `Cafe-Gratis`; BSSID tipo `11:22:33:44:55:01`): no hay datos de
+terceros en las imagenes.
+
+| Consola de redes, 1440 px | Evaluacion de hallazgos, 1440 px |
+| --- | --- |
+| ![Consola de redes a 1440 px](docs/img/home-1440.png) | ![Evaluacion de hallazgos a 1440 px](docs/img/evaluacion-1440.png) |
+
+| Consola de redes, vista movil 390 px | Evaluacion de hallazgos, vista movil 390 px |
+| --- | --- |
+| ![Consola de redes a 390 px](docs/img/home-390.png) | ![Evaluacion de hallazgos a 390 px](docs/img/evaluacion-390.png) |
+
 ## Prueba en 5 minutos
 
 ```bash
