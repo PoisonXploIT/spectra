@@ -17,15 +17,19 @@
   <body>
     <a class="skip-link" href="#hallazgos">Saltar a los hallazgos</a>
     <header class="topbar">
-      <h1>
+      <h1 class="brand">
         {{brand_logo}}
         {{brand_name}}
       </h1>
+      <div class="topbar-status">
+        <span id="session-status" class="chip status status-offline" role="status" aria-live="polite">
+          sesion: sin crear
+        </span>
+      </div>
       <nav class="nav" aria-label="Secciones">
         <a class="nav-link" href="/">Redes</a>
         <a class="nav-link is-active" href="/evaluacion" aria-current="page">Evaluacion</a>
       </nav>
-      <span id="session-status" class="status status-offline">sesion: sin crear</span>
     </header>
 
     <main class="assessment">
@@ -93,6 +97,7 @@
         <h2>Contadores</h2>
         <ul id="counters" class="counters">
           <li class="counter"><span class="counter-value" id="count-total">0</span><span class="counter-label">total</span></li>
+          <li class="counter counter-critica"><span class="counter-value" id="count-critica">0</span><span class="counter-label">critica</span></li>
           <li class="counter counter-alta"><span class="counter-value" id="count-alta">0</span><span class="counter-label">alta</span></li>
           <li class="counter counter-media"><span class="counter-value" id="count-media">0</span><span class="counter-label">media</span></li>
           <li class="counter counter-baja"><span class="counter-value" id="count-baja">0</span><span class="counter-label">baja</span></li>

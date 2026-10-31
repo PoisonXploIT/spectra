@@ -5,7 +5,7 @@
 
 "use strict";
 
-const SEVERITY_ORDER = ["alta", "media", "baja", "info"];
+const SEVERITY_ORDER = ["critica", "alta", "media", "baja", "info"];
 const TRIAGE_STATES = ["abierto", "aceptado", "falso_positivo", "corregido"];
 
 const state = {
@@ -331,6 +331,7 @@ async function refreshEvidence() {
       hash.className = "mono";
       hash.textContent = artifact.sha256;
       const size = document.createElement("td");
+      size.className = "num";
       size.textContent = String(artifact.bytes);
       const status = document.createElement("td");
       status.textContent = artifact.ok === false ? "hash no coincide" : "verificado";

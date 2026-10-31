@@ -66,6 +66,15 @@
   --sev-media: #d9a021;
   --sev-baja: #4c8dff;
   --sev-info: #8490a0;
+  /* T-F6-01 S4.1: los colores que estaban sueltos en las reglas se centralizan
+     aqui. Fuera de :root no queda ningun hex literal en la hoja (los unicos
+     hex de severidad viven aqui y en report/charts.py). */
+  --console-bg: #05070c;
+  --console-text: #c9d1d9;
+  --hl-bg: #f2c14e;
+  --hl-text: #14181f;
+  --btn-primary-hover: #2458a8;
+  --btn-primary-text: #ffffff;
   /* escala de radios y sombras */
   --radius-sm: 6px;
   --radius: 10px;
@@ -140,9 +149,8 @@ body {
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px 12px;
   flex-wrap: wrap;
-  gap: 8px 12px;
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(10, 14, 22, 0.85);
@@ -177,8 +185,17 @@ body {
 /* Tagline de la marca (T-F2-03): frase bajo el nombre en la cabecera. */
 .brand-tagline {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-dim);
   max-width: 46ch;
+}
+
+/* S4.2: los estados de fuente y SSE son chips; la navegacion va a la derecha. */
+.topbar-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .status {
@@ -475,7 +492,7 @@ body {
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px;
+  padding: 16px;
   min-width: 0;
   box-shadow: var(--shadow);
 }
@@ -518,6 +535,11 @@ body {
   transition: background 0.12s ease;
 }
 
+/* S4.3: cebra discreta para seguir la fila con el ojo en tablas largas. */
+#networks-table tbody tr:nth-child(even) {
+  background: var(--panel-2);
+}
+
 #networks-table tbody tr:hover {
   background: var(--panel-3);
 }
@@ -550,6 +572,15 @@ body {
   color: var(--accent);
 }
 
+/* S4.3: el foco tiene que verse en la cabecera ordenable (el boton no tiene
+   borde propio, el anillo global se perderia sin este refuerzo). */
+.sort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+}
+
 th.sorted-asc::after {
   content: " \2191";
   color: var(--accent);
@@ -579,9 +610,15 @@ td.mono {
   font-size: 0.8rem;
 }
 
+/* S4.3: los numericos (canal, RSSI, clientes, bytes, contadores) se alinean
+   a la derecha y con digitos de ancho fijo para poder comparar columnas. */
 td.num,
 td.time {
   font-variant-numeric: tabular-nums;
+}
+
+td.num {
+  text-align: right;
 }
 
 td.time {
@@ -739,13 +776,13 @@ td.time {
 .console {
   margin: 0;
   padding: 10px 12px;
-  background: #05070c;
+  background: var(--console-bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-family: var(--mono);
   font-size: 0.75rem;
   line-height: 1.5;
-  color: #c9d1d9;
+  color: var(--console-text);
   height: 340px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -778,7 +815,7 @@ td.time {
 }
 
 .console-line .txt-net {
-  color: #c9d1d9;
+  color: var(--console-text);
 }
 
 .console-line .txt-client {
@@ -868,8 +905,8 @@ td.time {
    legible tanto en el tema oscuro como en el claro. */
 .console mark.hl,
 mark.hl {
-  background: #f2c14e;
-  color: #14181f;
+  background: var(--hl-bg);
+  color: var(--hl-text);
   border-radius: 3px;
   padding: 0 2px;
 }
@@ -1040,11 +1077,11 @@ mark.hl {
 .btn-primary {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
-  color: #fff;
+  color: var(--btn-primary-text);
 }
 
 .btn-primary:hover {
-  background: #2458a8;
+  background: var(--btn-primary-hover);
   border-color: var(--accent);
 }
 
@@ -1747,6 +1784,8 @@ tr.skeleton-row td {
   display: flex;
   gap: 8px;
   align-items: center;
+  /* S4.2: la navegacion se empuja a la derecha de la cabecera */
+  margin-left: auto;
 }
 
 .nav-link {
@@ -1846,11 +1885,12 @@ tr.skeleton-row td {
 .counter {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--panel-2);
+  box-shadow: var(--shadow-sm);
 }
 
 .counter-value {
@@ -1863,17 +1903,26 @@ tr.skeleton-row td {
   color: var(--text-dim);
 }
 
+/* S4.1: los contadores de severidad usan la misma paleta --sev-* que los
+   badges y los graficos del informe; no se mezclan con la semantica de RSSI. */
+.counter-critica .counter-value {
+  color: var(--sev-critica);
+}
+
 .counter-alta .counter-value {
-  color: var(--rssi-bad);
+  color: var(--sev-alta);
 }
 
 .counter-media .counter-value {
-  color: var(--rssi-mid);
+  color: var(--sev-media);
 }
 
-.counter-baja .counter-value,
+.counter-baja .counter-value {
+  color: var(--sev-baja);
+}
+
 .counter-info .counter-value {
-  color: var(--text-dim);
+  color: var(--sev-info);
 }
 
 .finding-filters {
@@ -1916,20 +1965,24 @@ tr.skeleton-row td {
   border-left: 3px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--panel-2);
-  padding: 12px 14px;
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
 }
 
 .finding-alta {
-  border-left-color: var(--rssi-bad);
+  border-left-color: var(--sev-alta);
 }
 
 .finding-media {
-  border-left-color: var(--rssi-mid);
+  border-left-color: var(--sev-media);
 }
 
-.finding-baja,
+.finding-baja {
+  border-left-color: var(--sev-baja);
+}
+
 .finding-info {
-  border-left-color: var(--accent);
+  border-left-color: var(--sev-info);
 }
 
 .finding-head {
@@ -1953,17 +2006,24 @@ tr.skeleton-row td {
   padding: 3px 8px;
 }
 
+.sev-critica {
+  color: var(--sev-critica);
+}
+
 .sev-alta {
-  color: var(--rssi-bad);
+  color: var(--sev-alta);
 }
 
 .sev-media {
-  color: var(--rssi-mid);
+  color: var(--sev-media);
 }
 
-.sev-baja,
+.sev-baja {
+  color: var(--sev-baja);
+}
+
 .sev-info {
-  color: var(--text-dim);
+  color: var(--sev-info);
 }
 
 .finding-meta,
@@ -2016,6 +2076,42 @@ tr.skeleton-row td {
 .toast-ok {
   border-color: var(--rssi-good);
   color: var(--text);
+}
+
+/* S4.3: la tabla de evidencia de la sesion recibe el mismo tratamiento que la
+   de redes: cebra fina, numericos a la derecha y foco visible en la region. */
+#evidence-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+#evidence-table th,
+#evidence-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+#evidence-table thead th {
+  color: var(--text-dim);
+  font-weight: 600;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#evidence-table tbody tr:nth-child(even) {
+  background: var(--panel-2);
+}
+
+#evidence-table tbody tr:hover {
+  background: var(--panel-3);
+}
+
+#clients-table tbody tr:nth-child(even),
+#history-table tbody tr:nth-child(even) {
+  background: var(--panel-2);
 }
 
 @media (max-width: 390px) {

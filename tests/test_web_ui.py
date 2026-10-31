@@ -7,6 +7,8 @@ panel de lineas raw.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -215,6 +217,19 @@ def _has_rule(css: str, selector: str, needle: str) -> bool:
     return any(needle in body for body in css.split(selector + " {")[1:])
 
 
+def _resolve(css: str, value: str) -> str:
+    """Resuelve `var(--nombre)` al hex declarado en :root; deja los hex tal cual.
+
+    T-F6-01 S4.1 centraliza los colores en :root, asi que las reglas ya no
+    llevan el literal y el contraste hay que resolverlo a traves de la variable.
+    """
+    root = _rule(css, ":root")
+    while value.startswith("var(--"):
+        name = value[4:].rstrip(")")
+        value = root.split(name + ":")[1].split(";")[0].strip()
+    return value
+
+
 def _contrast(fg: str, bg: str) -> float:
     """Ratio WCAG entre dos colores hex (#rrggbb)."""
 
@@ -245,7 +260,9 @@ def test_console_timestamps_meet_contrast(client: TestClient) -> None:
     root = _rule(css, ":root")
     faint = root.split("--text-faint:")[1].split(";")[0].strip()
     dim = root.split("--text-dim:")[1].split(";")[0].strip()
-    console_bg = css.split(".console {")[1].split("background:")[1].split(";")[0].strip()
+    console_bg = _resolve(
+        css, css.split(".console {")[1].split("background:")[1].split(";")[0].strip()
+    )
     assert _contrast(dim, console_bg) >= 4.5
     assert _contrast(faint, "#10151f") >= 4.5  # superficies de panel
     assert _contrast(faint, console_bg) >= 4.5
@@ -344,8 +361,8 @@ def test_console_highlight_meets_contrast(client: TestClient) -> None:
     """El resaltado (ambar #f2c14e con texto #14181f) supera 4.5:1 en cualquier tema."""
     css = client.get(_CSS).text
     rule = _rule(css, "mark.hl")
-    fg = rule.split("color:")[1].split(";")[0].strip()
-    bg = rule.split("background:")[1].split(";")[0].strip()
+    fg = _resolve(css, rule.split("color:")[1].split(";")[0].strip())
+    bg = _resolve(css, rule.split("background:")[1].split(";")[0].strip())
     assert _contrast(fg, bg) >= 4.5
     assert _has_rule(css, ".console-search", "font-family: var(--mono)")
 
@@ -457,3 +474,71 @@ def test_export_dialog_reads_the_table_filters(client: TestClient) -> None:
 # Nota: el orden/limit de `get_recent_observations` en SQLiteStore esta cubierto
 # por test_store.py (parametrizado memoria/SQLite); no se repite aqui porque la
 # conexion SQLite no puede cruzar el hilo del portal de TestClient.
+
+
+# --- T-F6-01 bloque 4: estetica oscura refinada (S4.1-S4.4) ---
+
+
+def test_severity_palette_is_centralized_in_root(client: TestClient) -> None:
+    """S4.1: los colores de severidad salen de :root y se usan en contadores y badges.
+
+    Fuera de :root no puede quedar ningun hex literal (los comentarios no cuentan):
+    la unica otra fuente de los cinco hex es report/charts.py, y esa coherencia la
+    verifica tests/test_charts.py.
+    """
+    css = client.get(_CSS).text
+    root = _rule(css, ":root")
+    for name in ("critica", "alta", "media", "baja", "info"):
+        assert f"--sev-{name}:" in root, f"falta --sev-{name} en :root"
+        assert f"var(--sev-{name})" in css, f"ninguna regla usa --sev-{name}"
+    body = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    start = body.index(":root {")
+    outside = body[body.index("}", start) + 1:]
+    assert not re.search(r"#[0-9a-fA-F]{3,6}", outside), "hex literal fuera de :root"
+    for selector in (
+        ".counter-critica .counter-value",
+        ".counter-alta .counter-value",
+        ".counter-media .counter-value",
+        ".counter-baja .counter-value",
+        ".counter-info .counter-value",
+    ):
+        assert "var(--sev-" in _rule(css, selector), f"{selector} no usa la paleta --sev-*"
+
+
+def test_numeric_cells_are_right_aligned(client: TestClient) -> None:
+    """S4.3: canal, RSSI, clientes y conteos se alinean a la derecha con digitos fijos."""
+    css = client.get(_CSS).text
+    assert "text-align: right" in _rule(css, "td.num")
+    assert "tabular-nums" in _rule(css, "td.num,\ntd.time")
+    js = client.get("/static/js/dashboard.js").text
+    assert 'td.className = "num"' in js
+    assert 'tds[4].className = "num"' in js
+    assert 'size.className = "num"' in client.get("/static/js/assessment.js").text
+    assert "nth-child(even)" in css  # cebra para seguir la fila en tablas largas
+    assert ".sort-btn:focus-visible" in css  # foco visible en la cabecera ordenable
+
+
+def test_topbar_groups_brand_left_and_nav_right(client: TestClient) -> None:
+    """S4.2: marca a la izquierda, chips de estado junto a ella y navegacion a la derecha."""
+    css = client.get(_CSS).text
+    assert "margin-left: auto" in _rule(css, ".nav")
+    assert ".topbar-status" in css
+    for path in ("/", "/evaluacion"):
+        body = client.get(path).text
+        topbar = body.split("</header>", 1)[0]
+        assert topbar.index("topbar-status") < topbar.index('<nav class="nav"'), path
+        assert 'class="chip status' in topbar, path
+    for element_id in ("conn-status", "sse-status", "session-status"):
+        assert f'id="{element_id}"' in client.get("/" if element_id != "session-status" else "/evaluacion").text
+    assert 'aria-live="polite"' in client.get("/").text
+
+
+def test_cards_and_panels_share_radius_and_shadow(client: TestClient) -> None:
+    """S4.4: tarjetas, contadores y hallazgos usan los mismos radios y sombras."""
+    css = client.get(_CSS).text
+    for selector in (".panel", ".counter", ".finding", ".stat"):
+        body = _rule(css, selector)
+        assert "var(--radius" in body, f"{selector} no usa la escala de radios"
+        assert "var(--shadow" in body, f"{selector} no usa la escala de sombras"
+    assert "var(--brand)" in _rule(css, ".topbar h1")
+    assert "var(--brand)" in _rule(css, ".panel h2")

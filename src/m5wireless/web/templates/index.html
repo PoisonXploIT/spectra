@@ -17,18 +17,23 @@
   <body>
     <a class="skip-link" href="#networks-table">Saltar a la tabla de redes</a>
     <header class="topbar">
-      <h1>
+      <h1 class="brand">
         {{brand_logo}}
         {{brand_name}}
       </h1>
+      <div class="topbar-status">
+        <span id="conn-status" class="chip status status-offline" role="status" aria-live="polite"
+              title="Estado de la fuente">
+          fuente: —
+        </span>
+        <span id="sse-status" class="chip status status-offline" role="status" aria-live="polite">
+          SSE: desconectado
+        </span>
+      </div>
       <nav class="nav" aria-label="Secciones">
         <a class="nav-link is-active" href="/" aria-current="page">Redes</a>
         <a class="nav-link" href="/evaluacion">Evaluacion</a>
       </nav>
-      <span id="conn-status" class="status status-offline" title="Estado de la fuente">
-        fuente: —
-      </span>
-      <span id="sse-status" class="status status-offline">SSE: desconectado</span>
     </header>
 
     <section class="stats" aria-label="Contadores">
