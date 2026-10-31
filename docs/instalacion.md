@@ -1,5 +1,7 @@
 # Instalacion
 
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+
 Index de la documentacion de usuario. La marca visible es **Spectra** (T-F2-03);
 `m5stick-wireless-viewer` es el nombre del paquete de PyPI y `m5wireless` el
 modulo y el comando de consola: son identificadores tecnicos, no la marca.

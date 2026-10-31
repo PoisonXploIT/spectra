@@ -27,6 +27,22 @@ def test_package_version_matches_distribution() -> None:
     assert m5wireless.__version__ == version("m5stick-wireless-viewer")
 
 
+def test_pyproject_description_is_the_canonical_tagline() -> None:
+    """T-F4-01: la description del paquete es la frase canonica, literal.
+
+    Sin variantes: la misma frase que SEGUIMIENTO.md, README.md, docs/ y la
+    portada del informe.
+    """
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    with pyproject.open("rb") as fh:
+        description = tomllib.load(fh)["project"]["description"]
+    canonical = (
+        "Spectra convierte una captura WiFi en un informe defendible con hallazgos, "
+        "evidencia y cadena de custodia."
+    )
+    assert description == canonical
+
+
 def test_console_script_entry_point_exists() -> None:
     eps = entry_points(group="console_scripts")
     names = {ep.name for ep in eps}

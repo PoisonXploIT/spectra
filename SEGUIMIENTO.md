@@ -19,6 +19,17 @@ deliberadamente (ver changelog).
 
 ---
 
+## Frase canonica de posicionamiento (T-F4-01, fijada 2026-10-31)
+
+Frase unica y literal, sin variantes. Es la que se usa en `pyproject.toml`, en
+`README.md`, en `docs/`, en la portada del informe y en la pagina `/` (servida por
+`brand_tagline()` de `src/m5wireless/brand.py`):
+
+Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+
+Las tareas T-F4-02, T-F4-03 y T-F4-04 citan esta frase tal cual; no se admite ninguna
+otra redaccion de la tagline.
+
 ## PROMPT DE RETOMADA (copiar en sesión nueva)
 
 ÚNICA copia vigente del prompt: se actualiza aquí tras cada cierre de fase.
@@ -255,8 +266,8 @@ código.
 
 Cierre (2026-10-31, T-F2-03): la marca visible pasa a ser **Spectra**. `brand.py`
 cambia el defecto de `M5W_BRAND_NAME` a `Spectra` y añade `M5W_BRAND_TAGLINE` +
-`brand_tagline()` con la tagline "Spectra convierte una captura WiFi en un informe
-defendible con hallazgos, evidencia y cadena de custodia". `report/markdown.py`
+`brand_tagline()` con la frase canonica de marca (registrada en la seccion
+'Frase canonica de posicionamiento' de este fichero). `report/markdown.py`
 y `report/html.py` sacan de `brand_name()` la línea `Aplicacion:`/`Version` (antes
 literal `m5wireless`) y muestran la tagline en la portada (CSS `.cover-tagline`).
 `web/app.py` sustituye también `{{brand_tagline}}` al servir las plantillas; la
@@ -431,6 +442,23 @@ no entra en `hashes.json` (su hash va en la portada). Comprobado en disco: `pyte
 tests/test_cli.py -q -k "artifact or verify or demo"` da 13 passed, 23 deselected; suite
 completa 472 passed, 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless`
 con exit 0. Solo cambian tests: no se toca el código de producción.
+
+Cierre (2026-10-31, T-F4-01): la frase de posicionamiento queda fijada como texto
+canonico en una sola linea de este fichero (seccion 'Frase canonica de posicionamiento',
+mas arriba) y se replica literal en `pyproject.toml` (`description`), `README.md`,
+`docs/uso.md`, `docs/instalacion.md`, el ejemplo de informe (`docs/ejemplo-informe/*`)
+y la pagina `/` y la portada del informe, que la sacan de `brand_tagline()` (su defecto
+es esa misma frase). Comprobado en disco el 2026-10-31: el grep de control sobre
+SEGUIMIENTO.md (la frase canonica, que solo aparece en la linea 28) devuelve exactamente
+1 linea; `README.md`, `docs/uso.md`,
+`docs/instalacion.md` y `docs/ejemplo-informe/informe-ejemplo.md` y `.html` citan la frase
+en una sola linea, sin saltos; `pyproject.toml` la usa como `description`. Tests nuevos
+que blindan la frase: `test_canonical_tagline_is_the_single_registered_phrase` (el defecto
+de `brand_tagline()` coincide character a character),
+`test_pyproject_description_is_the_canonical_tagline` y
+`test_root_page_shows_the_canonical_tagline` (el span `brand-tagline` de `/` reproduce la
+frase literal). Suite: 475 passed, 2 skipped; `ruff check src tests` y
+`mypy --strict src/m5wireless` con exit 0.
 
 ---
 

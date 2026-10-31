@@ -41,6 +41,21 @@ def test_root_serves_dashboard_html(client: TestClient) -> None:
     assert 'src="/static/js/dashboard.js"' in body
 
 
+def test_root_page_shows_the_canonical_tagline(client: TestClient) -> None:
+    """T-F4-01: la pagina / muestra la frase canonica de posicionamiento.
+
+    La tagline se inyecta desde `brand_tagline()`, cuyo defecto es la frase
+    registrada en SEGUIMIENTO.md; se comprueba literal (con la coma y el punto
+    finales) en el span de marca.
+    """
+    body = client.get("/").text
+    canonical = (
+        "Spectra convierte una captura WiFi en un informe defendible con hallazgos, "
+        "evidencia y cadena de custodia."
+    )
+    assert f'<span class="brand-tagline">{canonical}</span>' in body
+
+
 def test_root_serves_dashboard_with_empty_store() -> None:
     app = create_app(MemoryStore(), session_token=TEST_TOKEN)
     with auth_client(app) as client:

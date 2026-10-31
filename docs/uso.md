@@ -1,7 +1,6 @@
 # Uso
 
-> Spectra convierte una captura WiFi en un informe defendible con hallazgos,
-> evidencia y cadena de custodia.
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
 
 Index. Pendiente de redactar en los pasos 4-7; aqui se fija la estructura para
 que la UI y la CLI documenten lo mismo. La marca visible es **Spectra**; el

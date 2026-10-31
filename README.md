@@ -1,7 +1,6 @@
 # Spectra
 
-> Spectra convierte una captura WiFi en un informe defendible con hallazgos,
-> evidencia y cadena de custodia.
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
 
 Pipeline de datos y consola de evaluacion WiFi para firmwares de hardware
 hacking en ESP32 (Marauder, Evil-M5Project, Bruce, ...).

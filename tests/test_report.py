@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from m5wireless.brand import DEFAULT_BRAND_TAGLINE
 from m5wireless.findings.base import ClientFact, NetworkFact
 from m5wireless.findings.engine import context_from_fixture, evaluate_session
 from m5wireless.models import Active, Artifact, Finding, Session
@@ -892,6 +893,20 @@ def test_default_visible_brand_is_spectra(monkeypatch) -> None:
     # El nombre tecnico del modulo no se usa como marca en la portada.
     assert "m5wireless" not in html
     assert "m5wireless" not in markdown
+
+
+def test_canonical_tagline_is_the_single_registered_phrase() -> None:
+    """T-F4-01: la frase canonica de posicionamiento es una sola, literal.
+
+    El defecto de `brand_tagline()` debe coincidir character a character con la
+    frase registrada en SEGUIMIENTO.md (seccion 'Frase canonica de posicionamiento'),
+    sin variantes de puntuacion ni de palabras.
+    """
+    canonical = (
+        "Spectra convierte una captura WiFi en un informe defendible con hallazgos, "
+        "evidencia y cadena de custodia."
+    )
+    assert DEFAULT_BRAND_TAGLINE == canonical
 
 
 def test_brand_tagline_env_overrides_the_default_tagline(monkeypatch) -> None:
