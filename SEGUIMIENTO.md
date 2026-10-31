@@ -227,6 +227,32 @@ uno de formato desconocido y `test_report_pdf_se_genera_con_chromium_headless`, 
 M5W_CHROMIUM_PATH para generar el PDF")` si no hay binario. Suite: 437 passed, 2 skipped;
 `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0. Commit 58609e3.
 
+Cierre (2026-10-31, T-F2-02): portada y branding configurable. Fichero nuevo
+`src/m5wireless/brand.py`: `brand_name()` lee `M5W_BRAND_NAME` (defecto
+`m5wireless`), `brand_logo_src()` lee `M5W_BRAND_LOGO` (ruta a PNG/JPG/WebP/GIF/SVG
+o una `data:image/...`) y lo incrusta como data URI; si la variable no está o el
+fichero no existe, `logo_html()` devuelve el emblema SVG embebido (el mismo de la
+UI, sin dependencias externas). `report/html.py` abre el documento con
+`_cover(ctx)`: logo, marca, operador, cliente, fecha de generación, versión de la
+aplicación, versión del catálogo, id de sesión y un bloque de integridad con el
+SHA-256 de la evidencia y los hashes de los artefactos de la sesión; el CSS añade
+`.cover`, `.cover-meta` e `.integrity`, y `@media print { .cover { page-break-after:
+always; } }` separa la portada en el PDF. `report/evidence.py` publica
+`canonical_evidence_json()` y `evidence_sha256()` (el hash se calcula sobre el JSON
+normalizado, no se transcribe). `report/markdown.py` lleva la misma portada en texto.
+En la UI, `web/app.py` sustituye `{{brand_name}}` y `{{brand_logo}}` al servir
+`index.html`, `assessment.html` y `network.html` (antes el nombre estaba literal en
+el `<title>` y en el `<h1>`), y `style.css` gana `.brand-logo`. Comprobado en disco
+el 2026-10-31: `pytest tests/test_report.py tests/test_web_ui.py -q` = 64 passed;
+suite completa 447 passed, 2 skipped; `ruff check src tests` y `mypy --strict
+src/m5wireless` con exit 0. Informe real con marca distinta: con
+`M5W_BRAND_NAME="Acme Security Labs"` y `m5wireless demo` + `report --fmt pdf`, el
+HTML contiene `<h1>Acme Security Labs</h1>`, `class='cover'` y el hash
+`925cce88024a8d492b88e5cbc5cf1fb1dcc2389a63fd28ffb70e0295ea90d149`, y la búsqueda
+sobre el PDF generado (160.639 bytes) devuelve la marca en la página 1
+(`p1 [103.5, 65.7 142.0×20.7]`). Cambiar la variable cambia la portada sin tocar
+código.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
