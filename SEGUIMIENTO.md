@@ -414,6 +414,24 @@ report.html, report.pdf y evidence.json) y `deliver` copia el PDF al entregable
 `tests/test_cli.py` pasan a contar 4 artefactos cuando existe `report.pdf`. Suite:
 468 passed, 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F3-05): la cadena de custodia queda atada con tests. Se añaden
+cuatro tests en `tests/test_cli.py`, todos con store y carpetas en `tmp_path` (nunca en
+`data/`): `test_demo_leaves_at_least_one_artifact_hashed_in_hashes_json` exige al menos un
+artefacto registrado y comprueba en disco que su SHA-256 y sus bytes coinciden con el
+fichero; `test_verify_passes_with_intact_demo_evidence_in_tmp_path` confirma que `verify`
+sale exit 0 con `resultado: OK` y que la sesión queda bajo `tmp_path`, sin crear nada en
+`data/sessions`; `test_verify_fails_when_a_single_byte_of_an_artifact_is_flipped` altera un
+byte del interior de `artifacts/demo_capture.pcap` (mismo tamaño, solo cambia el hash) y
+exige exit 1 con `diferentes: artifacts/demo_capture.pcap` y `FALLA`; y
+`test_hashes_json_paths_are_relative_and_posix` rechaza rutas absolutas, con barra
+invertida, con unidad de disco o con `..`, y exige que cada `ruta` coincida con la ruta
+real relativa normalizada en POSIX. Corrección (2026-10-31): los 4 artefactos que verifica
+la demo son report.md, report.html, report.pdf y `artifacts/demo_capture.pcap`; `evidence.json`
+no entra en `hashes.json` (su hash va en la portada). Comprobado en disco: `pytest
+tests/test_cli.py -q -k "artifact or verify or demo"` da 13 passed, 23 deselected; suite
+completa 472 passed, 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless`
+con exit 0. Solo cambian tests: no se toca el código de producción.
+
 ---
 
 ## Estado actual

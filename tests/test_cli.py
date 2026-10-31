@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import http.server
 import json
 import threading
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from m5wireless import cli
+from m5wireless.session import sha256_file
 
 
 def test_version_prints_package_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -757,3 +759,96 @@ def test_verify_json_output_and_missing_folder(tmp_path: Path, capsys: pytest.Ca
     assert rc == 0 and payload["ok"] is True and payload["comprobados"] == expected
     assert cli.main(["verify", str(tmp_path / "no-existe")]) == 1
     assert "no existe la carpeta" in capsys.readouterr().err
+
+
+# --- T-F3-05: tests de la cadena de custodia -------------------------------------------
+#
+# Cubren tres cosas que hasta ahora no estaban atadas:
+#   (a) la demo deja AL MENOS UN artefacto real hasheado en hashes.json;
+#   (b) `verify` pasa con la evidencia intacta y FALLA si se cambia un byte de un
+#       artefacto (no solo si se añade o se borra el fichero);
+#   (c) las rutas de hashes.json son relativas y en POSIX, para que la evidencia
+#       se pueda verificar en otro equipo (Windows, Linux o Mac).
+# Todo se crea en tmp_path: nunca en data/, que es la carpeta real de trabajo.
+
+
+def test_demo_leaves_at_least_one_artifact_hashed_in_hashes_json(tmp_path: Path) -> None:
+    """(a) Sin artefactos hasheados, hashes.json es un inventario vacio y verify no tiene nada que comprobar."""
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    entries = json.loads((directory / "hashes.json").read_text(encoding="utf-8"))["artifacts"]
+    assert len(entries) >= 1, "la demo cerro la sesion sin registrar ningun artefacto"
+    for entry in entries:
+        file = directory / entry["ruta"]
+        assert file.is_file(), f"artefacto registrado pero ausente: {entry['ruta']}"
+        assert len(entry["sha256"]) == 64 and all(c in "0123456789abcdef" for c in entry["sha256"])
+        assert entry["bytes"] == file.stat().st_size
+        assert sha256_file(file) == entry["sha256"], f"hash desactualizado: {entry['ruta']}"
+
+
+def test_verify_passes_with_intact_demo_evidence_in_tmp_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """(b) La evidencia tal cual sale de la demo verifica: exit 0 y resultado OK.
+
+    Ademas la carpeta de la sesion esta bajo tmp_path, no bajo data/: la prueba
+    no escribe en la evidencia real del usuario.
+    """
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    assert directory.is_relative_to(tmp_path), "la sesion de la demo se escribio fuera de tmp_path"
+    assert not (Path("data") / "sessions" / session_id).exists(), "la demo escribio en data/"
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert "resultado: OK" in out
+    assert "artefactos comprobados:" in out
+
+
+def test_verify_fails_when_a_single_byte_of_an_artifact_is_flipped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """(b) Se altera UN byte del interior de un artefacto: el tamano no cambia y verify FALLA.
+
+    Es el caso real de manipulacion (editar un pcap sin cambiar el tamano). Un test
+    que solo appende bytes no detecta una reescritura in situ.
+    """
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    artifact = next(p for p in (directory / "artifacts").iterdir() if p.is_file())
+    original = artifact.read_bytes()
+    data = bytearray(original)
+    index = len(data) // 2
+    data[index] ^= 0xFF
+    artifact.write_bytes(bytes(data))
+    assert artifact.stat().st_size == len(original), "el byte flip debe conservar el tamano"
+    assert sha256_file(artifact) != hashlib.sha256(original).hexdigest()
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 1, out
+    relative = artifact.relative_to(directory).as_posix()
+    assert f"diferentes: {relative}" in out
+    assert "FALLA" in out
+
+
+def test_hashes_json_paths_are_relative_and_posix(tmp_path: Path) -> None:
+    """(c) Las rutas de hashes.json son relativas a la sesion, con separador POSIX y sin unidad.
+
+    Si se guardara una ruta absoluta de Windows, la evidencia no se podria verificar
+    al mover la carpeta a otro equipo (o a Linux/Mac).
+    """
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    entries = json.loads((directory / "hashes.json").read_text(encoding="utf-8"))["artifacts"]
+    assert entries, "hashes.json vacio: no hay rutas que validar"
+    for entry in entries:
+        ruta = entry["ruta"]
+        assert not Path(ruta).is_absolute(), f"ruta absoluta en hashes.json: {ruta}"
+        assert not ruta.startswith("/"), f"ruta absoluta en hashes.json: {ruta}"
+        assert "\\" not in ruta, f"separador Windows en hashes.json: {ruta}"
+        assert ":" not in ruta, f"unidad de disco en la ruta: {ruta}"
+        assert ".." not in Path(ruta).parts, f"la ruta sale de la carpeta de la sesion: {ruta}"
+        # Normalizada POSIX: coincide con la ruta real del fichero, relativa a la sesion.
+        real = (directory / ruta).resolve().relative_to(directory.resolve())
+        assert ruta == real.as_posix(), f"ruta no normalizada: {ruta} != {real.as_posix()}"
+        assert entry["nombre"] == Path(ruta).name, f"nombre y ruta no coinciden: {entry['nombre']}"
