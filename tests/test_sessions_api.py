@@ -17,7 +17,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 from web_auth import TEST_TOKEN, auth_client
 
-from m5wireless.models import Client, Network, NetworkSeen
+from m5wireless.models import Client, Network, NetworkSeen, make_session_id, utc_now
 from m5wireless.store import MemoryStore
 from m5wireless.web import create_app
 from m5wireless.web.api import get_store
@@ -67,7 +67,8 @@ def test_create_session_returns_201_and_slug(client: TestClient) -> None:
     )
     assert res.status_code == 201
     body = res.json()
-    assert body["id"] == "20261024-auditoria-oficina-b"
+    # El id se genera con la fecha real de creacion, no con la del fixture.
+    assert body["id"] == make_session_id("Auditoria oficina B", utc_now())
     assert body["estado"] == "abierta"
     assert body["cliente"] == "Acme"
     assert body["artifacts"] == []

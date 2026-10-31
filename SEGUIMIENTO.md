@@ -43,6 +43,15 @@ requiere websocket-client en el venv). Nota venv: si `pip install -e .`
 falla con .exe bloqueado, es el servidor demo corriendo — matarlo antes.
 ```
 
+Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
+del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
+literal `20261024-auditoria-oficina-b` mientras la API lo genera con la fecha
+real (`make_session_id(nombre, utc_now())` en `session.py`). La asercion es ahora
+dinamica: `make_session_id("Auditoria oficina B", utc_now())`. Conteo real tras el
+fix: 394 passed, 2 skipped; ruff y mypy --strict limpios. Las demas fechas fijas en
+tests son datos de fixture (con `inicio=NOW` o un `session_id` explicito), no
+aserciones contra el dia de hoy: no hay que tocarlas.
+
 ---
 
 ## Estado actual
