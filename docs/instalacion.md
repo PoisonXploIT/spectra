@@ -11,6 +11,11 @@ Requisitos: Python 3.11 o 3.12. Serial: `pyserial` (opcional, solo para
 (ruta fijable con `M5W_CHROMIUM_PATH`); sin navegador, el informe sigue saliendo en
 Markdown y HTML.
 
+Para el **gate de accesibilidad y responsive** (`python scripts/a11y_gate.py`,
+explicado en [uso.md](uso.md#gate-de-accesibilidad-y-responsive-axe--390-px)) hacen
+falta ademas Node 18+, `axe-core` (`npm install --no-save axe-core`) y un
+Chrome/Chromium. Son requisitos de desarrollo: no los necesita el producto instalado.
+
 ## Vias de instalacion
 
 1. **Desde el repo (recomendado ahora mismo):**

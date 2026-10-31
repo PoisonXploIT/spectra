@@ -1,24 +1,31 @@
-// Paso 5: verificacion axe-core de la consola de evaluacion.
+// Gate de accesibilidad con axe-core (T-F5-03).
 //
-// Requiere Chrome con depuracion remota y un servidor m5wireless accesible:
-//   chrome --headless=new --remote-debugging-port=9222 about:blank
-//   node scripts/axe_check.js http://127.0.0.1:8010/evaluacion
+// Uso:
+//   node scripts/axe_check.js http://127.0.0.1:8123/evaluacion [ancho]
 //
-// No necesita Playwright: habla con Chrome por el DevTools Protocol (CDP)
-// y ejecuta axe-core dentro de la pagina cargada.
+// Requiere un Chrome/Chromium con DevTools Protocol accesible (por defecto
+// http://127.0.0.1:9222; se cambia con la variable M5W_CDP). No necesita
+// Playwright: habla con CDP y ejecuta axe-core dentro de la pagina cargada.
+//
+// Criterio del gate: 0 violaciones de impacto "serious" o "critical". Las de
+// impacto menor se listan por transparencia, pero no hacen fallar.
+// Codigos de salida: 0 si cumple, 1 si hay violaciones blocking, 2 si la
+// comprobacion no pudo ejecutarse.
 
 const fs = require("node:fs");
 const path = require("node:path");
 
-const AXE_PATH = path.join(process.cwd(), "node_modules/axe-core/axe.min.js");
 const CDP = process.env.M5W_CDP || "http://127.0.0.1:9222";
-const url = process.argv[2] || "http://127.0.0.1:8010/evaluacion";
+const url = process.argv[2] || "http://127.0.0.1:8000/evaluacion";
+const width = Number(process.argv[3] || 390);
+const AXE_PATH = process.env.M5W_AXE_PATH || path.join(process.cwd(), "node_modules/axe-core/axe.min.js");
+const BLOCKING = new Set(["serious", "critical"]);
 
-function cdpSend(ws, id, method, params = {}) {
+function send(ws, id, method, params = {}) {
   ws.send(JSON.stringify({ id, method, params }));
 }
 
-function cdpWait(ws, id, timeoutMs = 30000) {
+function wait(ws, id, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       ws.removeEventListener("message", handler);
@@ -36,12 +43,23 @@ function cdpWait(ws, id, timeoutMs = 30000) {
   });
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let nextId = 1;
+
+function valueOf(result) {
+  return result && result.result && result.result.result ? result.result.result.value : null;
+}
+
 async function main() {
   const axeSource = fs.readFileSync(AXE_PATH, "utf8");
+  const origin = new URL("/", url).href;
 
-  const created = await fetch(`${CDP}/json/new?url=${encodeURIComponent(url)}`, { method: "PUT" }).then((r) => r.json());
+  const created = await fetch(`${CDP}/json/new?url=${encodeURIComponent("about:blank")}`, { method: "PUT" })
+    .then((response) => response.json());
+  console.error(`paso 1: CDP ${CDP} / json/new`);
   if (!created || !created.webSocketDebuggerUrl) {
-    throw new Error("No se pudo abrir una pagina en Chrome (arranca chrome --headless --remote-debugging-port=9222)");
+    throw new Error("No se pudo abrir una pagina en Chrome (arranca chrome --headless=new --remote-debugging-port=9222)");
   }
 
   const ws = new WebSocket(created.webSocketDebuggerUrl);
@@ -50,56 +68,98 @@ async function main() {
     ws.addEventListener("error", reject);
   });
 
-  cdpSend(ws, 1, "Page.enable");
-  await cdpWait(ws, 1);
+  send(ws, nextId++, "Page.enable");
+  await wait(ws, 1);
 
-  cdpSend(ws, 2, "Page.navigate", { url });
-  await cdpWait(ws, 2);
+  // Primero se visita la raiz: la cookie de sesion m5w_ui se siembra en / y sin
+  // ella la pagina no puede llamar a /api/sessions y se queda vacia.
+  send(ws, nextId++, "Page.navigate", { url: origin });
+  await wait(ws, 2);
+  console.error("paso 2: cargada la raiz (cookie de sesion)");
+  await sleep(1500);
 
-  // Esperar a que el JS renderice la sesion viva.
-  await new Promise((resolve) => setTimeout(resolve, 2000));
+  send(ws, nextId++, "Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  await wait(ws, 3);
 
-  // Forzar la seleccion de una sesion cerrada para que axe vea hallazgos reales.
-  cdpSend(ws, 3, "Runtime.evaluate", {
-    expression: "(() => { const sel = document.getElementById('session-select'); const closed = [...sel.options].map(o => o.value).filter(v => v && !v.endsWith('-viva')); if (closed.length) { sel.value = closed[0]; sel.dispatchEvent(new Event('change')); } return closed.length; })()",
+  send(ws, nextId++, "Page.navigate", { url });
+  await wait(ws, 4);
+  console.error("paso 3: navegacion a la pagina evaluada");
+  await sleep(2000);
+  // El override se vuelve a aplicar tras navegar: algunas versiones de Chrome
+  // lo ignoran si se fija antes de cargar la pagina.
+  send(ws, nextId++, "Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  await wait(ws, 5);
+
+  // Esperar a que el JS renderice los hallazgos: el gate tiene que medir la
+  // pagina con contenido real, no con la plantilla vacia.
+  const renderId = nextId;
+  send(ws, renderId, "Runtime.evaluate", {
+    expression: "(() => {" +
+      "  const select = document.getElementById('session-select');" +
+      "  if (!select) return JSON.stringify({ready: document.readyState, hallazgos: 0, sesiones: 0, esperado: false});" +
+      "  const closed = [...select.options].map((o) => o.value).filter((v) => v && !v.endsWith('-viva'));" +
+      "  if (closed.length && select.value !== closed[0]) {" +
+      "    select.value = closed[0];" +
+      "    select.dispatchEvent(new Event('change'));" +
+      "  }" +
+      "  return JSON.stringify({ready: document.readyState, hallazgos: document.querySelectorAll('.finding').length, sesiones: select.options.length, esperado: true});" +
+      "})()",
   });
-  await cdpWait(ws, 3, 20000);
-  await new Promise((resolve) => setTimeout(resolve, 2000));
+  let state = JSON.parse(valueOf(await wait(ws, renderId, 20000)) || "{}");
+  for (let attempt = 0; state.esperado && state.hallazgos === 0 && attempt < 8; attempt += 1) {
+    await sleep(700);
+    send(ws, renderId, "Runtime.evaluate", {
+      expression: "JSON.stringify({ready: document.readyState, hallazgos: document.querySelectorAll('.finding').length, sesiones: document.querySelectorAll('#session-select option').length, esperado: true})",
+    });
+    state = JSON.parse(valueOf(await wait(ws, renderId, 10000)) || "{}");
+  }
+  console.log(`renderizado en ${url}: ${JSON.stringify(state)}`);
 
-  cdpSend(ws, 4, "Runtime.evaluate", {
-    expression: "JSON.stringify({ hallazgos: document.querySelectorAll('.finding').length, total: document.getElementById('count-total').textContent, evidencia: document.querySelectorAll('#evidence-body tr').length, integridad: document.getElementById('integrity').textContent })",
-  });
-  const counts = await cdpWait(ws, 4, 20000);
-  console.log("renderizado:", counts.result && counts.result.result ? counts.result.result.value : "(sin datos)");
+  send(ws, nextId++, "Runtime.evaluate", { expression: axeSource });
+  console.error("paso 4: inyectando axe-core");
+  await wait(ws, nextId - 1, 20000);
 
-  cdpSend(ws, 5, "Runtime.evaluate", { expression: axeSource });
-  await cdpWait(ws, 5, 20000);
-
-  cdpSend(ws, 6, "Runtime.evaluate", {
+  send(ws, nextId++, "Runtime.evaluate", {
     expression: "axe.run(document, { reportLevel: 'violations' }).then(r => JSON.stringify(r.violations))",
     awaitPromise: true,
-    returnValues: true,
   });
-  const result = await cdpWait(ws, 6, 60000);
-  const raw = result.result && result.result.result ? result.result.result.value : "[]";
-  const violations = JSON.parse(raw);
+  console.error("paso 5: ejecutando axe.run");
+  const violations = JSON.parse(valueOf(await wait(ws, nextId - 1, 60000)) || "[]");
+  const blocking = violations.filter((violation) => BLOCKING.has(violation.impact));
 
-  if (!violations.length) {
-    console.log("axe: 0 violaciones");
-    ws.close();
-    return;
-  }
+  console.log(
+    JSON.stringify({
+      url,
+      viewport: state.viewport || width,
+      hallazgos: state.hallazgos || 0,
+      violaciones_total: violations.length,
+      violaciones_blocking: blocking.length,
+      detalle: violations.map((violation) => ({
+        impact: violation.impact,
+        id: violation.id,
+        nodes: violation.nodes.length,
+        blocking: BLOCKING.has(violation.impact),
+      })),
+    })
+  );
 
-  console.log(`axe: ${violations.length} violaciones`);
-  for (const violation of violations) {
-    console.log(`- [${violation.impact}] ${violation.id} (${violation.nodes.length} nodo/s)`);
+  for (const violation of blocking) {
     for (const node of violation.nodes.slice(0, 3)) {
       const target = node.target ? node.target.join(" ") : node.html;
-      console.log(`    ${target}`);
+      console.log(`  blocking [${violation.impact}] ${violation.id}: ${target}`);
     }
   }
+
+  // Cerrar la pagina creada: si se acumulan targets, Chrome se vuelve lento
+  // y el gate puede colgarse en la siguiente comprobacion.
+  try {
+    send(ws, nextId++, "Target.closeTarget", { targetId: created.id });
+    await wait(ws, nextId - 1, 10000);
+  } catch (error) {
+    console.log("aviso: no se pudo cerrar la pagina:", error.message);
+  }
   ws.close();
-  process.exitCode = 1;
+  process.exitCode = blocking.length ? 1 : 0;
 }
 
 main().catch((error) => {

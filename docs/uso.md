@@ -213,6 +213,62 @@ Codigos de salida y errores reales observados:
 los espacios se convierten en guiones). Sin `--cliente` se usa el cliente de la sesion,
 y si no hay, `interno`.
 
+## Gate de accesibilidad y responsive (axe + 390 px)
+
+La consola se sostiene sobre dos comprobaciones automatizadas, enlazadas en CI
+(`.github/workflows/ci.yml`) y reproducibles con un solo comando desde la raiz del
+repo. Comprobado el 2026-10-31: sale con `exit 0`.
+
+```bash
+# desde la raiz del repo, con el entorno activado
+python scripts/a11y_gate.py
+```
+
+Que hace, en un solo paso:
+
+1. Monta un **estado limpio propio** en una carpeta temporal: la demo sintetica
+   (`m5wireless demo`) crea una sesion cerrada con 5 hallazgos. No se usa
+   `data/axe_demo` ni las sesiones del usuario, y la carpeta se borra al acabar.
+2. Levanta el dashboard en un puerto efimero (por defecto `8123`).
+3. Arranca su propio Chrome/Chromium headless en el puerto CDP `9333` (no
+   interfiere con el navegador de desarrollo en `9222`).
+4. Pasa **axe-core** (`scripts/axe_check.js`) y la medicion de desbordamiento
+   horizontal (`scripts/responsive_check.js`) por `/` y por `/evaluacion`.
+
+Criterios del gate y codigos de salida:
+
+| Criterio | Umbral |
+|---|---|
+| Violaciones axe de impacto `serious` o `critical` | 0 (las `moderate`/`minor` se listan, no bloquean) |
+| Desbordamiento horizontal a 390 px en `/` y `/evaluacion` | `scrollWidth <= 390` y 0 elementos fuera del viewport |
+
+| Exit | Significado |
+|---|---|
+| 0 | Gate verde |
+| 1 | Hay violaciones blocking o desbordamiento |
+| 2 | Faltan requisitos (Node, `axe-core` o un Chrome/Chromium) |
+
+Opciones utiles:
+
+```bash
+python scripts/a11y_gate.py --width 390 --port 8123 --paths /,/evaluacion
+M5W_CHROME_BIN="/usr/bin/chromium" python scripts/a11y_gate.py
+```
+
+Requisitos: Node 18+ (usa el `WebSocket` global), `axe-core` en `node_modules`
+(`npm install --no-save axe-core`) y un Chrome o Chromium. El binario se puede
+fijar con `M5W_CHROME_BIN` y el endpoint CDP con `--cdp`.
+
+En GitHub Actions el paso se llama **gate a11y (axe-core + 390 px en / y
+/evaluacion)**: instala `axe-core` y `chromium` si no estan, y ejecuta el mismo
+script. Si el gate falla, el workflow falla.
+
+Los dos fixes que hicieron verde el gate quedan en el codigo: `#console` de `/`
+con `role="region"`, `aria-label` y `tabindex="0"` (axe reportaba
+`scrollable-region-focusable`, impacto `serious`), y `.finding` con
+`min-width: 0` y `overflow-wrap: anywhere` (a 390 px la evidencia en mono
+ensanchaba la pagina: `scrollWidth` 446 con 38 elementos fuera).
+
 ## API
 
 | Metodo | Ruta | Que hace |

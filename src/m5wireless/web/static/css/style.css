@@ -1789,6 +1789,11 @@ tr.skeleton-row td {
 }
 
 .finding {
+  /* El item de la grid no puede imponer su min-content al contenedor:
+     a 390 px la evidencia en mono (JSON con tokens largos) desbordaba la
+     pagina. min-width: 0 + overflow-wrap permiten romper la linea. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-left: 3px solid var(--border-strong);
   border-radius: var(--radius);
@@ -1849,6 +1854,7 @@ tr.skeleton-row td {
   margin: 6px 0 0;
   font-size: 0.82rem;
   color: var(--text-dim);
+  overflow-wrap: anywhere;
 }
 
 .finding-meta {

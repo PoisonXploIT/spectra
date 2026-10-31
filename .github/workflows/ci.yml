@@ -72,3 +72,17 @@ jobs:
             fi
           done
           echo "demo OK: 5 hallazgos, report.md y report.html en $sesion"
+
+      # Gate de accesibilidad y responsive (T-F5-03): axe-core con 0 violaciones
+      # serious/critical y 0 desbordamiento horizontal a 390 px en / y /evaluacion.
+      # El estado es limpio: la demo sintetica se crea en una carpeta temporal, no se
+      # usa data/axe_demo. Requiere Node (presente en el runner) y un Chromium.
+      - name: gate a11y (axe-core + 390 px en / y /evaluacion)
+        run: |
+          set -euo pipefail
+          npm install --no-save axe-core
+          if ! command -v chromium >/dev/null 2>&1 && ! command -v google-chrome >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y chromium
+          fi
+          python scripts/a11y_gate.py --width 390

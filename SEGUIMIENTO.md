@@ -583,6 +583,23 @@ estaba verde; se ejecuta `ruff format src tests` (solo formato, sin cambio de lo
 `ruff format --check` da exit 0. Gates: `pytest -q` 483 passed y 2 skipped, `ruff check
 src tests` exit 0, `mypy --strict src/m5wireless` exit 0.
 
+Cierre (2026-10-31, T-F5-03): el gate de accesibilidad y responsive pasa a ser un comando
+unico y propio: `python scripts/a11y_gate.py`. Monta estado limpio en una carpeta temporal
+(demo sintetica, sin `data/axe_demo`), levanta el dashboard en un puerto efimero, arranca su
+propio Chrome headless en el CDP 9333 y ejecuta `scripts/axe_check.js` (0 violaciones
+`serious`/`critical`) y `scripts/responsive_check.js` (0 desbordamiento a 390 px) en `/` y
+`/evaluacion`. Exit 0/1/2 (verde / falla / faltan requisitos). Enlazado en CI como paso
+`gate a11y (axe-core + 390 px en / y /evaluacion)` y documentado con el comando exacto en
+`docs/uso.md` y `docs/instalacion.md`. Fixes que hacen que el gate de verde: `#console` con
+`role="region"`, `aria-label` y `tabindex="0"` (axe reportaba `scrollable-region-focusable`,
+impacto serious) y `.finding` con `min-width: 0` + `overflow-wrap: anywhere` (a 390 px la
+evidencia en mono dava `scrollWidth` 446 con 38 elementos fuera). Comprobado en disco el
+2026-10-31: `python scripts/a11y_gate.py` -> "GATE A11Y OK: 0 violaciones serious/critical y
+0 desbordamiento a 390 px", exit 0. Gates: `pytest -q` 486 passed y 2 skipped (4 nuevos en
+`tests/test_a11y_gate.py`), `ruff check src tests` exit 0, `mypy --strict src/m5wireless`
+exit 0. Detalle tecnico: el servidor del gate se lanza con stdout a DEVNULL; con `PIPE` sin
+leer, el logging de uvicorn saturaba el pipe y el CDP colgaba a la tercera comprobacion.
+
 ---
 
 ## Estado actual
