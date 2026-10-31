@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from ..models import Finding
-from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext
+from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext, executive_narrative
 
 
 def _dt(value: datetime | None) -> str:
@@ -69,13 +69,10 @@ def render_markdown(ctx: ReportContext) -> str:
     total = len(ordered)
     lines.append("## Resumen ejecutivo")
     lines.append("")
-    if total == 0:
-        lines.append("No se han detectado hallazgos en esta sesion.")
-    else:
-        lines.append(
-            f"Se han detectado **{total} hallazgos** ({len(ctx.open_findings())} abiertos)."
-        )
+    for paragraph in executive_narrative(ctx):
+        lines.append(_esc(paragraph))
         lines.append("")
+    if total:
         lines.append("| Severidad | Hallazgos |")
         lines.append("|---|---|")
         for sev in SEVERITY_ORDER:

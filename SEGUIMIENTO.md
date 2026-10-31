@@ -137,6 +137,24 @@ demo sin metadatos (aviso en stderr y seccion de metadatos en el informe), subco
 `session`, `close` con metadatos, huecos META-* en el informe y ausencia de aviso cuando
 estan declarados, alta por API con los cuatro campos y campo Dispositivo en la plantilla.
 
+Cierre (2026-10-31, T-F1-04, cierra D6): el Resumen ejecutivo gana narrativa
+determinista. `report/context.py` añade `executive_narrative(ctx)`, que devuelve dos
+párrafos generados solo con datos del `ReportContext`: (1) contexto — sesión, cliente,
+lugar, dispositivo, periodo, fuente, número de redes y clientes observados con los nombres
+reales deduplicados (un mismo SSID con dos BSSID se menciona una vez, el conteo de redes
+sigue siendo el real); (2) riesgos — conteo por severidad, los tres hallazgos de mayor
+severidad y la conclusión accionable con la recomendación del hallazgo prioritario, más el
+aviso de las comprobaciones no evaluadas (`gaps`). No hay IA ni datos inventados: lo que no
+está declarado se escribe como «no declarado». `report/markdown.py` y `report/html.py`
+renderizan los dos párrafos escapados (`_esc`) y mantienen la tabla por severidad debajo.
+Comprobado en disco el 2026-10-31: `pytest tests/test_report.py -q` = 20 passed (4 tests
+nuevos: dos párrafos antes de la tabla en md y html, coherencia con los datos y ausencia de
+invención, caso de cero hallazgos, SSID malicioso escapado); suite completa 411 passed,
+2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0. La demo
+(`m5wireless demo --db ... --root ...`) deja en `report.md` y `report.html` los dos párrafos
+antes de la tabla: 5 redes y 2 clientes citados, 5 hallazgos (4 alta, 1 informativo) y
+prioridad WIFI-CLIENT-OPEN con su recomendación; sin HTML roto.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

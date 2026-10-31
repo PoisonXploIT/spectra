@@ -10,7 +10,7 @@ from __future__ import annotations
 import html
 
 from ..models import Finding
-from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext
+from .context import SEVERITY_LABEL, SEVERITY_ORDER, ReportContext, executive_narrative
 
 _CSS = """
 :root {
@@ -100,13 +100,9 @@ def render_html(ctx: ReportContext) -> str:
         "<h2>Resumen ejecutivo</h2>",
     ]
 
-    if not ordered:
-        out.append("<p class='empty'>No se han detectado hallazgos en esta sesion.</p>")
-    else:
-        out.append(
-            f"<p>Se han detectado <strong>{len(ordered)}</strong> hallazgos "
-            f"({len(ctx.open_findings())} abiertos).</p>"
-        )
+    for paragraph in executive_narrative(ctx):
+        out.append(f"<p>{_esc(paragraph)}</p>")
+    if ordered:
         out.append("<table><tr><th>Severidad</th><th>Hallazgos</th></tr>")
         for sev in SEVERITY_ORDER:
             if grouped[sev]:

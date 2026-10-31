@@ -100,9 +100,84 @@ def test_report_with_zero_findings() -> None:
 def test_report_with_one_finding() -> None:
     ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),))
     md = render_markdown(ctx)
-    assert "**1 hallazgos**" in md or "1 hallazgos" in md
+    assert "1 hallazgo" in md
     assert "WIFI-OPEN" in md
     assert "Alta" in md
+
+
+def _summary_paragraphs(md: str) -> list[str]:
+    """Lineas del Resumen ejecutivo, sin el titulo ni la tabla de severidad."""
+    resumen = md.split("## Resumen ejecutivo", 1)[1].split("## Alcance y metodo", 1)[0]
+    return [line for line in resumen.splitlines() if line.strip() and not line.startswith("|")]
+
+
+def test_executive_summary_has_two_narrative_paragraphs_before_the_table() -> None:
+    """D6: el resumen ejecutivo narra el contexto y los riesgos antes de la tabla."""
+    ctx = _context(
+        (
+            _finding("WIFI-OPEN", "critica", "Red abierta sin autenticacion", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WEP", "alta", "Red con WEP", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-TRANSIENT", "info", "Red efimera", "22:33:44:55:66:77"),
+        )
+    )
+    md = render_markdown(ctx)
+    parrafos = _summary_paragraphs(md)
+    assert len(parrafos) == 2
+    # La narrativa va antes de la tabla por severidad.
+    assert md.index(parrafos[0]) < md.index("| Severidad | Hallazgos |")
+    assert md.index(parrafos[1]) < md.index("| Severidad | Hallazgos |")
+    # Parrafo 1: contexto. Parrafo 2: riesgos y conclusion.
+    assert "Oficina" in parrafos[0] and "Oficina-A" in parrafos[0]
+    assert "2026-10-24" in parrafos[0]
+    assert "WIFI-OPEN" in parrafos[1] and "Conclusion accionable" in parrafos[1]
+    html = render_html(ctx)
+    resumen_html = html.split("<h2>Alcance y metodo</h2>")[0]
+    assert resumen_html.count("<p>") == 2
+    assert "<table>" in resumen_html
+
+
+def test_narrative_does_not_invent_data() -> None:
+    """Todo lo que dice la narrativa existe en el contexto: SSID, severidades y huecos."""
+    ctx = _context(
+        (
+            _finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),
+            _finding("WIFI-WPS", "media", "WPS activado", "aa:bb:cc:dd:ee:01"),
+        )
+    )
+    parrafos = _summary_paragraphs(render_markdown(ctx))
+    ssids = {net.ssid for net in ctx.networks}
+    assert "Oficina-A" in parrafos[0] and "Oficina-A" in ssids
+    assert "2 hallazgos" in parrafos[1]
+    assert "alta" in parrafos[1] and "media" in parrafos[1]
+    # Sin hallazgos, la narrativa lo dice y no afirma que el entorno sea seguro.
+    sin_hallazgos = _summary_paragraphs(render_markdown(_context(())))
+    assert len(sin_hallazgos) == 2
+    assert "No se han detectado hallazgos" in sin_hallazgos[1]
+
+
+def test_narrative_escapes_malicious_ssid() -> None:
+    ctx = ReportContext(
+        session=_session(),
+        findings=(),
+        networks=(
+            NetworkFact(
+                bssid="aa:bb:cc:dd:ee:10",
+                ssid="<script>alert(1)</script>",
+                channel=1,
+                rssi=-50,
+                security="open",
+            ),
+        ),
+        clients=(),
+        observations=(),
+        catalog_version=1,
+        generated_at=GENERATED,
+    )
+    md = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "<script>alert(1)</script>" not in md
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in md and "&lt;script&gt;" in html
 
 
 def test_report_with_many_findings_is_ordered_by_severity() -> None:

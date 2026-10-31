@@ -56,6 +56,103 @@ class ReportContext:
         return [f for f in self.ordered_findings() if f.estado == "abierto"]
 
 
+HIGH_SEVERITIES: tuple[str, ...] = ("critica", "alta")
+
+
+def _plural(count: int, singular: str, plural: str) -> str:
+    return singular if count == 1 else plural
+
+
+def _network_label(network: NetworkFact) -> str:
+    ssid = (network.ssid or "").strip()
+    return ssid or f"oculta ({network.bssid})"
+
+
+def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
+    """Dos parrafos del resumen ejecutivo, generados solo con datos de la sesion.
+
+    Parrafo 1: contexto (que sesion, donde, cuando, con que dispositivo y que se ha
+    observado). Parrafo 2: riesgos por severidad y conclusion accionable.
+    Determinista y sin invencion: cada frase sale de ReportContext. Si un dato no
+    existe, se dice que no esta declarado; nunca se rellena con suposiciones.
+    """
+    session = ctx.session
+    ordered = ctx.ordered_findings()
+    grouped = ctx.by_severity()
+    open_findings = ctx.open_findings()
+
+    lugar = (session.lugar or "").strip() or "un entorno no declarado"
+    dispositivo = (session.dispositivo or "").strip() or "un dispositivo no declarado"
+    cliente = (session.cliente or "").strip() or "interno"
+    inicio = session.inicio.isoformat() if session.inicio else "sin fecha de inicio"
+    fin = session.fin.isoformat() if session.fin else "en curso"
+
+    redes = sorted(ctx.networks, key=lambda net: (-net.seen_count, net.bssid))
+    # Un mismo SSID puede tener varios BSSID (dos AP o un gemelo): la narrativa
+    # lo menciona una sola vez, pero el conteo de redes sigue siendo el real.
+    nombres_distintos = list(dict.fromkeys(_network_label(net) for net in redes))
+    nombres = nombres_distintos[:3]
+    resto = len(nombres_distintos) - len(nombres)
+    detalle_redes = ", ".join(nombres) + (f" y {resto} mas" if resto > 0 else "")
+
+    contexto = (
+        f"La sesion '{session.nombre}' ({session.id}), para el cliente {cliente}, se ha "
+        f"evaluado en {lugar} con {dispositivo} entre {inicio} y {fin}; la fuente de datos "
+        f"es '{session.source}' y la sesion esta {session.estado}."
+    )
+    if redes or ctx.clients:
+        contexto += (
+            f" En la captura se han observado {len(redes)} "
+            f"{_plural(len(redes), 'red', 'redes')} ({detalle_redes}) y {len(ctx.clients)} "
+            f"{_plural(len(ctx.clients), 'cliente', 'clientes')}, que se detallan en el "
+            "anexo tecnico."
+        )
+    else:
+        contexto += " No se ha registrado ninguna red ni cliente en esta sesion."
+
+    if not ordered:
+        riesgos = (
+            f"No se han detectado hallazgos: el catalogo determinista (v{ctx.catalog_version}) "
+            "no ha arrojado ninguno en esta sesion."
+        )
+        if ctx.gaps:
+            riesgos += (
+                f" Ello no equivale a un entorno seguro: {len(ctx.gaps)} "
+                f"{_plural(len(ctx.gaps), 'comprobacion', 'comprobaciones')} del catalogo no "
+                "se han podido evaluar por falta de dato y se listan en el anexo."
+            )
+        else:
+            riesgos += " No hay acciones pendientes derivadas de esta sesion."
+        return contexto, riesgos
+
+    severidades = ", ".join(
+        f"{len(grouped[sev])} {SEVERITY_LABEL[sev].lower()}" for sev in SEVERITY_ORDER if grouped[sev]
+    )
+    top = [f for f in ordered if f.severidad in HIGH_SEVERITIES][:3] or ordered[:3]
+    lista = "; ".join(
+        f"{finding.rule_id}: {finding.titulo} ({SEVERITY_LABEL[finding.severidad].lower()})"
+        for finding in top
+    )
+    prioridad = top[0]
+    recomendacion = (prioridad.recomendacion or "").strip().rstrip(".") or "definir la actuacion en el triaje"
+    riesgos = (
+        f"El catalogo determinista (v{ctx.catalog_version}) ha arrojado {len(ordered)} "
+        f"{_plural(len(ordered), 'hallazgo', 'hallazgos')} ({severidades}), de los cuales "
+        f"{len(open_findings)} {_plural(len(open_findings), 'sigue', 'siguen')} abiertos. "
+        f"Los de mayor gravedad son: {lista}."
+    )
+    riesgos += (
+        f" Conclusion accionable: la prioridad es {prioridad.rule_id} ({prioridad.titulo}), "
+        f"severidad {SEVERITY_LABEL[prioridad.severidad].lower()}: {recomendacion}."
+    )
+    if ctx.gaps:
+        riesgos += (
+            f" Ademas, {len(ctx.gaps)} {_plural(len(ctx.gaps), 'comprobacion', 'comprobaciones')} "
+            "no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento."
+        )
+    return contexto, riesgos
+
+
 def _metadata_gaps(session: Session) -> tuple[dict[str, str], ...]:
     """Metadatos de defendibilidad que la sesion no declara.
 
