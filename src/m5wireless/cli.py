@@ -673,6 +673,80 @@ def _cmd_deliver(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_verify(args: argparse.Namespace) -> int:
+    """Verificar la integridad de la evidencia de una carpeta de sesión.
+
+    Recalcula el SHA-256 de cada artefacto registrado en `hashes.json` y, si
+    existe `evidence.json`, comprueba además que los artefactos que declara la
+    evidencia coinciden con los ficheros de disco. Imprime el resultado legible
+    y devuelve 1 si la cadena de custodia no verifica.
+    """
+    from .report import verify_evidence
+    from .session import sha256_file
+
+    directory = Path(args.carpeta)
+    if not directory.is_dir():
+        print(f"error: no existe la carpeta de sesión: {directory}", file=sys.stderr)
+        return 1
+
+    check = verify_evidence(directory)
+
+    # evidence.json: coherencia entre lo que declara la evidencia y lo que hay en disco.
+    evidence_issues: list[str] = []
+    evidence_warnings: list[str] = []
+    evidence_path = directory / "evidence.json"
+    if evidence_path.is_file():
+        try:
+            evidence: Any = json.loads(evidence_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            evidence = None
+            evidence_issues.append(f"no es JSON válido: {exc}")
+        if isinstance(evidence, dict):
+            for entry in evidence.get("artifacts", []):
+                ruta = str(entry.get("ruta") or "")
+                if not ruta:
+                    evidence_issues.append("un artefacto declarado no tiene ruta")
+                    continue
+                file = directory / ruta
+                if not file.is_file():
+                    evidence_issues.append(f"falta el artefacto declarado {ruta}")
+                elif sha256_file(file) != entry.get("sha256"):
+                    evidence_issues.append(f"hash distinto en {ruta}")
+    else:
+        evidence_warnings.append("no hay evidence.json: la evidencia no está cerrada con informe")
+
+    ok = bool(check["ok"]) and not evidence_issues
+    if args.json:
+        payload = dict(check)
+        payload["evidence_issues"] = evidence_issues
+        payload["evidence_warnings"] = evidence_warnings
+        payload["ok"] = ok
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0 if ok else 1
+
+    print(f"verificación de evidencia: {directory}")
+    if check.get("error"):
+        print(f"error: {check['error']}")
+    print(f"artefactos comprobados: {check['comprobados']}")
+    for label, items in (
+        ("faltan", check["faltan"]),
+        ("diferentes", check["diferentes"]),
+        ("sin hash registrado", check["sin_hash"]),
+    ):
+        if items:
+            print(f"{label}: {', '.join(items)}")
+    if evidence_issues:
+        print("evidence.json: " + "; ".join(evidence_issues))
+    for warning in evidence_warnings:
+        print(f"aviso: {warning}")
+    print(
+        "resultado: OK, la evidencia verifica"
+        if ok
+        else "resultado: FALLA, la evidencia no verifica"
+    )
+    return 0 if ok else 1
+
+
 def _build_splunk_exporter(cfg: dict[str, Any]) -> Any | None:
     url = cfg["splunk_url"]
     token = cfg["splunk_token"]
@@ -1144,6 +1218,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="sobrescribir si la carpeta ya existe"
     )
     deliver_p.set_defaults(func=_cmd_deliver)
+
+    verify_p = subparsers.add_parser(
+        "verify",
+        help="verificar la integridad (SHA-256) de la evidencia de una carpeta de sesión",
+    )
+    verify_p.add_argument(
+        "carpeta",
+        help="carpeta de la sesión, p. ej. %TEMP%\\f3sessions\\20261031-demo-de-evaluacion",
+    )
+    verify_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
+    verify_p.set_defaults(func=_cmd_verify)
 
     return parser
 

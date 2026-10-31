@@ -680,3 +680,74 @@ def test_deliver_refuses_overwrite_and_tampered_evidence(
     (directory / "report.md").write_text("manipulado", encoding="utf-8")
     assert cli.main(args + ["--force"]) == 1
     assert "evidencia no verifica" in capsys.readouterr().err
+
+
+def test_verify_passes_with_intact_evidence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    session_id, root = _demo_session(tmp_path)
+    rc = cli.main(["verify", str(root / session_id)])
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert "resultado: OK" in out
+    assert "artefactos comprobados: 3" in out
+
+
+def test_verify_fails_when_a_report_is_tampered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    (directory / "report.md").write_text("manipulado", encoding="utf-8")
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 1, out
+    assert "diferentes: report.md" in out
+    assert "FALLA" in out
+
+
+def test_verify_fails_when_an_artifact_is_tampered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    artifact = next(p for p in (directory / "artifacts").iterdir() if p.is_file())
+    artifact.write_bytes(artifact.read_bytes() + b"\x00")
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 1, out
+    assert artifact.relative_to(directory).as_posix() in out
+
+
+def test_verify_fails_when_evidence_json_is_tampered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    evidence = json.loads((directory / "evidence.json").read_text(encoding="utf-8"))
+    evidence["artifacts"][0]["sha256"] = "0" * 64
+    (directory / "evidence.json").write_text(
+        json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 1, out
+    assert "evidence.json: hash distinto" in out
+
+
+def test_verify_reports_unregistered_artifact(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    session_id, root = _demo_session(tmp_path)
+    directory = root / session_id
+    (directory / "artifacts" / "extra.bin").write_bytes(b"extra")
+    rc = cli.main(["verify", str(directory)])
+    out = capsys.readouterr().out
+    assert rc == 1, out
+    assert "sin hash registrado: artifacts/extra.bin" in out
+
+
+def test_verify_json_output_and_missing_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    session_id, root = _demo_session(tmp_path)
+    capsys.readouterr()
+    rc = cli.main(["verify", str(root / session_id), "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0 and payload["ok"] is True and payload["comprobados"] == 3
+    assert cli.main(["verify", str(tmp_path / "no-existe")]) == 1
+    assert "no existe la carpeta" in capsys.readouterr().err

@@ -355,6 +355,26 @@ identificadores sintéticos, hash+bytes en `hashes.json`, informe y `verify_evid
 `ruff check src tests`, `ruff format --check` en los ficheros nuevos y
 `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F3-02): la verificación de integridad se expone como
+subcomando. `cli.py` añade `_cmd_verify` y el parser `verify <carpeta de sesión>
+[--json]`: llama a `report/evidence.py:verify_evidence` (recalcula el SHA-256 de
+cada entrada de `hashes.json`: comprobados, faltan, diferentes, sin_hash) y, si
+existe `evidence.json`, comprueba además que los artefactos que declara coinciden
+con disco (JSON inválido, artefacto sin ruta, fichero ausente o hash distinto).
+Imprime el resultado legible (`artefactos comprobados: N`, `faltan:`, `diferentes:`,
+`sin hash registrado:`, `resultado: OK/FALLA`) y devuelve exit 1 si `ok` es False;
+`--json` saca el dictado para máquinas. La carpeta inexistente también da exit 1.
+Comprobado en disco el 2026-10-31 sobre la sesión de la demo
+(`%TEMP%\f3sessions\20261031-demo-de-evaluacion`): con evidencia intacta
+`verify` sale con exit 0 y `artefactos comprobados: 3`; al añadir un byte a
+`report.md` sale exit 1 con `diferentes: report.md`; al añadir un byte a
+`artifacts/demo_capture.pcap` sale exit 1 y además `evidence.json: hash distinto en
+artifacts/demo_capture.pcap`; al cambiar el sha256 dentro de `evidence.json`
+sale exit 1 aunque los ficheros estén intactos. Suite: 465 passed, 2 skipped
+(6 tests nuevos en `tests/test_cli.py`: intacta, informe alterado, artefacto
+alterado, `evidence.json` alterado, artefacto sin hash, `--json` y carpeta
+inexistente); `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
+
 ---
 
 ## Estado actual
