@@ -29,12 +29,15 @@ Chrome/Chromium. Son requisitos de desarrollo: no los necesita el producto insta
    **Ojo:** en PyPI la ultima version publicada es **3.4.0**. La 3.5.0 (consola de
    evaluacion, sesiones, hallazgos, informes, webhooks, CSV) esta en GitHub y en
    la release `v3.5.0`, pero no se ha podido subir a PyPI porque el publisher OIDC
-   del repo no esta registrado en PyPI (`invalid-publisher`). Si instalas desde
-   PyPI hoy, **no** tienes la consola de evaluacion.
+   del repo no esta registrado en PyPI (`invalid-publisher`). El repo va ya en **4.0.0**
+   (bump de T-F5-05, 2026-10-31) y su tag/release siguen pendientes del OK del usuario.
+   Si instalas desde PyPI hoy, **no** tienes la consola de evaluacion.
 3. **Docker:** `docker compose up` (demo con sesion cerrada).
-   **No verificado**: los ficheros `Dockerfile` y `docker-compose.yml` existen y
-   la demo local (`m5wireless demo`) si funciona, pero nadie ha ejecutado el
-   contenedor. Considera la imagen como "sin probar" hasta que se ejecute.
+   **Pendiente de verificacion** (2026-10-31): los ficheros `Dockerfile` y
+   `docker-compose.yml` existen y la demo local (`m5wireless demo`) si funciona, pero
+   nadie ha ejecutado el contenedor. Razon concreta: no hay motor Docker en la maquina
+   de desarrollo (`docker` no esta en el PATH y no existe `C:\Program Files\Docker`).
+   Considera la imagen como "sin probar" hasta que se levante en una maquina con Docker.
 
 ## Primeros 5 minutos: demo, verify, deliver
 

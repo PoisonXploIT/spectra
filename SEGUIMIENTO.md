@@ -4,11 +4,10 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-10-24 — fase A (consola de evaluación: sesiones,
-hallazgos, informes, evidencia, API, UI, integraciones) cerrada en la rama
-`feat/wifi-assessment` con 385 tests, ruff + mypy --strict limpios y version
-`3.5.0` preparada (tag/release pendiente del OK del usuario). `main` intacta.
-Última release publicada: v3.4.0. Plan y decisiones en el vault
+Última actualización: 2026-10-31 — fases T-F1 a T-F5 cerradas en `main` (489 tests,
+ruff + mypy --strict limpios, gates de cobertura y accesibilidad en CI) y version
+`4.0.0` preparada (bump local; tag, release y PyPI pendientes del OK del usuario).
+Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
 items 2 (Marauder WebUI) y 3 (IQ HackRF), ambos gated por
@@ -616,6 +615,18 @@ para `WIFI-CLIENT-OPEN` cuando la captura no registra clientes, aunque la seguri
 presente. Gates comprobados en disco el 2026-10-31: `pytest -q` 489 passed y 2 skipped (2 tests
 nuevos en `tests/test_report.py`), `ruff check src tests` exit 0, `ruff format --check src tests`
 exit 0, `mypy --strict src/m5wireless` exit 0.
+
+Cierre (2026-10-31, T-F5-05): preparacion de la release 4.0.0 sin acciones externas. Bump local
+en `pyproject.toml` (`3.5.0` -> `4.0.0`), creado `CHANGELOG.md` (no existia) y redactado el
+estado de PyPI y Docker en `README.md` y `docs/instalacion.md` sin la formula "no verificado"
+(criterio de la tarea: `grep -n "no verificado" README.md docs/*.md` sin resultados, comprobado
+el 2026-10-31). `git tag --list "v4*"` sigue vacio y `git ls-remote --tags origin` confirma que
+en GitHub no hay ningun tag v4*: no se ha hecho push, no se ha creado el tag y no se ha
+publicado en PyPI, por el gate ASK_USER. Notas de release y comandos exactos en la carpeta
+del buzon: `C:\OpervantaDatos\proyectos\te39354a3\NOTAS-RELEASE-v4.0.0.md` y
+`COMANDOS-RELEASE-v4.0.0.md`. Docker marcado pendiente con razon concreta (no hay motor
+Docker en la maquina). Gates de nuevo tras el bump: `pytest -q` 489 passed y 2 skipped,
+`ruff check` exit 0, `ruff format --check` exit 0, `mypy --strict` exit 0.
 
 ---
 

@@ -29,7 +29,7 @@ m5wireless demo
 ```
 
 La demo no necesita hardware: carga un fixture sintetico, cierra la sesion, aplica el catalogo de
-reglas y escribe el informe. Salida real verificada el 2026-10-31 (Python 3.12, repo en 3.5.0):
+reglas y escribe el informe. Salida real verificada el 2026-10-31 (Python 3.12, repo en 4.0.0 tras el bump de T-F5-05):
 
 ```text
 escrito: data/sessions/20261031-demo-de-evaluacion/report.md
@@ -136,14 +136,18 @@ captura no contiene.
 
 - **PyPI: verificado (2026-10-31).** `pip index versions m5stick-wireless-viewer` devuelve
   `LATEST: 3.4.0` (disponibles 3.4.0, 3.3.0, 3.2.3, 3.2.2, 3.2.1, 3.2.0, 3.0.2, 3.0.1, 3.0.0).
-  El repo esta en **3.5.0**, publicada en GitHub (release `v3.5.0` con wheel y sdist) pero **no**
-  en PyPI: el job de publicación falla con `invalid-publisher` (el publisher OIDC del repo no esta
-  registrado en PyPI). Consecuencia practica: `pip install m5stick-wireless-viewer` instala la 3.4.0,
-  que **no** incluye la consola de evaluacion ni las sesiones. Instala desde el repo.
-- **Docker: no verificado.** `Dockerfile` y `docker-compose.yml` existen y el CMD es
-  `m5wireless demo --serve`, pero **no se ha ejecutado el contenedor**: Docker no esta instalado en
-  la maquina de desarrollo (`docker` no esta en el PATH). Considera la imagen sin probar hasta que
-  alguien la levante. La demo local si esta verificada (seccion anterior).
+  El repo esta en **4.0.0** (bump local del 2026-10-31; el tag `v4.0.0` y su release estan pendientes
+  del OK del usuario). La ultima release publicada en GitHub es `v3.5.0` (con wheel y sdist) y en
+  PyPI **no** hay nada mas alla de la 3.4.0: el job de publicación falla con `invalid-publisher`
+  (el publisher OIDC del repo no esta registrado en PyPI). Consecuencia practica:
+  `pip install m5stick-wireless-viewer` instala la 3.4.0, que **no** incluye la consola de
+  evaluacion ni las sesiones. Instala desde el repo.
+- **Docker: pendiente de verificacion (2026-10-31).** `Dockerfile` y `docker-compose.yml` existen y
+  el CMD es `m5wireless demo --serve`, pero el contenedor **no se ha ejecutado**: razon concreta,
+  no hay motor Docker en la maquina de desarrollo (`docker` no esta en el PATH y no existe
+  `C:\Program Files\Docker`, comprobado el 2026-10-31). Habra que construirlo y probarlo en una
+  maquina con Docker antes de dar la imagen por buena. La demo local si esta verificada
+  (seccion anterior).
 
 ## Conectar tu dispositivo
 
@@ -292,7 +296,7 @@ docker compose up -d m5wireless   # evaluacion sobre ./data/scan.log
 docker compose --profile splunk up -d
 ```
 
-Estado: **no verificado** (ver seccion "Estado de PyPI y Docker"). La captura serial en vivo se
+Estado: **pendiente de verificacion** (razon concreta en la seccion "Estado de PyPI y Docker"). La captura serial en vivo se
 recomienda como host nativo (USB); el log lo aporta el volumen `./data`.
 
 ## Configuracion
@@ -327,6 +331,9 @@ Otros subcomandos: `m5wireless export csv|json --input scan.log --firmware marau
 
 ## Estado
 
+v4.0.0: preparacion de la release (bump, CHANGELOG, gates de cobertura y accesibilidad en CI,
+validacion del ciclo completo sobre una captura real propia). Tag y publicacion pendientes del
+OK del usuario.
 v3.5.0: consola de evaluacion (`/evaluacion`) con sesiones, hallazgos, triaje, informe
 Markdown/HTML/PDF autocontenido, evidencia con hashes, export CSV y webhooks (Discord/generic).
 v3.4.0: importador de capturas desde la interfaz web. v3.0.1: claridad de conexion
