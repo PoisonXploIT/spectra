@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import mimetypes
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -46,6 +47,11 @@ from .sse import router as sse_router
 if TYPE_CHECKING:
     from ..exporter.splunk_hec import SplunkHecExporter
     from ..worker.collector import Collector
+
+# Windows no siempre conoce el tipo de los WOFF2: sin esto StaticFiles sirve la
+# tipografia como `application/octet-stream`. Chrome y Firefox lo toleran, pero el
+# MIME correcto es parte del producto (y permite cache/compresion coherentes).
+mimetypes.add_type("font/woff2", ".woff2")
 
 _WEB_DIR = Path(__file__).parent
 _STATIC_DIR = _WEB_DIR / "static"

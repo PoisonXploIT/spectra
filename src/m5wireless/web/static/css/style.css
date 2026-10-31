@@ -3,28 +3,13 @@
    acento unico; la mono solo para datos (BSSID, MAC, RSSI, timestamps). */
 
 /* Tipografia de marca (T-F6-01, S1.2): Space Grotesk (SIL OFL 1.1) servida local
-   desde /static/fonts/. Sin CDN ni @import remoto: con la red cortada la
-   tipografia sigue aplicandose. Licencia en fonts/OFL.txt. */
+   desde /static/fonts/. Un unico fichero WOFF2 VARIABLE (eje wght 300-700), sin CDN
+   ni @import remoto: con la red cortada la tipografia sigue aplicandose. Licencia en
+   fonts/OFL.txt. */
 @font-face {
   font-family: "Space Grotesk";
-  src: url("/static/fonts/space-grotesk-500.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Space Grotesk";
-  src: url("/static/fonts/space-grotesk-600.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Space Grotesk";
-  src: url("/static/fonts/space-grotesk-700.woff2") format("woff2");
-  font-weight: 700;
+  src: url("/static/fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
   font-style: normal;
   font-display: swap;
 }
