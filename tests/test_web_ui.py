@@ -56,6 +56,24 @@ def test_root_page_shows_the_canonical_tagline(client: TestClient) -> None:
     assert f'<span class="brand-tagline">{canonical}</span>' in body
 
 
+def test_root_head_positioning_is_assessment_not_dashboard(client: TestClient) -> None:
+    """T-F4-03: el <title> y la meta description de / se posicionan como consola.
+
+    La raiz ya no se vende como dashboard ni como monitorizacion en tiempo real:
+    se anuncia como consola de evaluacion con hallazgos e informe, con la marca
+    visible (Spectra por defecto, o M5W_BRAND_NAME si esta configurada).
+    """
+    body = client.get("/").text
+    head = body.split("</head>", 1)[0]
+    assert "dashboard" not in head
+    assert "monitorizacion en tiempo real" not in head
+    assert "consola de evaluacion" in head
+    assert "hallazgos" in head
+    assert "informe" in head
+    assert "Spectra" in head
+    assert "{{brand_name}}" not in head
+
+
 def test_root_serves_dashboard_with_empty_store() -> None:
     app = create_app(MemoryStore(), session_token=TEST_TOKEN)
     with auth_client(app) as client:

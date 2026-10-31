@@ -466,6 +466,20 @@ canonica de T-F4-01, literal y sin variantes; ya no aparece "Dashboard" ni "pipe
 ASK_USER). Comprobado en disco el 2026-10-31: `grep -n "^description" pyproject.toml` da la
 frase canonica y `pytest tests/test_packaging.py -q` da 4 passed.
 
+Cierre (2026-10-31, T-F4-03): el `<title>` de `src/m5wireless/web/templates/index.html`
+(linea 11) pasa de `{{brand_name}} — dashboard` a `{{brand_name}} — consola de evaluacion
+con hallazgos e informe`, y su `meta name="description"` (linea 9) deja de decir
+"dashboard de monitorizacion WiFi en tiempo real": ahora anuncia la consola de evaluacion
+con hallazgos, evidencia e informe defendible, manteniendo la marca (`{{brand_name}}`,
+Spectra por defecto) y los formatos de captura (Bruce, Marauder, Evil-M5Project). La meta
+se sirve desde la plantilla, no desde Python: `app.py` solo sustituye los placeholders de
+marca (`_BRAND_PLACEHOLDER_NAME`), no escribe el `description`. Test nuevo que lo blinda:
+`test_root_head_positioning_is_assessment_not_dashboard` en `tests/test_web_ui.py` (el
+`<head>` de `/` no contiene "dashboard" ni "monitorizacion en tiempo real" y si contiene
+"consola de evaluacion", "hallazgos", "informe" y "Spectra"). Comprobado en disco el
+2026-10-31: `pytest tests/test_web_ui.py -q` da 28 passed; suite completa 476 passed,
+2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
+
 ---
 
 ## Estado actual
