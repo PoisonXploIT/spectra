@@ -61,6 +61,74 @@ m5wireless demo --serve
 sesion esta **cerrada** y la evidencia verifica; no sobrescribe sin `--force`.
 La raiz puede fijarse con `M5W_DELIVER_DIR`.
 
+### Flujo de punta a punta sin UI: `demo` -> `verify` -> `deliver`
+
+Los tres subcomandos encadenados, sin abrir el dashboard. Comprobado el 2026-10-31
+con `m5wireless 3.5.0` sobre una carpeta temporal; los tres terminan con `exit 0`.
+Si el paquete no esta instalado, sustituye `m5wireless` por
+`python -m m5wireless.cli` desde la raiz del repo.
+
+Precondiciones:
+
+- `demo`: ninguna. Usa el fixture sintetico `src/m5wireless/data/assessment_demo.json`.
+- `verify`: la carpeta de la sesion existe y tiene `hashes.json` (lo escribe el cierre).
+- `deliver`: sesion **cerrada**, carpeta de sesion existente, evidencia verificada y
+  destino no ocupado (o `--force`).
+
+```bash
+set TMP=C:\Temp\spectra-f3
+
+# 1. demo: fixture -> sesion -> cierre -> informe y evidencia
+m5wireless demo --db %TMP%\demo.db --root %TMP%\sesiones \
+  --cliente Acme --operador Sammi --lugar "Planta 2" \
+  --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2"
+
+# 2. verify: SHA-256 de los artefactos de hashes.json y coherencia con evidence.json
+m5wireless verify %TMP%\sesiones\20261031-demo-de-evaluacion
+
+# 3. deliver: copia el entregable al directorio del cliente
+m5wireless deliver --session 20261031-demo-de-evaluacion \
+  --db %TMP%\demo.db --root %TMP%\sesiones --dest %TMP%\entregables
+```
+
+Salida esperada (el id de sesion lleva la fecha del dia, `AAAAMMDD-demo-de-evaluacion`):
+
+```text
+escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\report.md
+escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\report.html
+escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\evidence.json
+escrito: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion\findings.csv
+sesion: 20261031-demo-de-evaluacion
+hallazgos: 5
+artefacto de ejemplo: ...\artifacts\demo_capture.pcap
+artefactos hasheados: 1
+
+verificación de evidencia: C:\Temp\spectra-f3\sesiones\20261031-demo-de-evaluacion
+artefactos comprobados: 3
+resultado: OK, la evidencia verifica
+
+entregable: C:\Temp\spectra-f3\entregables\Acme\2026-10-31
+hallazgos: 5; integridad: verificada (3 artefactos)
+```
+
+En el entregable quedan `report.md`, `report.html`, `evidence.json`, `findings.csv`,
+`findings.json`, `hashes.json`, `session.json` y `artifacts/` (la captura de ejemplo).
+`verify` sobre la carpeta entregada también da `OK`: la copia conserva los hashes.
+
+Codigos de salida y errores reales observados:
+
+| Caso | Exit | Mensaje |
+|---|---|---|
+| `deliver` normal | 0 | `entregable: <dest>\<cliente>\<fecha>` |
+| `deliver` repetido sin `--force` | 1 | `error: <dest>\... ya existe; usa --force para sobrescribir` |
+| `deliver` de una sesion abierta | 1 | `error: la sesion no esta cerrada; no se puede entregar` |
+| `deliver` de una sesion inexistente | 1 | `error: sesion no encontrada: <id>` |
+| `verify` con un hash alterado | 1 | `resultado: FALLA, la evidencia no verifica` |
+
+`--cliente` sanea el nombre para la carpeta (sin separadores ni puntos suspensivos;
+los espacios se convierten en guiones). Sin `--cliente` se usa el cliente de la sesion,
+y si no hay, `interno`.
+
 Un ejemplo real generado por la demo esta en
 [ejemplo-informe/](ejemplo-informe/).
 

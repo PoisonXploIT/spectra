@@ -375,6 +375,24 @@ sale exit 1 aunque los ficheros estén intactos. Suite: 465 passed, 2 skipped
 alterado, `evidence.json` alterado, artefacto sin hash, `--json` y carpeta
 inexistente); `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F3-03): la cadena demo -> verify -> deliver se ejercita de punta
+a punta sin UI y queda documentada. Comprobado en disco el 2026-10-31 con
+`m5wireless 3.5.0` sobre `C:\Users\Sammi\AppData\Local\Temp\f3-t111dcc36`: `demo
+--db <tmp>\demo.db --root <tmp>\sesiones --cliente Acme ...` sale exit 0 (sesión
+`20261031-demo-de-evaluacion`, 5 hallazgos, `artifacts/demo_capture.pcap`, 1 artefacto
+hasheado); `verify <tmp>\sesiones\20261031-demo-de-evaluacion` sale exit 0 con
+`artefactos comprobados: 3`; `deliver --session 20261031-demo-de-evaluacion --db <tmp>\demo.db
+--root <tmp>\sesiones --dest <tmp>\entregables` sale exit 0 y deja
+`<tmp>\entregables\Acme\2026-10-31` con report.md, report.html, evidence.json,
+findings.csv, findings.json, hashes.json, session.json y artifacts/; `verify` sobre la
+copia entregada también da OK. Casos límite verificados (precondiciones, no bugs):
+el segundo `deliver` sin `--force` exit 1 (`ya existe; usa --force`), con `--force` exit 0,
+sesión abierta exit 1 (`la sesion no esta cerrada`). No se corrige código: `_cmd_deliver`
+no falla por un motivo real. Se redacta en `docs/uso.md` la sección "Flujo de punta a
+punta sin UI" con los tres comandos, precondiciones, salida esperada y tabla de códigos
+de salida. Suite: 465 passed, 2 skipped; `ruff check src tests` y
+`mypy --strict src/m5wireless` con exit 0 (solo cambia la documentación).
+
 ---
 
 ## Estado actual
