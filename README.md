@@ -6,10 +6,10 @@ Spectra lee la salida de un firmware de auditoria WiFi (Marauder, Evil-M5Project
 
 ## Pantallas
 
-Capturas reales de la interfaz, tomadas el 2026-10-31 con Chrome (CDP) sobre la demo sintetica
-(`m5wireless demo --serve`). Los SSID y BSSID que se ven son inventados (`Oficina-A`,
-`Legacy-IOT`, `Guest-Printer`, `Cafe-Gratis`; BSSID tipo `11:22:33:44:55:01`): no hay datos de
-terceros en las imagenes.
+Capturas reales de la interfaz, regeneradas el 2026-10-31 con Chrome (CDP) sobre la demo sintetica
+(`m5wireless demo --serve`, `scripts/ui_shot.js`). Los SSID y BSSID que se ven son inventados
+(`Movistar_1A2B`, `GuestNet-5G` y un registro sin SSID; BSSID `aa:bb:cc:dd:ee:01`,
+`11:22:33:44:55:66`, `de:ad:be:ef:00:99`): no hay datos de terceros en las imagenes.
 
 | Consola de redes, 1440 px | Evaluacion de hallazgos, 1440 px |
 | --- | --- |
