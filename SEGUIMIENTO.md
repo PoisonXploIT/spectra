@@ -600,6 +600,23 @@ evidencia en mono dava `scrollWidth` 446 con 38 elementos fuera). Comprobado en 
 exit 0. Detalle tecnico: el servidor del gate se lanza con stdout a DEVNULL; con `PIPE` sin
 leer, el logging de uvicorn saturaba el pipe y el CDP colgaba a la tercera comprobacion.
 
+Cierre (2026-10-31, T-F5-04): validacion del ciclo completo sobre una captura real propia,
+no sintetica: `data/bruce_HS_E051630EB6EA_MiFibra-B6E8.pcap` (526 B, handshake 802.11
+linktype 105, fuera de git porque `/data/` esta gitignored) y su log de consola
+`data/bruce_capture.log`, ingesta con `PcapParser` en una SQLite dedicada
+(`data/sesion-real-20261031.db`) y sesion `20261031-validacion-con-captura-real-bruce-mifibra-b6e8`
+cerrada con `close`, informe `md`+`html`+`pdf` (`report --fmt md,html,pdf`, Chrome headless),
+`verify` exit 0 con 5 artefactos hasheados y `deliver` a
+`C:\OpervantaDatos\proyectos\tdb50c3b3\entregables\Sammi\2026-10-31`. La captura aporta 1 red
+(MiFibra-B6E8, wpa2, WPS activado) y 0 clientes: 1 hallazgo (WIFI-WPS, media) y la seccion
+"Comprobaciones no evaluadas" refleja los huecos reales, no un cero comodo. Dos correcciones de
+coherencia en `src/m5wireless/report/context.py` (commit `8ee169c`): concordancia de numero en
+el resumen (decia "1 sigue abiertos" y "1 comprobacion no se han podido evaluar") y hueco nuevo
+para `WIFI-CLIENT-OPEN` cuando la captura no registra clientes, aunque la seguridad si este
+presente. Gates comprobados en disco el 2026-10-31: `pytest -q` 489 passed y 2 skipped (2 tests
+nuevos en `tests/test_report.py`), `ruff check src tests` exit 0, `ruff format --check src tests`
+exit 0, `mypy --strict src/m5wireless` exit 0.
+
 ---
 
 ## Estado actual
