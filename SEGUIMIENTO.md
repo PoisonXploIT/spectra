@@ -499,6 +499,28 @@ se ha levantado). La demo se ejecuto de verdad: sesion `20261031-demo-de-evaluac
 web" / "consola de evaluacion") y `grep -c "^| \`WIFI" README.md` = 10 filas. Gates: 476 passed,
 2 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F4-05): los cuatro docs de `docs/` quedan con la marca Spectra, la
+frase canonica de T-F4-01 y el flujo `demo -> verify -> deliver` con comandos exactos.
+`docs/uso.md` sustituye la nota "Pendiente de redactar" por el flujo de siete pasos (tabla
+paso / comando / pantalla) y el detalle real de los pasos 4-7: cierre (`close`, artefactos
+que se escriben, metadatos de defendibilidad), triaje (estados `abierto`, `aceptado`,
+`falso positivo`, `corregido`, ejemplo de `PATCH /api/findings/{id}`), informe y evidencia
+(`report --fmt md,html,pdf`, rutas de descarga) y verificacion y entrega (`verify` y
+`deliver`, con su condicion de sesion cerrada y `M5W_DELIVER_DIR`). `docs/instalacion.md`
+suma "Primeros 5 minutos: demo, verify, deliver" y el index de docs; `docs/reglas.md` gana
+la tagline y una seccion "Que pasa con los hallazgos"; `docs/integraciones.md` gana la
+tagline y una seccion "Entrega y cadena de custodia". La documentacion legacy no se
+retira: `docs/legacy-wifi-marauder-viewer-README.md` se mueve a
+`docs/legacy/legacy-wifi-marauder-viewer-README.md` (git mv, contenido intacto) con un
+`docs/legacy/README.md` que explica que es y por qué se conserva. Bug corregido de paso:
+`m5wireless verify --help` lanzaba `ValueError: unsupported format character 'T'` por el
+`%TEMP%` de la ayuda en `src/m5wireless/cli.py:1238` (argparse interpreta el `%`); la ayuda
+usa ahora un ejemplo de ruta literal. Comprobado en disco el 2026-10-31:
+`grep -rn "Pendiente de redactar" docs/` sin resultados; `pytest -q` 476 passed, 2 skipped;
+`ruff check src tests` y `mypy --strict src/m5wireless` con exit 0; el flujo real vuelve a
+ejecutarse en `C:\Temp\spectra-f4` (demo exit 0, verify exit 0 con 4 artefactos, deliver
+exit 0 y deliver repetido exit 1 con "usa --force").
+
 ---
 
 ## Estado actual
@@ -1089,14 +1111,14 @@ Cambios:
 - `ruff format` aplicado a src/tests (11 ficheros; mypy --strict y 103 tests siguen limpios).
 - `.gitignore`: añadidos `*.db`, `*.log`, `snapshots/`.
 - `pyproject.toml`: `pytest-cov>=5` en extra `[dev]` (lo usa CI).
-- `docs/legacy-wifi-marauder-viewer-README.md`: borrador del aviso de fusion para el README de wifi-marauder-viewer antes de archivarlo.
+- `docs/legacy-wifi-marauder-viewer-README.md`: borrador del aviso de fusion para el README de wifi-marauder-viewer antes de archivarlo. Correccion (2026-10-31, T-F4-05): el fichero esta ahora en `docs/legacy/legacy-wifi-marauder-viewer-README.md`; se conservo, no se borro.
 
 Cierre de Fase 6/7 (ejecutado):
 - Repo renombrado a `PoisonXploIT/m5stick-wireless-viewer`; historia vieja de Visualizacion_extendida conservada en la rama `legacy-visualizacion-v2` (+ tag `version2`) antes del force-push de `main`.
 - `main` empujado, CI verde (3.11/3.12).
 - PyPI: cuenta con 2FA, trusted publisher PENDIENTE registrado (GitHub, repo m5stick-wireless-viewer, workflow `release.yml`, sin entorno); variable de repo `PUBLISH_TO_PYPI=true`.
 - Tag `v3.0.0` empujado: GitHub Release con wheel + sdist y publicacion en PyPI via OIDC (job `pypi` success).
-- `wifi-marauder-viewer`: aviso de fusion en README (borrador en `docs/legacy-wifi-marauder-viewer-README.md`) y repo archivado.
+- `wifi-marauder-viewer`: aviso de fusion en README (borrador en `docs/legacy/legacy-wifi-marauder-viewer-README.md`, movido a `docs/legacy/` el 2026-10-31) y repo archivado.
 - Nota: el pending publisher NO reserva el nombre; si el primer upload no hubiera creado el proyecto, otro usuario podia tomarlo. Se resolvio creando el proyecto mediante el propio tag v3.0.0.
 
 ### Estado actual (kickoff v3.1)

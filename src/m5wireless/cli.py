@@ -1235,7 +1235,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_p.add_argument(
         "carpeta",
-        help="carpeta de la sesión, p. ej. %TEMP%\\f3sessions\\20261031-demo-de-evaluacion",
+        help="carpeta de la sesión, p. ej. C:\\Temp\\f3sessions\\20261031-demo-de-evaluacion",
     )
     verify_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
     verify_p.set_defaults(func=_cmd_verify)

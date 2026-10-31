@@ -1,5 +1,7 @@
 # Catalogo de reglas de hallazgos
 
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+
 Index del catalogo. Cada regla tiene `rule_id`, severidad, entrada, logica,
 recomendacion y un fixture de prueba con su caso negativo. La logica detallada
 vive en el codigo (`src/m5wireless/findings/rules/`); esta tabla es la
@@ -23,3 +25,16 @@ No se infiere lo que el firmware no entrega.
 
 `rule_version` sube cuando cambia la logica de una regla; el `id` del hallazgo
 es `rule_id + hash(activo)` y se mantiene estable entre ejecuciones.
+
+## Que pasa con los hallazgos
+
+Al cerrar la sesion (`m5wireless close --session <id>`) se ejecutan las 10 reglas y
+cada hallazgo se guarda con su severidad, su recomendacion y su estado de triaje:
+`abierto`, `aceptado`, `falso positivo` o `corregido`. El triaje sobrevive a
+reevaluaciones de la misma sesion.
+
+Desde aqui se puede exportar la tabla a CSV para Splunk o Excel
+(`m5wireless findings --session <id> --output hallazgos.csv`), comprobar la
+integridad de la evidencia (`m5wireless verify <carpeta>`) y entregar el informe al
+cliente (`m5wireless deliver --session <id> --dest ...`). El flujo completo esta en
+[uso.md](uso.md) y las integraciones externas en [integraciones.md](integraciones.md).

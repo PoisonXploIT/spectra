@@ -6,6 +6,11 @@ Index de la documentacion de usuario. La marca visible es **Spectra** (T-F2-03);
 `m5stick-wireless-viewer` es el nombre del paquete de PyPI y `m5wireless` el
 modulo y el comando de consola: son identificadores tecnicos, no la marca.
 
+Requisitos: Python 3.11 o 3.12. Serial: `pyserial` (opcional, solo para
+`--source serial`). El PDF necesita chromium o Chrome instalados en la maquina
+(ruta fijable con `M5W_CHROMIUM_PATH`); sin navegador, el informe sigue saliendo en
+Markdown y HTML.
+
 ## Vias de instalacion
 
 1. **Desde el repo (recomendado ahora mismo):**
@@ -26,5 +31,45 @@ modulo y el comando de consola: son identificadores tecnicos, no la marca.
    la demo local (`m5wireless demo`) si funciona, pero nadie ha ejecutado el
    contenedor. Considera la imagen como "sin probar" hasta que se ejecute.
 
-Requisitos: Python 3.11 o 3.12. Serial: `pyserial` (opcional, solo para
-`--source serial`).
+## Primeros 5 minutos: demo, verify, deliver
+
+Una vez instalado, el flujo de punta a punta no necesita hardware ni interfaz
+(verificado el 2026-10-31 con `m5wireless 3.5.0`; los tres comandos terminan con
+`exit 0`):
+
+```bash
+m5wireless demo                       # fixture sintetico -> sesion cerrada -> informe
+m5wireless verify data/sessions/20261031-demo-de-evaluacion
+m5wireless deliver --session 20261031-demo-de-evaluacion --dest deliverables
+```
+
+- `demo` escribe `report.md`, `report.html`, `report.pdf`, `evidence.json`,
+  `findings.csv`, `hashes.json` y `artifacts/` en `data/sessions/<id>/`.
+- `verify` comprueba los SHA-256 de los artefactos y la coherencia con
+  `evidence.json`; devuelve `1` si algo no cuadra.
+- `deliver` copia el entregable a `<dest>/<cliente>/<fecha>/` solo si la sesion
+  esta cerrada y la evidencia verifica.
+
+Para ver la consola de evaluacion con la demo en marcha:
+
+```bash
+pip install ".[web]"
+m5wireless demo --serve               # http://127.0.0.1:8000/evaluacion
+```
+
+El flujo completo, con precondiciones, salida esperada y codigos de salida, esta en
+[uso.md](uso.md#flujo-de-punta-a-punta-sin-ui-demo--verify--deliver).
+
+## Ficheros que se crean
+
+Cada sesion deja en `data/sessions/<id>/`: `session.json`, `findings.json`,
+`findings.csv`, `report.md`, `report.html`, `report.pdf`, `evidence.json`,
+`hashes.json` y `artifacts/`. La base de datos es una SQLite (por defecto
+`m5wireless.db`, o `M5W_DB_PATH`).
+
+## Documentacion
+
+- [uso.md](uso.md): flujo de 7 pasos, consola de evaluacion, CLI, API.
+- [reglas.md](reglas.md): catalogo de las 10 reglas de hallazgos.
+- [integraciones.md](integraciones.md): webhooks, CSV para Splunk, demo Docker.
+- [legacy/](legacy/): documentacion del visor antiguo, conservada y avisada.

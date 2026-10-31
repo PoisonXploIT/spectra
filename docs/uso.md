@@ -2,17 +2,93 @@
 
 > Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
 
-Index. Pendiente de redactar en los pasos 4-7; aqui se fija la estructura para
-que la UI y la CLI documenten lo mismo. La marca visible es **Spectra**; el
-comando `m5wireless`, el modulo y el schema `m5wireless/evidence/1` son
-identificadores tecnicos (T-F2-03).
+La marca visible es **Spectra**; el comando `m5wireless`, el modulo y el schema
+`m5wireless/evidence/1` son identificadores tecnicos (T-F2-03). Este documento
+describe el flujo completo, de la captura al entregable, tanto en la consola web como
+en la CLI. Todo lo que sigue esta verificado el 2026-10-31 con `m5wireless 3.5.0`
+(Python 3.12).
 
-1. Conectar el dispositivo (Marauder / Evil-M5Project / Bruce) o importar un log.
-2. Crear una sesion: nombre, cliente, operador, lugar y alcance legal.
-3. Dejar que la sesion acumule observaciones (sesion viva implicita si no se crea).
-4. Cerrar la sesion: se evaluan las reglas y se genera el informe.
-5. Triaje de hallazgos: aceptar, marcar falso positivo o corregido.
-6. Descargar el informe (Markdown o HTML) y la evidencia (JSON + hashes).
+## Flujo de trabajo: siete pasos
+
+| Paso | Que se hace | En la CLI | En la consola web |
+|---|---|---|---|
+| 1 | Conectar el dispositivo (Marauder, Evil-M5Project, Bruce) o importar un log | `m5wireless run --source serial --port COM3` | boton **Importar** en `/` |
+| 2 | Crear la sesion de evaluacion con sus metadatos | `m5wireless session --nombre ... --cliente ... --operador ...` | bloque **Sesion** de `/evaluacion` |
+| 3 | Acumular observaciones (si no se crea sesion, se usa la sesion viva implicita) | `m5wireless run ...` | tabla de redes en `/` |
+| 4 | Cerrar la sesion: se evaluan las 10 reglas y se generan informe y evidencia | `m5wireless close --session <id> --csv hallazgos.csv` | **Cerrar y evaluar** |
+| 5 | Triar cada hallazgo: abierto, aceptado, falso positivo o corregido | `PATCH /api/findings/{id}` | bloque **Hallazgos** |
+| 6 | Generar y descargar el informe (md, html, pdf) y la evidencia | `m5wireless report --session <id> --fmt md,html,pdf` | bloque **Informe** |
+| 7 | Verificar la integridad y entregar al cliente | `m5wireless verify <carpeta>` y `m5wireless deliver --session <id> --dest ...` | linea de integridad del informe |
+
+Los pasos 4 a 7 se detallan abajo con comandos y salida real.
+
+### Paso 4. Cerrar la sesion
+
+`close` evalua el catalogo de reglas (ver [reglas.md](reglas.md)), escribe los
+artefactos y, si hay webhook configurado, envia el evento `session.closed`.
+
+```bash
+m5wireless session --nombre "Auditoria WiFi" --cliente Acme --operador Sammi \
+  --lugar "Planta 2" --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2"
+m5wireless close --session 20261024-demo --csv hallazgos.csv
+```
+
+En `data/sessions/<id>/` quedan `session.json`, `findings.json`, `findings.csv`,
+`report.md`, `report.html`, `report.pdf`, `evidence.json`, `hashes.json` y
+`artifacts/`. El `report.pdf` se imprime con chromium headless desde el mismo HTML;
+si no hay navegador, se genera el aviso y el cierre sigue siendo valido con md y html.
+
+Los metadatos de defendibilidad (operador, lugar, alcance, dispositivo) se pueden
+fijar tambien en `close`; si se dejan vacios, el informe los escribe como "no
+declarado" y avisa de que restan solidez a la evaluacion.
+
+### Paso 5. Triaje de hallazgos
+
+Cada hallazgo tiene un estado: `abierto`, `aceptado`, `falso positivo` o `corregido`.
+El triaje sobrevive a reevaluaciones posteriores de la misma sesion: al volver a
+cerrar, el hallazgo conserva el estado y la nota del analista.
+
+```bash
+# desde la API, con el token de sesion
+curl -X PATCH -H "X-M5W-Token: $(cat data/.ui_token)" \
+  -H "Content-Type: application/json" \
+  -d '{"estado": "falso positivo", "nota": "AP de la imprenta, autorizado"}' \
+  http://localhost:8000/api/findings/<id>
+```
+
+En la consola, el bloque **Hallazgos** permite filtrar por severidad o estado y
+cambiar el estado con un clic. El informe final separa los hallazgos por severidad y
+muestra el estado de cada uno, de modo que un falso positivo no aparece como riesgo.
+
+### Paso 6. Informe y evidencia
+
+```bash
+m5wireless report --session 20261024-demo --fmt md,html,pdf
+```
+
+El informe lleva portada de marca (nombre, operador, cliente, fecha, version,
+version del catalogo de reglas), resumen ejecutivo, hallazgos por severidad,
+recomendaciones y una seccion de "comprobaciones no evaluadas" para que la ausencia
+de hallazgo no se lea como cumplimiento. La evidencia es el JSON canonico del schema
+`m5wireless/evidence/1`, con el SHA-256 calculado sobre los artefactos reales.
+
+Descarga directa: `GET /api/sessions/{id}/report?fmt=md|html` y
+`GET /api/sessions/{id}/evidence`. Un ejemplo real generado por la demo esta en
+[ejemplo-informe/](ejemplo-informe/).
+
+### Paso 7. Verificar y entregar
+
+```bash
+m5wireless verify data/sessions/20261024-demo
+m5wireless deliver --session 20261024-demo --cliente Acme --dest C:\Auditorias-WiFi
+```
+
+`verify` comprueba el SHA-256 de cada artefacto listado en `hashes.json` y la
+coherencia con `evidence.json`; devuelve `0` si verifica y `1` si hay hashes que no
+coinciden, ficheros faltantes o artefactos sin registrar. `deliver` copia la carpeta
+de la sesion a `<dest>/<cliente>/<fecha>/` solo si la sesion esta **cerrada** y la
+evidencia verifica; no sobrescribe sin `--force`. La raiz de entregables puede fijarse
+con `M5W_DELIVER_DIR`.
 
 ## Consola de evaluacion (`/evaluacion`)
 
@@ -22,18 +98,18 @@ cuatro bloques: **Sesion**, **Contadores**, **Hallazgos** e **Informe**.
 Flujo de triaje (menos de 5 minutos en una sesion de laboratorio):
 
 1. Rellenar nombre, cliente, operador, lugar, alcance y dispositivo; pulsar
-   **Crear sesion**. Los cuatro metadatos (operador, lugar, alcance, dispositivo) son de
-   defendibilidad: si se dejan vacios, el informe los escribe como "no declarado" y avisa
-   de que restan solidez a la evaluacion.
+   **Crear sesion**. Los cuatro metadatos (operador, lugar, alcance, dispositivo) son
+   de defendibilidad: si se dejan vacios, el informe los escribe como "no declarado"
+   y avisa de que restan solidez a la evaluacion.
 2. Ver observaciones en `/` (Redes) o importar un pcap con **Importar**.
-3. Pulsar **Cerrar y evaluar**: se ejecutan las 10 reglas del catalogo, se
-   escriben `report.md`, `report.html` y `evidence.json`.
+3. Pulsar **Cerrar y evaluar**: se ejecutan las 10 reglas del catalogo, se escriben
+   `report.md`, `report.html` y `evidence.json`.
 4. En **Hallazgos**, filtrar por severidad o estado y marcar cada hallazgo como
    `abierto`, `aceptado`, `falso positivo` o `corregido`. El triaje sobrevive a
    reevaluaciones posteriores de la misma sesion.
 5. En **Informe**, pulsar **Generar informe** y descargar Markdown o HTML. La
-   linea de integridad confirma que los hashes de `hashes.json` (artefactos
-   crudos y los propios informes) coinciden.
+   linea de integridad confirma que los hashes de `hashes.json` (artefactos crudos y
+   los propios informes) coinciden.
 
 El selector de sesion permite volver a una sesion cerrada anterior para revisar
 su triaje sin perder el trabajo.
@@ -53,12 +129,15 @@ m5wireless report --session 20261024-demo --fmt md,html
 m5wireless close --session 20261024-demo --csv hallazgos.csv
 m5wireless findings --session 20261024-demo --output hallazgos.csv
 m5wireless deliver --session 20261024-demo --cliente Acme --dest C:\Auditorias-WiFi
+m5wireless verify data/sessions/20261024-demo
 m5wireless demo --serve
 ```
 
-`deliver` copia la carpeta de la sesion a `<dest>/<cliente>/<fecha>/` solo si la
-sesion esta **cerrada** y la evidencia verifica; no sobrescribe sin `--force`.
-La raiz puede fijarse con `M5W_DELIVER_DIR`.
+Subcomandos disponibles: `run`, `bruce`, `ports`, `export`, `snapshot`, `session`,
+`report`, `close`, `findings`, `demo`, `deliver`, `verify`. La CLI escribe en
+`data/sessions/<id>/` y devuelve `0` si la integridad de la evidencia se verifica y
+`1` si hay problemas (hashes que no coinciden, ficheros faltantes o artefactos sin
+registrar).
 
 ### Flujo de punta a punta sin UI: `demo` -> `verify` -> `deliver`
 
@@ -134,16 +213,6 @@ Codigos de salida y errores reales observados:
 los espacios se convierten en guiones). Sin `--cliente` se usa el cliente de la sesion,
 y si no hay, `interno`.
 
-Un ejemplo real generado por la demo esta en
-[ejemplo-informe/](ejemplo-informe/).
-
-Las integraciones externas (webhooks, CSV para Splunk, demo Docker) estan en
-[docs/integraciones.md](integraciones.md).
-
-La CLI escribe en `data/sessions/<id>/` y devuelve `0` si la integridad de la
-evidencia se verifica, `1` si hay problemas (hashes que no coinciden, ficheros
-faltantes o artefactos sin registrar).
-
 ## API
 
 | Metodo | Ruta | Que hace |
@@ -162,3 +231,10 @@ faltantes o artefactos sin registrar).
 
 Todas las rutas `/api/*` exigen la cookie de sesion `m5w_ui` (se siembra al
 visitar `/` o `/evaluacion`) o la cabecera `X-M5W-Token`.
+
+## Documentacion legacy
+
+El aviso para el repo antiguo `wifi-marauder-viewer` esta archivado en
+[legacy/legacy-wifi-marauder-viewer-README.md](legacy/legacy-wifi-marauder-viewer-README.md).
+Se conserva porque sigue siendo el texto que hay que pegar en ese repo antes de
+archivarlo en GitHub; no es documentacion de Spectra.

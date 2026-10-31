@@ -1,5 +1,11 @@
 # Integraciones (Paso 6)
 
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+
+Las integraciones externas se activan por variables de entorno o argumentos, nunca
+por valores hardcoded. El flujo de trabajo (demo, cierre, triaje, informe, entrega)
+esta en [uso.md](uso.md); aqui va lo que sale fuera de la herramienta.
+
 ## Webhooks de evaluacion
 
 Al cerrar una sesion se envia el evento `session.closed`. El destino se
@@ -65,6 +71,23 @@ m5wireless close --session 20261024-demo --csv hallazgos.csv
 ```
 
 Por API: `GET /api/sessions/{id}/findings.csv` (con `severidad` y `estado`).
+
+## Entrega y cadena de custodia
+
+El cierre de la sesion deja la evidencia lista para verificar y entregar sin tocar
+codigo:
+
+```bash
+m5wireless verify data/sessions/20261024-demo
+m5wireless deliver --session 20261024-demo --cliente Acme --dest C:\Auditorias-WiFi
+```
+
+`verify` devuelve `0` si los SHA-256 de `hashes.json` coinciden con los artefactos y
+`1` si algo falla; `deliver` solo copia una sesion **cerrada** cuya evidencia verifica,
+a `<dest>/<cliente>/<fecha>/`, y no sobrescribe sin `--force`. La raiz de entregables
+se puede fijar con `M5W_DELIVER_DIR`. El CSV de hallazgos anterior es el formato que
+entra en Splunk; el entregable incluye además `evidence.json`, `hashes.json` y los
+informes en md, html y pdf.
 
 ## Demo con Docker
 
