@@ -81,6 +81,16 @@ bash, da exit 1 en los tres casos rotos (4 hallazgos, informes ausentes, comando
 exit 1) y exit 0 con el demo real. pytest 394 passed / 2 skipped, ruff y mypy --strict sin
 cambios (solo se toca el YAML).
 
+Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
+(vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
+sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
+(commit 33daaee) con `data/*.db`, `data/sessions/`, `data/*-sessions/`, `*.sqlite` y
+`*.sqlite3` para cubrir artefactos a cualquier nivel (los de `C:\Users\Sammi\m5stick-wireless-viewer\data\`
+— demo.db, e2e_test.db, ejemplo.db, ejemplo-sessions/, sessions/ — ya caían en `/data/`).
+Los `.log` que siguen en el indice son intencionales y se conservan:
+`src/m5wireless/data/demo_scan.log` (demo empaquetado) y `tests/fixtures/*.log`
+(fixtures sin datos reales). pytest 394 passed / 2 skipped, ruff y mypy --strict exit 0.
+
 Listado revisado (26 apariciones, 5 ficheros de test):
 
 - `tests/fixtures/assessment/sesion_demo.json:2` (`"id": "20261024-demo"`): DATO de
