@@ -1,10 +1,12 @@
-"""Marca configurable del informe y de la interfaz (T-F2-02).
+"""Marca visible del informe y de la interfaz (T-F2-02, renombrado T-F2-03).
 
 Todo lo que identifica visualmente al informe y a la UI se cambia por
 variables de entorno, sin tocar codigo:
 
 - `M5W_BRAND_NAME`: nombre de la marca que aparece en la portada del informe y
-  en la cabecera de la UI. Defecto: `m5wireless`.
+  en la cabecera de la UI. Defecto: `Spectra`.
+- `M5W_BRAND_TAGLINE`: frase de marca que se muestra bajo el nombre. Defecto:
+  la tagline de Spectra.
 - `M5W_BRAND_LOGO`: ruta a un fichero de imagen (png, jpg, jpeg, webp, gif o
   svg) o una data URI `data:image/...`. Si no se fija, o el fichero no existe,
   se usa el emblema SVG embebido (sobrio, sin dependencias externas).
@@ -26,7 +28,15 @@ from pathlib import Path
 
 ENV_NAME = "M5W_BRAND_NAME"
 ENV_LOGO = "M5W_BRAND_LOGO"
-DEFAULT_BRAND_NAME = "m5wireless"
+ENV_TAGLINE = "M5W_BRAND_TAGLINE"
+
+# Marca visible (T-F2-03). `m5wireless` sigue siendo el identificador tecnico:
+# modulo, comando de consola y schema de evidencia. No es la marca.
+DEFAULT_BRAND_NAME = "Spectra"
+DEFAULT_BRAND_TAGLINE = (
+    "Spectra convierte una captura WiFi en un informe defendible con hallazgos, "
+    "evidencia y cadena de custodia."
+)
 
 # Limite practico: un logo de portada no debe inflar el informe. Un SVG de
 # varias decenas de KB cabe; un PNG de 500 KB ya es un aviso de configuracion.
@@ -59,6 +69,12 @@ def brand_name() -> str:
     """Nombre de la marca: `M5W_BRAND_NAME` o el defecto sobrio."""
     raw = os.environ.get(ENV_NAME, "").strip()
     return raw or DEFAULT_BRAND_NAME
+
+
+def brand_tagline() -> str:
+    """Frase de marca: `M5W_BRAND_TAGLINE` o la tagline de Spectra."""
+    raw = os.environ.get(ENV_TAGLINE, "").strip()
+    return raw or DEFAULT_BRAND_TAGLINE
 
 
 def brand_logo_src() -> str | None:

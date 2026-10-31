@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 
-from ..brand import brand_name, logo_html
+from ..brand import brand_name, brand_tagline, logo_html
 from ..models import Finding
 from .context import (
     SEVERITY_LABEL,
@@ -62,6 +62,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .cover { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 22px; background: #fbfbfb; }
 .cover-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .cover-brand h1 { font-size: 1.3rem; margin: 0; }
+.cover-tagline { font-size: 0.85rem; margin: 0 0 8px; color: var(--muted); }
 .cover-title { font-size: 1rem; margin: 0 0 10px; color: var(--ink); font-weight: 600; }
 .cover-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; margin-top: 10px; }
 .cover-meta div { border-top: 1px solid var(--line); padding-top: 6px; }
@@ -82,7 +83,8 @@ def _esc(value: object) -> str:
 def _cover(ctx: ReportContext) -> list[str]:
     """Portada del informe: marca, operador, cliente, fecha, version e integridad.
 
-    La marca viene de `M5W_BRAND_NAME` / `M5W_BRAND_LOGO` (ver `m5wireless.brand`):
+    La marca viene de `M5W_BRAND_NAME` / `M5W_BRAND_LOGO` / `M5W_BRAND_TAGLINE`
+    (ver `m5wireless.brand`):
     cambiar la variable cambia la portada sin tocar codigo. Los hashes son los de
     la evidencia y los artefactos de la sesion, calculados, no transcritos.
     """
@@ -90,12 +92,16 @@ def _cover(ctx: ReportContext) -> list[str]:
     out: list[str] = [
         "<div class='cover'>",
         f"<div class='cover-brand'>{logo_html(44)}<h1>{_esc(brand_name())}</h1></div>",
+        f"<p class='cover-tagline'>{_esc(brand_tagline())}</p>",
         f"<p class='cover-title'>Informe de evaluacion WiFi: {_esc(session.nombre)}</p>",
         "<div class='cover-meta'>",
         f"<div><dt>Operador</dt><dd>{_esc(session.operador) or 'no declarado'}</dd></div>",
         f"<div><dt>Cliente</dt><dd>{_esc(session.cliente) or 'interno'}</dd></div>",
         f"<div><dt>Fecha</dt><dd>{_esc(ctx.generated_at.isoformat())}</dd></div>",
-        f"<div><dt>Version</dt><dd>m5wireless {_esc(session.version_app) or 'sin version'}</dd></div>",
+        (
+            f"<div><dt>Version</dt><dd>{_esc(brand_name())} "
+            f"{_esc(session.version_app) or 'sin version'}</dd></div>"
+        ),
         f"<div><dt>Catalogo de reglas</dt><dd>v{ctx.catalog_version}</dd></div>",
         f"<div><dt>Sesion</dt><dd><code>{_esc(session.id)}</code></dd></div>",
         "</div>",
@@ -158,7 +164,8 @@ def render_html(ctx: ReportContext) -> str:
                 f"dispositivo {_esc(session.dispositivo) or 'no declarado'} | "
                 f"periodo {_esc(session.inicio.isoformat())} a "
                 f"{_esc(session.fin.isoformat()) if session.fin else 'abierto'} | "
-                f"aplicacion m5wireless {_esc(session.version_app) or 'sin version'} | "
+                f"aplicacion {_esc(brand_name())} "
+                f"{_esc(session.version_app) or 'sin version'} | "
                 f"catalogo de reglas v{ctx.catalog_version} | generado {ctx.generated_at.isoformat()}"
             ),
             "</div>",

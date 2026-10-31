@@ -253,6 +253,30 @@ sobre el PDF generado (160.639 bytes) devuelve la marca en la página 1
 (`p1 [103.5, 65.7 142.0×20.7]`). Cambiar la variable cambia la portada sin tocar
 código.
 
+Cierre (2026-10-31, T-F2-03): la marca visible pasa a ser **Spectra**. `brand.py`
+cambia el defecto de `M5W_BRAND_NAME` a `Spectra` y añade `M5W_BRAND_TAGLINE` +
+`brand_tagline()` con la tagline "Spectra convierte una captura WiFi en un informe
+defendible con hallazgos, evidencia y cadena de custodia". `report/markdown.py`
+y `report/html.py` sacan de `brand_name()` la línea `Aplicacion:`/`Version` (antes
+literal `m5wireless`) y muestran la tagline en la portada (CSS `.cover-tagline`).
+`web/app.py` sustituye también `{{brand_tagline}}` al servir las plantillas; la
+cabecera de `index.html` y `assessment.html` lleva `<span class="brand-tagline">`
+y la meta description cita la marca; `network.js` ya no hardcodea el título
+(`document.title` deriva de la marca servida) y `cli.py` pone el operador de la
+demo en `Spectra (demo)` (aparecía `m5wireless` como marca en el informe). README
+y docs (`uso.md`, `instalacion.md`, `docs/ejemplo-informe/*` regenerados) presentan
+Spectra y dejan `m5stick-wireless-viewer` (paquete), `m5wireless` (módulo y
+comando) y `m5wireless/evidence/1` (schema) como identificadores técnicos,
+intactos: `pyproject.toml`, el módulo y el schema no se tocan (rompería `verify`).
+Comprobado en disco el 2026-10-31: `grep -rni "m5" src/m5wireless/web/templates
+README.md docs/` devuelve solo nombres de hardware/firmware (M5StickC Plus2,
+Evil-M5Project, M5Stack), variables `M5W_*`, el comando `m5wireless`, coordenadas
+SVG (`M5 12.5`) y la nota explícita de identificadores técnicos; ningún título,
+cabecera ni portada muestra M5 como marca. Suite: 449 passed, 2 skipped; `ruff
+check src tests` y `mypy --strict src/m5wireless` con exit 0. Queda ASK_USER: el
+nombre del paquete de PyPI (publicar `spectra` y deprecar `m5stick-wireless-viewer`,
+o mantener el técnico) no se decide aquí.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`

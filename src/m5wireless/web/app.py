@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
-from ..brand import brand_name, logo_html
+from ..brand import brand_name, brand_tagline, logo_html
 from ..store.base import AbstractStore
 from .api import router as api_router
 from .security import (
@@ -53,19 +53,23 @@ _INDEX_HTML = _WEB_DIR / "templates" / "index.html"
 _NETWORK_HTML = _WEB_DIR / "templates" / "network.html"
 _ASSESSMENT_HTML = _WEB_DIR / "templates" / "assessment.html"
 
-# Marca de la cabecera (T-F2-02): `{{brand_name}}` y `{{brand_logo}}` se sustituyen
-# al servir la pagina, de modo que cambiar M5W_BRAND_NAME o M5W_BRAND_LOGO afecta
-# a la UI sin tocar codigo ni regenerar nada.
+# Marca de la cabecera (T-F2-02, renombrado T-F2-03): `{{brand_name}}`,
+# `{{brand_logo}}` y `{{brand_tagline}}` se sustituyen al servir la pagina, de
+# modo que cambiar M5W_BRAND_NAME, M5W_BRAND_LOGO o M5W_BRAND_TAGLINE afecta a
+# la UI sin tocar codigo ni regenerar nada.
 _BRAND_PLACEHOLDER_NAME = "{{brand_name}}"
 _BRAND_PLACEHOLDER_LOGO = "{{brand_logo}}"
+_BRAND_PLACEHOLDER_TAGLINE = "{{brand_tagline}}"
 
 
 def _render_page(path: Path) -> Response:
-    """Servir una plantilla con la marca aplicada (nombre y logo configurados)."""
+    """Servir una plantilla con la marca aplicada (nombre, logo y tagline)."""
     text = path.read_text(encoding="utf-8")
     rendered = text.replace(
         _BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True)
-    ).replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20))
+    ).replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20)).replace(
+        _BRAND_PLACEHOLDER_TAGLINE, html.escape(brand_tagline(), quote=True)
+    )
     return Response(content=rendered, media_type="text/html")
 
 # Rutas cuyo contenido cambia entre versiones del paquete: sin `Cache-Control`

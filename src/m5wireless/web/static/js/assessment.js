@@ -1,4 +1,4 @@
-/* m5wireless - consola de evaluacion (Paso 5).
+/* Spectra - consola de evaluacion (Paso 5).
    Vanilla JS, sin frameworks. Habla con /api/sessions, /api/findings,
    /api/sessions/{id}/close, /api/sessions/{id}/report y /api/sessions/{id}/evidence.
    La autenticacion va por la cookie `m5w_ui` que siembra el servidor en /evaluacion. */

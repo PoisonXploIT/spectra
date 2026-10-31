@@ -1,7 +1,12 @@
 # Uso
 
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos,
+> evidencia y cadena de custodia.
+
 Index. Pendiente de redactar en los pasos 4-7; aqui se fija la estructura para
-que la UI y la CLI documenten lo mismo.
+que la UI y la CLI documenten lo mismo. La marca visible es **Spectra**; el
+comando `m5wireless`, el modulo y el schema `m5wireless/evidence/1` son
+identificadores tecnicos (T-F2-03).
 
 1. Conectar el dispositivo (Marauder / Evil-M5Project / Bruce) o importar un log.
 2. Crear una sesion: nombre, cliente, operador, lugar y alcance legal.

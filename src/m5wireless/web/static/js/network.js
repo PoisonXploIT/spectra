@@ -354,7 +354,9 @@
     }
     if (res.status === 404) {
       setState(false, `red desconocida: ${bssid}`);
-      document.title = "m5wireless — red desconocida";
+      // Titulo con la marca de la pagina ya servida (no se hardcodea la marca).
+      const brand = document.title.split(" — ")[0] || document.title;
+      document.title = `${brand} — red desconocida`;
       return;
     }
     if (!res.ok) {

@@ -62,11 +62,12 @@ def test_header_applies_the_configured_brand(client: TestClient, monkeypatch) ->
 def test_header_keeps_the_default_brand_when_nothing_is_configured(
     client: TestClient, monkeypatch
 ) -> None:
-    """Sin variables de marca, la cabecera sigue siendo la de siempre (sobria)."""
+    """Sin variables de marca, la cabecera usa la marca visible por defecto (Spectra)."""
     monkeypatch.delenv("M5W_BRAND_NAME", raising=False)
     monkeypatch.delenv("M5W_BRAND_LOGO", raising=False)
     body = client.get("/").text
-    assert "m5wireless" in body
+    assert "Spectra" in body
+    assert "m5wireless" not in body
     assert 'class="brand-mark"' in body
 
 

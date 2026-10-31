@@ -608,8 +608,8 @@ def test_report_version_app_matches_the_package_version(tmp_path: Path) -> None:
     assert ctx.session.version_app == __version__
     markdown = render_markdown(ctx)
     html = render_html(ctx)
-    assert f"m5wireless {__version__}" in markdown
-    assert f"m5wireless {__version__}" in html
+    assert f"Spectra {__version__}" in markdown
+    assert f"Spectra {__version__}" in html
     assert "sin version" not in markdown
     assert "sin version" not in html
 
@@ -713,7 +713,7 @@ def test_cover_shows_brand_operator_client_date_version_and_hashes() -> None:
     assert "Operador" in html and "Sammi" in html
     assert "Cliente" in html and "Acme" in html
     assert "2026-10-24T10:00:00" in html  # fecha de generacion del contexto
-    assert "m5wireless 3.5.0" in html  # version de la aplicacion
+    assert "Spectra 3.5.0" in html  # marca visible + version de la aplicacion
     assert "Catalogo de reglas" in html and "v1" in html
     assert evidence_sha256(ctx) in html
     assert len(evidence_sha256(ctx)) == 64
@@ -764,6 +764,31 @@ def test_brand_name_env_changes_the_cover_without_touching_code(monkeypatch) -> 
     assert "<h1>Acme Security Labs</h1>" in html
     assert "- Marca: Acme Security Labs" in markdown
     assert "<h1>m5wireless</h1>" not in html
+
+
+def test_default_visible_brand_is_spectra(monkeypatch) -> None:
+    """T-F2-03: la marca visible por defecto es Spectra, no el nombre tecnico."""
+    monkeypatch.delenv("M5W_BRAND_NAME", raising=False)
+    monkeypatch.delenv("M5W_BRAND_TAGLINE", raising=False)
+    html = render_html(_context(()))
+    markdown = render_markdown(_context(()))
+    assert "<h1>Spectra</h1>" in html
+    assert "- Marca: Spectra" in markdown
+    assert "Spectra convierte una captura WiFi" in html
+    assert "Spectra convierte una captura WiFi" in markdown
+    # El nombre tecnico del modulo no se usa como marca en la portada.
+    assert "m5wireless" not in html
+    assert "m5wireless" not in markdown
+
+
+def test_brand_tagline_env_overrides_the_default_tagline(monkeypatch) -> None:
+    """M5W_BRAND_TAGLINE cambia la frase de marca sin tocar codigo."""
+    monkeypatch.setenv("M5W_BRAND_TAGLINE", "Marca propia de Acme")
+    html = render_html(_context(()))
+    markdown = render_markdown(_context(()))
+    assert "Marca propia de Acme" in html
+    assert "Marca propia de Acme" in markdown
+    assert "Spectra convierte" not in html
 
 
 def test_brand_name_is_escaped_in_the_cover(monkeypatch) -> None:

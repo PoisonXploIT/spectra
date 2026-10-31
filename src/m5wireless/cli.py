@@ -492,7 +492,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             "Demo de evaluacion",
             root=root,
             cliente=args.cliente,
-            operador=args.operador or "m5wireless",
+            operador=args.operador or "Spectra (demo)",
             lugar=args.lugar,
             alcance=args.alcance,
             dispositivo=args.dispositivo,

@@ -1,7 +1,15 @@
-# m5wireless
+# Spectra
+
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos,
+> evidencia y cadena de custodia.
 
 Pipeline de datos y consola de evaluacion WiFi para firmwares de hardware
 hacking en ESP32 (Marauder, Evil-M5Project, Bruce, ...).
+
+Identificador tecnico: el paquete de PyPI es `m5stick-wireless-viewer`, el
+modulo y el comando de consola son `m5wireless` y el schema de evidencia es
+`m5wireless/evidence/1`. Son nombres de codigo, no la marca: la marca visible
+en la UI, los informes y esta documentacion es **Spectra**.
 
 Fusiona `wifi-marauder-viewer` y `Visualizacion_extendida_M5StickPlus2` sobre una
 arquitectura modular: parsers por firmware, fuentes serial/file/SD/WebUI,
@@ -247,7 +255,8 @@ de la UI se configan por variables de entorno, sin tocar codigo:
 
 | Variable | Que hace | Defecto |
 |---|---|---|
-| `M5W_BRAND_NAME` | Nombre de la marca en la portada y en la cabecera | `m5wireless` |
+| `M5W_BRAND_NAME` | Nombre de la marca en la portada y en la cabecera | `Spectra` |
+| `M5W_BRAND_TAGLINE` | Frase de marca bajo el nombre | tagline de Spectra |
 | `M5W_BRAND_LOGO` | Ruta a un PNG/JPG/WebP/GIF/SVG, o una `data:image/...` | emblema SVG embebido |
 
 La portada muestra marca, operador, cliente, fecha de generacion, version de la

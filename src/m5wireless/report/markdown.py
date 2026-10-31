@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ..brand import brand_name
+from ..brand import brand_name, brand_tagline
 from ..models import Finding
 from .context import (
     SEVERITY_LABEL,
@@ -61,6 +61,8 @@ def render_markdown(ctx: ReportContext) -> str:
     # La marca sale de M5W_BRAND_NAME; no se inventa nada.
     lines.append(f"# Informe de evaluacion WiFi: {_esc(session.nombre)}")
     lines.append("")
+    lines.append(f"> {_esc(brand_tagline())}")
+    lines.append("")
     lines.append(f"- Marca: {_esc(brand_name())}")
     lines.append(f"- Sesion: `{session.id}`")
     lines.append(f"- Cliente: {_esc(session.cliente) or 'interno'}")
@@ -70,7 +72,9 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append(f"- Fuente: {session.source}")
     lines.append(f"- Periodo: {_dt(session.inicio)} a {_dt(session.fin)}")
     lines.append(f"- Estado de la sesion: {session.estado}")
-    lines.append(f"- Aplicacion: m5wireless {session.version_app or 'sin version'}")
+    lines.append(
+        f"- Aplicacion: {brand_name()} {session.version_app or 'sin version'}"
+    )
     lines.append(f"- Catalogo de reglas: v{ctx.catalog_version}")
     lines.append(f"- Generado: {ctx.generated_at.isoformat()}")
     lines.append("")

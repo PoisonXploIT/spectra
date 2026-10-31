@@ -42,23 +42,54 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .finding { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 12px 0; }
 .empty { color: var(--muted); }
 .gap-note { background: #fff7e6; border: 1px solid var(--media); border-radius: 6px; padding: 10px 12px; color: #1f2933; }
+.cover { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 22px; background: #fbfbfb; }
+.cover-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.cover-brand h1 { font-size: 1.3rem; margin: 0; }
+.cover-tagline { font-size: 0.85rem; margin: 0 0 8px; color: var(--muted); }
+.cover-title { font-size: 1rem; margin: 0 0 10px; color: var(--ink); font-weight: 600; }
+.cover-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; margin-top: 10px; }
+.cover-meta div { border-top: 1px solid var(--line); padding-top: 6px; }
+.cover-meta dt { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.cover-meta dd { margin: 3px 0 0; font-size: 0.9rem; }
+.integrity { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 0.82rem; color: var(--muted); }
+.integrity ul { margin: 6px 0 0; padding-left: 18px; }
+.integrity code { font-size: 0.78rem; }
 @media (max-width: 420px) { body { padding: 14px; } table { font-size: 0.8rem; } }
+@media print { .cover { page-break-after: always; } }
 </style>
 </head>
 <body>
-<h1>Informe de evaluacion WiFi: Demo de evaluacion</h1>
+<div class='cover'>
+<div class='cover-brand'><svg class="brand-mark" width="44" height="44" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M6 19a10 10 0 0 1 20 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10.5 19a5.5 5.5 0 0 1 11 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/><circle cx="16" cy="21" r="2.4" fill="#3fb950"/></svg><h1>Spectra</h1></div>
+<p class='cover-tagline'>Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.</p>
+<p class='cover-title'>Informe de evaluacion WiFi: Demo de evaluacion</p>
+<div class='cover-meta'>
+<div><dt>Operador</dt><dd>Spectra (demo)</dd></div>
+<div><dt>Cliente</dt><dd>Cliente demo</dd></div>
+<div><dt>Fecha</dt><dd>2026-10-31T14:07:23.679874+00:00</dd></div>
+<div><dt>Version</dt><dd>Spectra 3.5.0</dd></div>
+<div><dt>Catalogo de reglas</dt><dd>v1</dd></div>
+<div><dt>Sesion</dt><dd><code>20261031-demo-de-evaluacion</code></dd></div>
+</div>
+<div class='integrity'>
+<p><strong>Integridad de la evidencia</strong> (SHA-256 recalculado al generar el informe):</p>
+<p>evidence.json (JSON canonico): <code>14f0f47c63bb82b1f2c80b0db250dbc848b5235ca9b06089930d9de1b94c0d80</code></p>
+<p>Sin artefactos asociados a la sesion: no hay hashes que mostrar.</p>
+</div>
+</div>
 <div class='meta'>
-Sesion 20261024-demo-de-evaluacion | cliente Cliente demo | periodo 2026-10-24T21:03:55.008605+00:00 a 2026-10-24T21:03:55.019590+00:00 | catalogo de reglas v1 | generado 2026-10-24T21:03:55.023603+00:00
+Sesion 20261031-demo-de-evaluacion | cliente Cliente demo | operador Spectra (demo) | lugar no declarado | dispositivo no declarado | periodo 2026-10-31T14:07:23.547729+00:00 a 2026-10-31T14:07:23.675370+00:00 | aplicacion Spectra 3.5.0 | catalogo de reglas v1 | generado 2026-10-31T14:07:23.679874+00:00
 </div>
 <h2>Resumen ejecutivo</h2>
-<p>Se han detectado <strong>5</strong> hallazgos (5 abiertos).</p>
+<p>La sesion &#x27;Demo de evaluacion&#x27; (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T14:07:23.547729+00:00 y 2026-10-31T14:07:23.675370+00:00; la fuente de datos es &#x27;file&#x27; y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.</p>
+<p>El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de &#x27;Oficina-A&#x27; (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 2 comprobaciones no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.</p>
 <table><tr><th>Severidad</th><th>Hallazgos</th></tr>
 <tr><td>Alta</td><td>4</td></tr>
 <tr><td>Informativo</td><td>1</td></tr>
 </table>
 <h2>Alcance y metodo</h2>
 <p>Alcance declarado: no declarado</p>
-<p>Redes observadas: 0. Clientes observados: 0. Observaciones: 0.</p>
+<p>Redes observadas: 5. Clientes observados: 2. Observaciones: 37.</p>
 <h2>Hallazgos</h2>
 <table><tr><th>#</th><th>Severidad</th><th>Regla</th><th>Hallazgo</th><th>Estado</th></tr>
 <tr><td>1</td><td><span class='badge badge-alta'>Alta</span></td><td><code>WIFI-CLIENT-OPEN</code></td><td>Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)</td><td>abierto</td></tr>
@@ -135,14 +166,30 @@ Sesion 20261024-demo-de-evaluacion | cliente Cliente demo | periodo 2026-10-24T2
 </div>
 <h2>Anexo tecnico</h2>
 <h3>Redes observadas</h3>
-<p class='empty'>Sin redes registradas.</p>
+<table><tr><th>BSSID</th><th>SSID</th><th>Canal</th><th>RSSI</th><th>Seguridad</th></tr>
+<tr><td><code>11:22:33:44:55:01</code></td><td>Oficina-A</td><td>6</td><td>-60</td><td>wpa2</td></tr>
+<tr><td><code>11:22:33:44:55:02</code></td><td>Legacy-IOT</td><td>3</td><td>-70</td><td>wep</td></tr>
+<tr><td><code>22:33:44:55:66:77</code></td><td>Cafe-Gratis</td><td>12</td><td>-90</td><td>wpa2</td></tr>
+<tr><td><code>99:88:77:66:55:44</code></td><td>Guest-Printer</td><td>11</td><td>-80</td><td>wpa2</td></tr>
+<tr><td><code>a8:bb:cc:dd:ee:01</code></td><td>Oficina-A</td><td>1</td><td>-55</td><td>open</td></tr>
+</table>
 <h3>Clientes observados</h3>
-<p class='empty'>Sin clientes registrados.</p>
+<table><tr><th>MAC</th><th>Red asociada</th></tr>
+<tr><td><code>aa:aa:aa:aa:aa:01</code></td><td><code>a8:bb:cc:dd:ee:01</code></td></tr>
+<tr><td><code>bb:bb:bb:bb:bb:02</code></td><td><code>11:22:33:44:55:01</code></td></tr>
+</table>
 <h2>Comprobaciones no evaluadas en esta sesion</h2>
 <p class='gap-note'>Las siguientes reglas del catalogo no se pudieron aplicar porque la sesion no aporta el dato necesario. <strong>No significa que la red cumpla</strong>: significa que no se ha podido comprobar.</p>
 <table><tr><th>Regla</th><th>Motivo</th></tr>
 <tr><td><code>WIFI-WPS</code></td><td>ningun parser de firmware entrega el flag WPS; no se puede afirmar que no exista</td></tr>
 <tr><td><code>WIFI-CONFIG-DRIFT</code></td><td>no hay sesiones cerradas anteriores con las que comparar</td></tr>
+</table>
+<h2>Metadatos sin declarar</h2>
+<p class='gap-note'>Estos campos no se han declarado al crear la sesion. <strong>Restan defendibilidad al informe</strong>: sin ellos no se puede acreditar quien ha evaluado, donde, con que dispositivo y sobre que alcance.</p>
+<table><tr><th>Campo</th><th>Situacion</th></tr>
+<tr><td><code>META-LUGAR</code></td><td>campo &#x27;lugar&#x27; no declarado: no se indica donde se ha evaluado: no se puede reproducir ni acotar el entorno</td></tr>
+<tr><td><code>META-ALCANCE</code></td><td>campo &#x27;alcance&#x27; no declarado: no se declara el alcance: el cliente no sabe que se ha evaluado y que no</td></tr>
+<tr><td><code>META-DISPOSITIVO</code></td><td>campo &#x27;dispositivo&#x27; no declarado: no se indica con que dispositivo se ha capturado: la evidencia no es verificable</td></tr>
 </table>
 <h2>Limitaciones</h2>
 <p>La seguridad de cada red solo se evalua si la fuente de datos la aporta. Los logs de firmware no incluyen campo de seguridad, por lo que las reglas dependientes no disparan con logs puros.</p>
@@ -150,6 +197,6 @@ Sesion 20261024-demo-de-evaluacion | cliente Cliente demo | periodo 2026-10-24T2
 <h2>Integridad de la evidencia</h2>
 <p class='empty'>Sin artefactos asociados a la sesion.</p>
 <h2>Autoria</h2>
-<p>Elaborado por m5wireless. Fecha de generacion: 2026-10-24T21:03:55.023603+00:00.</p>
+<p>Elaborado por Spectra (demo). Fecha de generacion: 2026-10-31T14:07:23.679874+00:00.</p>
 </body>
 </html>

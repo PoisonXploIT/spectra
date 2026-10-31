@@ -1,4 +1,4 @@
-/* m5wireless dashboard — tema oscuro enterprise limpio, mobile-first, sin frameworks.
+/* Spectra dashboard — tema oscuro enterprise limpio, mobile-first, sin frameworks.
    Direccion de arte (Plan UI/UX v2): sobrio, mucho aire, grises azulados,
    acento unico; la mono solo para datos (BSSID, MAC, RSSI, timestamps). */
 
@@ -129,6 +129,13 @@ body {
   width: 20px;
   height: 20px;
   border-radius: 4px;
+}
+
+/* Tagline de la marca (T-F2-03): frase bajo el nombre en la cabecera. */
+.brand-tagline {
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-width: 46ch;
 }
 
 .status {

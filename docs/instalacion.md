@@ -1,6 +1,8 @@
 # Instalacion
 
-Index de la documentacion de usuario.
+Index de la documentacion de usuario. La marca visible es **Spectra** (T-F2-03);
+`m5stick-wireless-viewer` es el nombre del paquete de PyPI y `m5wireless` el
+modulo y el comando de consola: son identificadores tecnicos, no la marca.
 
 ## Vias de instalacion
 
