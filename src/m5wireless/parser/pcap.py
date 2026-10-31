@@ -248,9 +248,7 @@ def _pick_alignment(body: bytes) -> tuple[int, int]:
     for ie_start, caps_start in _IE_ALIGNMENTS:
         if caps_start + 2 > len(body):
             continue
-        score = sum(
-            1 for ie_id, _ in _iter_ies(body[ie_start:]) if ie_id in _RECOGNIZED_IE_IDS
-        )
+        score = sum(1 for ie_id, _ in _iter_ies(body[ie_start:]) if ie_id in _RECOGNIZED_IE_IDS)
         if best is None or score > best[2]:
             best = (ie_start, caps_start, score)
     return (4, 0) if best is None else (best[0], best[1])

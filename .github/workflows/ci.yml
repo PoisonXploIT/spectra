@@ -36,6 +36,15 @@ jobs:
         env:
           CI: "true"
 
+      # Gate de cobertura (T-F5-02): findings/ y report/ se miden por separado, cada una
+      # con su propio umbral de 90 %. Reutiliza los datos ya recogidos por pytest, no vuelve
+      # a ejecutar la suite. Falla si alguno de los dos paquetes baja del umbral.
+      - name: gate de cobertura findings/ (>= 90%)
+        run: coverage report --fail-under=90 --include="*/m5wireless/findings/*"
+
+      - name: gate de cobertura report/ (>= 90%)
+        run: coverage report --fail-under=90 --include="*/m5wireless/report/*"
+
       # Gate del demo end-to-end (T-F0-04): se ejecuta en el entorno del workflow
       # (pip install -e ".[dev]"), no en el .venv local, y sin servidor web.
       # Falla si el comando devuelve codigo distinto de 0, si no aparecen

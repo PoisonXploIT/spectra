@@ -322,8 +322,7 @@ def render_html(ctx: ReportContext) -> str:
     )
     if session.artifacts:
         out.append(
-            "<table><tr><th>Artefacto</th><th>Ruta relativa</th>"
-            "<th>Bytes</th><th>SHA-256</th></tr>"
+            "<table><tr><th>Artefacto</th><th>Ruta relativa</th><th>Bytes</th><th>SHA-256</th></tr>"
         )
         for artifact in session.artifacts:
             out.append(

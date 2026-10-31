@@ -115,6 +115,7 @@ def _declare_metadata(
     write_json_atomic(session_dir(root, session_id) / "session.json", _session_payload(merged))
     return merged
 
+
 CSV_COLUMNS = (
     "timestamp",
     "firmware",
@@ -460,10 +461,12 @@ def _cmd_session(args: argparse.Namespace) -> int:
     finally:
         store.close()
     print(f"sesion: {session.id}")
-    print(f"metadatos: operador={session.operador or 'no declarado'}, "
-          f"lugar={session.lugar or 'no declarado'}, "
-          f"alcance={session.alcance or 'no declarado'}, "
-          f"dispositivo={session.dispositivo or 'no declarado'}")
+    print(
+        f"metadatos: operador={session.operador or 'no declarado'}, "
+        f"lugar={session.lugar or 'no declarado'}, "
+        f"alcance={session.alcance or 'no declarado'}, "
+        f"dispositivo={session.dispositivo or 'no declarado'}"
+    )
     _warn_missing_metadata(session)
     return 0
 

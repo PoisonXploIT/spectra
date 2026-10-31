@@ -74,7 +74,11 @@ _RSN_WPA2 = bytes.fromhex("01000000" + "000fac04" + "0100" + "000fac02" + "0100"
 _RSN_SAE = bytes.fromhex("01000000" + "000fac04" + "0100" + "000fac08" + "0100" + "000fac02")
 _RSN_OWE = bytes.fromhex("01000000" + "000fac04" + "0100" + "000fac09")
 _WPA_VENDOR = (
-    b"\x00\x50\xf2\x01" + b"\x01\x00\x00\x00" + b"\x00\x0f\xac\x04" + b"\x01\x00" + b"\x00\x0f\xac\x02"
+    b"\x00\x50\xf2\x01"
+    + b"\x01\x00\x00\x00"
+    + b"\x00\x0f\xac\x04"
+    + b"\x01\x00"
+    + b"\x00\x0f\xac\x02"
 )
 _WPS_VENDOR = b"\x00\x50\xf2\x04" + b"\x01" + b"\x00" * 6
 
@@ -212,7 +216,10 @@ class TestPcapParserSecurity:
         assert self._security(ssid="WPA1", ies=_ie(221, _WPA_VENDOR)) == ("wpa", False)
 
     def test_rsn_wpa2(self) -> None:
-        assert self._security(ssid="WPA2", capabilities=0x0010, ies=_ie(48, _RSN_WPA2)) == ("wpa2", False)
+        assert self._security(ssid="WPA2", capabilities=0x0010, ies=_ie(48, _RSN_WPA2)) == (
+            "wpa2",
+            False,
+        )
 
     def test_rsn_sae_is_wpa3(self) -> None:
         assert self._security(ssid="WPA3", ies=_ie(48, _RSN_SAE)) == ("wpa3", False)
@@ -227,7 +234,10 @@ class TestPcapParserSecurity:
     def test_rsn_wins_over_privacy_bit(self) -> None:
         # El bit Privacy solo significa WEP si no hay RSN ni IE WPA: con RSN
         # la red es WPA2, no WEP.
-        assert self._security(ssid="Mixta", capabilities=0x0010, ies=_ie(48, _RSN_WPA2)) == ("wpa2", False)
+        assert self._security(ssid="Mixta", capabilities=0x0010, ies=_ie(48, _RSN_WPA2)) == (
+            "wpa2",
+            False,
+        )
 
     def test_probe_response_also_evaluated(self) -> None:
         events = PcapParser().parse(
@@ -238,7 +248,9 @@ class TestPcapParserSecurity:
 
     def test_probe_request_has_no_security(self) -> None:
         # Un probe request (subtype 6) no trae Capability Info: no se afirma nada.
-        events = PcapParser().parse(_wrap_pcap([_build_mgmt(ssid="Solicitud", ts=(1, 0), subtype=6)]))
+        events = PcapParser().parse(
+            _wrap_pcap([_build_mgmt(ssid="Solicitud", ts=(1, 0), subtype=6)])
+        )
         assert len(events) == 1
         assert events[0].network.security is None
         assert events[0].network.wps is False
@@ -287,7 +299,14 @@ class TestPcapParserSecurity:
 
     def test_beacon_without_body_is_unknown_not_open(self) -> None:
         # Sin cuerpo no hay capabilities: seguridad desconocida (None), no 'open'.
-        frame = _record((1, 0), struct.pack("<HH", 8 << 4, 0) + _mac_bytes(CLIENT_MAC) + _mac_bytes(AP_MAC) + _mac_bytes(AP_MAC) + struct.pack("<H", 0))
+        frame = _record(
+            (1, 0),
+            struct.pack("<HH", 8 << 4, 0)
+            + _mac_bytes(CLIENT_MAC)
+            + _mac_bytes(AP_MAC)
+            + _mac_bytes(AP_MAC)
+            + struct.pack("<H", 0),
+        )
         events = PcapParser().parse(_wrap_pcap([frame]))
         assert len(events) == 1
         assert events[0].network.security is None

@@ -72,9 +72,7 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append(f"- Fuente: {session.source}")
     lines.append(f"- Periodo: {_dt(session.inicio)} a {_dt(session.fin)}")
     lines.append(f"- Estado de la sesion: {session.estado}")
-    lines.append(
-        f"- Aplicacion: {brand_name()} {session.version_app or 'sin version'}"
-    )
+    lines.append(f"- Aplicacion: {brand_name()} {session.version_app or 'sin version'}")
     lines.append(f"- Catalogo de reglas: v{ctx.catalog_version}")
     lines.append(f"- Generado: {ctx.generated_at.isoformat()}")
     lines.append("")

@@ -324,12 +324,14 @@ def test_demo_report_is_internally_coherent(tmp_path: Path) -> None:
     annex = _markdown_section(markdown, "Anexo tecnico")
     network_rows = [
         line
-        for line in annex.split("### Redes observadas", 1)[1].split("### Clientes observados", 1)[0]
+        for line in annex.split("### Redes observadas", 1)[1]
+        .split("### Clientes observados", 1)[0]
         .splitlines()
         if line.startswith("| `")
     ]
     client_rows = [
-        line for line in annex.split("### Clientes observados", 1)[1].splitlines()
+        line
+        for line in annex.split("### Clientes observados", 1)[1].splitlines()
         if line.startswith("| `")
     ]
     finding_rows = [
@@ -343,7 +345,9 @@ def test_demo_report_is_internally_coherent(tmp_path: Path) -> None:
     summary_table = [
         line
         for line in _markdown_section(markdown, "Resumen ejecutivo").splitlines()
-        if line.startswith("| ") and not line.startswith("| Severidad") and not line.startswith("|---")
+        if line.startswith("| ")
+        and not line.startswith("| Severidad")
+        and not line.startswith("|---")
     ]
     total_from_table = sum(int(line.split("|")[2].strip()) for line in summary_table)
 
@@ -396,7 +400,9 @@ def test_demo_cli_declares_metadata_in_the_report(
     captured = capsys.readouterr()
     assert "aviso: metadatos sin declarar" not in captured.err
     session_id = next(
-        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+        line.split(":", 1)[1].strip()
+        for line in captured.out.splitlines()
+        if line.startswith("sesion:")
     )
     payload = json.loads((root / session_id / "session.json").read_text(encoding="utf-8"))
     assert payload["operador"] == "Sammi"
@@ -422,7 +428,9 @@ def test_demo_cli_without_metadata_warns_and_says_no_declarado(
     captured = capsys.readouterr()
     assert "aviso: metadatos sin declarar" in captured.err
     session_id = next(
-        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+        line.split(":", 1)[1].strip()
+        for line in captured.out.splitlines()
+        if line.startswith("sesion:")
     )
     report = (root / session_id / "report.md").read_text(encoding="utf-8")
     assert "Metadatos sin declarar" in report
@@ -464,7 +472,9 @@ def test_session_subcommand_creates_session_with_metadata(
     assert rc == 0
     captured = capsys.readouterr()
     session_id = next(
-        line.split(":", 1)[1].strip() for line in captured.out.splitlines() if line.startswith("sesion:")
+        line.split(":", 1)[1].strip()
+        for line in captured.out.splitlines()
+        if line.startswith("sesion:")
     )
     payload = json.loads((root / session_id / "session.json").read_text(encoding="utf-8"))
     assert payload["estado"] == "abierta"
@@ -684,7 +694,9 @@ def test_deliver_refuses_overwrite_and_tampered_evidence(
     assert "evidencia no verifica" in capsys.readouterr().err
 
 
-def test_verify_passes_with_intact_evidence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_verify_passes_with_intact_evidence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     session_id, root = _demo_session(tmp_path)
     directory = root / session_id
     # T-F3-04: la demo imprime tambien el PDF, asi que report.pdf entra en la
@@ -739,7 +751,9 @@ def test_verify_fails_when_evidence_json_is_tampered(
     assert "evidence.json: hash distinto" in out
 
 
-def test_verify_reports_unregistered_artifact(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_verify_reports_unregistered_artifact(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     session_id, root = _demo_session(tmp_path)
     directory = root / session_id
     (directory / "artifacts" / "extra.bin").write_bytes(b"extra")
@@ -749,7 +763,9 @@ def test_verify_reports_unregistered_artifact(tmp_path: Path, capsys: pytest.Cap
     assert "sin hash registrado: artifacts/extra.bin" in out
 
 
-def test_verify_json_output_and_missing_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_verify_json_output_and_missing_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     session_id, root = _demo_session(tmp_path)
     directory = root / session_id
     expected = 4 if (directory / "report.pdf").is_file() else 3

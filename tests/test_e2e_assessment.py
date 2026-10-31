@@ -449,22 +449,25 @@ def test_e2e_deliver_copia_el_entregable_verificado(
     err = capsys.readouterr().err
     assert rc_again == 1
     assert "ya existe" in err
-    assert cli.main(
-        [
-            "deliver",
-            "--session",
-            session_id,
-            "--root",
-            str(sessions_root),
-            "--db",
-            str(db_path),
-            "--dest",
-            str(dest),
-            "--cliente",
-            "Acme",
-            "--force",
-        ]
-    ) == 0
+    assert (
+        cli.main(
+            [
+                "deliver",
+                "--session",
+                session_id,
+                "--root",
+                str(sessions_root),
+                "--db",
+                str(db_path),
+                "--dest",
+                str(dest),
+                "--cliente",
+                "Acme",
+                "--force",
+            ]
+        )
+        == 0
+    )
 
 
 def test_e2e_deliver_no_entrega_sesion_abierta(

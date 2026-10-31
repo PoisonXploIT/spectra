@@ -568,6 +568,21 @@ a una ruta inexistente, 9 passed y 1 skipped (el paso de PDF) mostrando el motiv
 `pytest -q` 483 passed y 2 skipped (los dos skips son de symlinks de Windows, ajenos a esta
 tarea); `ruff check src tests` exit 0; `mypy --strict src/m5wireless` exit 0.
 
+Cierre (2026-10-31, T-F5-02): la matriz de `.github/workflows/ci.yml` ya cubre 3.11 y
+3.12 con `ruff check`, `ruff format --check`, `mypy --strict` y `pytest --cov`; se añaden
+dos pasos de gate de cobertura, uno por paquete, con `coverage report --fail-under=90
+--include="*/m5wireless/findings/*"` y `--include="*/m5wireless/report/*"`, que reutilizan
+los datos de la corrida de pytest (no vuelve a ejecutar la suite). El gate del demo de
+T-F0-04 queda intacto. Comprobado en disco el 2026-10-31 con el `.venv` del repo:
+`pytest --cov=m5wireless --cov-report=term-missing -q` 483 passed y 2 skipped, TOTAL 91 %;
+`coverage report --fail-under=90` exit 0; por separado findings/ 96 % y report/ 98 %;
+con `--umbral 99` el gate sale con exit 1 (el gate falla de verdad, no es decorativo).
+Tambien se incorpora `scripts/coverage_gate.py`, que reproduce ambos umbrales en local.
+Aviso: `ruff format --check src tests` fallaba (10 ficheros sin formatear), por eso CI no
+estaba verde; se ejecuta `ruff format src tests` (solo formato, sin cambio de logica) y
+`ruff format --check` da exit 0. Gates: `pytest -q` 483 passed y 2 skipped, `ruff check
+src tests` exit 0, `mypy --strict src/m5wireless` exit 0.
+
 ---
 
 ## Estado actual

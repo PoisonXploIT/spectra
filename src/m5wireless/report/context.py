@@ -67,7 +67,9 @@ def cited_assets(ctx: ReportContext) -> tuple[tuple[str, ...], tuple[str, ...]]:
     la vez hallazgos que citan activos. Ese contraste hay que decirlo, no callarlo.
     """
     bssids = sorted({f.activo.bssid for f in ctx.ordered_findings() if f.activo.bssid})
-    client_macs = sorted({f.activo.client_mac for f in ctx.ordered_findings() if f.activo.client_mac})
+    client_macs = sorted(
+        {f.activo.client_mac for f in ctx.ordered_findings() if f.activo.client_mac}
+    )
     return tuple(bssids), tuple(client_macs)
 
 
@@ -164,7 +166,9 @@ def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
         return contexto, riesgos
 
     severidades = ", ".join(
-        f"{len(grouped[sev])} {SEVERITY_LABEL[sev].lower()}" for sev in SEVERITY_ORDER if grouped[sev]
+        f"{len(grouped[sev])} {SEVERITY_LABEL[sev].lower()}"
+        for sev in SEVERITY_ORDER
+        if grouped[sev]
     )
     top = [f for f in ordered if f.severidad in HIGH_SEVERITIES][:3] or ordered[:3]
     lista = "; ".join(
@@ -172,7 +176,9 @@ def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
         for finding in top
     )
     prioridad = top[0]
-    recomendacion = (prioridad.recomendacion or "").strip().rstrip(".") or "definir la actuacion en el triaje"
+    recomendacion = (prioridad.recomendacion or "").strip().rstrip(
+        "."
+    ) or "definir la actuacion en el triaje"
     riesgos = (
         f"El catalogo determinista (v{ctx.catalog_version}) ha arrojado {len(ordered)} "
         f"{_plural(len(ordered), 'hallazgo', 'hallazgos')} ({severidades}), de los cuales "

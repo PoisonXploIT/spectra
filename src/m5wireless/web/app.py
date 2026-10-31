@@ -65,12 +65,13 @@ _BRAND_PLACEHOLDER_TAGLINE = "{{brand_tagline}}"
 def _render_page(path: Path) -> Response:
     """Servir una plantilla con la marca aplicada (nombre, logo y tagline)."""
     text = path.read_text(encoding="utf-8")
-    rendered = text.replace(
-        _BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True)
-    ).replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20)).replace(
-        _BRAND_PLACEHOLDER_TAGLINE, html.escape(brand_tagline(), quote=True)
+    rendered = (
+        text.replace(_BRAND_PLACEHOLDER_NAME, html.escape(brand_name(), quote=True))
+        .replace(_BRAND_PLACEHOLDER_LOGO, logo_html(20))
+        .replace(_BRAND_PLACEHOLDER_TAGLINE, html.escape(brand_tagline(), quote=True))
     )
     return Response(content=rendered, media_type="text/html")
+
 
 # Rutas cuyo contenido cambia entre versiones del paquete: sin `Cache-Control`
 # el navegador aplica heuristic caching y puede servir CSS/JS viejo tras

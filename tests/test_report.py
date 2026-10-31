@@ -143,7 +143,9 @@ def test_executive_summary_has_two_narrative_paragraphs_before_the_table() -> No
     assert "WIFI-OPEN" in parrafos[1] and "Conclusion accionable" in parrafos[1]
     html = render_html(ctx)
     # La portada va antes del resumen: se cuentan solo los parrafos del resumen.
-    resumen_html = html.split("<h2>Resumen ejecutivo</h2>", 1)[1].split("<h2>Alcance y metodo</h2>", 1)[0]
+    resumen_html = html.split("<h2>Resumen ejecutivo</h2>", 1)[1].split(
+        "<h2>Alcance y metodo</h2>", 1
+    )[0]
     assert resumen_html.count("<p>") == 2
     assert "<table>" in resumen_html
 
@@ -494,7 +496,9 @@ def _annex_rows(markdown: str, section: str) -> list[str]:
 def _finding_table_rows(markdown: str) -> list[str]:
     """Filas de la tabla de hallazgos del resumen (las que empiezan por el indice)."""
     block = markdown.split("## Hallazgos", 1)[1].split("## Detalle", 1)[0]
-    return [line for line in block.splitlines() if line.startswith("| ") and not line.startswith("| # ")]
+    return [
+        line for line in block.splitlines() if line.startswith("| ") and not line.startswith("| # ")
+    ]
 
 
 def test_report_annex_lists_the_fixture_networks_and_clients(tmp_path: Path) -> None:
@@ -662,7 +666,9 @@ def test_render_pdf_con_M5W_CHROMIUM_PATH_inexistente_lo_dice(tmp_path: Path, mo
     assert "no existe" in str(excinfo.value)
 
 
-def test_write_report_pdf_sin_navegador_no_deja_un_pdf_a_medias(tmp_path: Path, monkeypatch) -> None:
+def test_write_report_pdf_sin_navegador_no_deja_un_pdf_a_medias(
+    tmp_path: Path, monkeypatch
+) -> None:
     """El md y el html se escriben; el pdf falla con mensaje claro y sin fichero roto."""
     monkeypatch.delenv("M5W_CHROMIUM_PATH", raising=False)
     monkeypatch.setattr("m5wireless.report.pdf._candidate_paths", list)
@@ -815,9 +821,7 @@ def test_cover_integrity_hash_is_recalculated_and_stable() -> None:
 def test_cover_lists_artifact_hashes_from_the_session() -> None:
     """Los hashes de la portada son los artefactos reales de la sesion."""
     digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
-    session = _session(
-        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
-    )
+    session = _session(artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),))
     ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
     html = render_html(ctx)
     assert "captura.log (20 bytes)" in html
@@ -829,9 +833,7 @@ def test_cover_lists_artifact_hashes_from_the_session() -> None:
 def test_artifact_table_lists_relative_path_bytes_and_sha256() -> None:
     """T-F3-04: la tabla de artefactos lista ruta relativa, bytes y SHA-256 en md y html."""
     digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
-    session = _session(
-        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
-    )
+    session = _session(artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),))
     ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
     markdown = render_markdown(ctx)
     html = render_html(ctx)
@@ -854,9 +856,7 @@ def test_pdf_prints_the_artifact_table_from_the_same_html(tmp_path: Path) -> Non
     if binary is None:
         pytest.skip("no hay chromium/edge: no se puede comprobar el PDF")
     digest = hashlib.sha256(b"Found network: Ch: 6\n").hexdigest()
-    session = _session(
-        artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),)
-    )
+    session = _session(artifacts=(Artifact("captura.log", "artifacts/captura.log", digest, 20),))
     ctx = _context((_finding("WIFI-OPEN", "alta", "Red abierta", "aa:bb:cc:dd:ee:01"),), session)
     write_report(tmp_path, ctx, ("html", "pdf"))
     html_text = (tmp_path / "report.html").read_text(encoding="utf-8")
