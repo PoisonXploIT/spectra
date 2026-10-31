@@ -20,6 +20,12 @@ snapshots/
 logs/
 # Sesiones de evaluacion (datos reales de cliente): nunca al git
 /data/sessions/
+# Higiene T-F0-05 (2026-10-31): bases de datos y carpetas de sesiones a cualquier nivel
+data/*.db
+data/sessions/
+data/*-sessions/
+*.sqlite
+*.sqlite3
 reports/
 *.pdf
 .coverage
