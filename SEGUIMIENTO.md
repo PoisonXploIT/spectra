@@ -460,6 +460,12 @@ de `brand_tagline()` coincide character a character),
 frase literal). Suite: 475 passed, 2 skipped; `ruff check src tests` y
 `mypy --strict src/m5wireless` con exit 0.
 
+Cierre (2026-10-31, T-F4-02): la `description` de `pyproject.toml` (linea 8) es la frase
+canonica de T-F4-01, literal y sin variantes; ya no aparece "Dashboard" ni "pipeline".
+`name = "m5stick-wireless-viewer"` permanece intacto (el renombrado se decide en F5,
+ASK_USER). Comprobado en disco el 2026-10-31: `grep -n "^description" pyproject.toml` da la
+frase canonica y `pytest tests/test_packaging.py -q` da 4 passed.
+
 ---
 
 ## Estado actual
