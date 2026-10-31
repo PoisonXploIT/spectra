@@ -35,3 +35,31 @@ jobs:
         run: pytest --cov=m5wireless --cov-report=term-missing
         env:
           CI: "true"
+
+      # Gate del demo end-to-end (T-F0-04): se ejecuta en el entorno del workflow
+      # (pip install -e ".[dev]"), no en el .venv local, y sin servidor web.
+      # Falla si el comando devuelve codigo distinto de 0, si no aparecen
+      # report.md y report.html en la carpeta de la sesion, o si no son 5 hallazgos.
+      - name: demo end-to-end (sin servidor web)
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          out="$(python -m m5wireless.cli demo --db "$tmp/demo.db" --root "$tmp/sessions")"
+          echo "$out"
+          hallazgos="$(printf '%s\n' "$out" | sed -n 's/^hallazgos: \([0-9][0-9]*\).*/\1/p' | tail -n 1)"
+          if [ "$hallazgos" != "5" ]; then
+            echo "ERROR: el demo no devolvio 5 hallazgos (obtenido: ${hallazgos:-ninguno})"
+            exit 1
+          fi
+          sesion="$(find "$tmp/sessions" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [ -z "$sesion" ]; then
+            echo "ERROR: no se creo la carpeta de la sesion en $tmp/sessions"
+            exit 1
+          fi
+          for fichero in report.md report.html; do
+            if [ ! -f "$sesion/$fichero" ]; then
+              echo "ERROR: falta $fichero en $sesion"
+              exit 1
+            fi
+          done
+          echo "demo OK: 5 hallazgos, report.md y report.html en $sesion"

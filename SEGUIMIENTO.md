@@ -68,6 +68,19 @@ fecha real del dia confirmada por `date` (sab., 31 de oct. de 2026, 13:30):
 Conteo anotado = conteo real de la salida. Nada que arreglar: la suite ya estaba verde tras
 T-F0-01 y T-F0-02.
 
+Gate de CI (2026-10-31, T-F0-04): se anade a `.github/workflows/ci.yml` (job `test`, matriz
+3.11/3.12) un paso `demo end-to-end (sin servidor web)` que ejecuta
+`python -m m5wireless.cli demo --db "$tmp/demo.db" --root "$tmp/sessions"` con `mktemp -d`,
+en el entorno del workflow (`pip install -e ".[dev]"`), sin `--serve`. El bloque lleva
+`set -euo pipefail` y falla si el comando devuelve codigo distinto de 0, si no aparecen
+`report.md` y `report.html` en la carpeta de la sesion, o si el contador no es 5 hallazgos.
+Comprobado en disco el 2026-10-31: el demo real da exit 0 y `hallazgos: 5` (session
+`20261031-demo-de-evaluacion`, informes en la carpeta de sesion); el YAML pasa
+`yaml.safe_load` (8 pasos en el job `test`) y la logica del paso, replicada en un script
+bash, da exit 1 en los tres casos rotos (4 hallazgos, informes ausentes, comando que
+exit 1) y exit 0 con el demo real. pytest 394 passed / 2 skipped, ruff y mypy --strict sin
+cambios (solo se toca el YAML).
+
 Listado revisado (26 apariciones, 5 ficheros de test):
 
 - `tests/fixtures/assessment/sesion_demo.json:2` (`"id": "20261024-demo"`): DATO de
