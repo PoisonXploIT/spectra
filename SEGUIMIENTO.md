@@ -201,6 +201,32 @@ src/m5wireless` con exit 0. Prueba de mutación: al sustituir `observed_counts` 
 fallar `test_report_says_sin_datos_observados_when_the_store_is_empty`; el código se restauró.
 Commit e8c7bba.
 
+Cierre (2026-10-31, T-F2-01, cierra D5): el informe se imprime a PDF con chromium headless,
+sin nueva plantilla ni dependencias. Fichero nuevo `src/m5wireless/report/pdf.py`:
+`find_chromium()` resuelve el binario por `M5W_CHROMIUM_PATH` y, si no está, por las rutas
+habituales de Windows (`C:\Program Files\Google\Chrome\Application\chrome.exe`, la variante
+x86, `Microsoft\Edge\Application\msedge.exe` como fallback documentado — Edge es Chromium y
+acepta las mismas opciones — y lo que haya en el PATH); `resolve_chromium()` lanza
+`ChromiumNotFoundError` con la solución en el mensaje («no se encontró chromium: instala
+Google Chrome (o Microsoft Edge) o fija la ruta del navegador en M5W_CHROMIUM_PATH») y, si la
+variable está fijada a una ruta inexistente, lo dice expresamente. `render_pdf(html_text,
+output)` escribe el HTML a un directorio temporal, lo pasa como URL `file://` y ejecuta
+`--headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf=<absoluta>` con timeout de
+60 s; valida la cabecera `%PDF` y borra el temporal. Detalle encontrado en disco: con la ruta
+relativa Chrome fallaba («Failed to write file data\sessions\...\report.pdf (0x3)»), por eso
+se resuelve la salida a absoluta. `writer.py` añade `pdf` a `FORMATS` y `DEFAULT_FORMATS =
+("md", "html")` (el PDF no se genera por defecto porque exige navegador); `cli.py --fmt` acepta
+`pdf` y captura el error claro con exit 1; `web/api.py` (POST `/api/sessions/{id}/report`)
+también. Comprobado en disco el 2026-10-31: `python -m m5wireless.cli report --session
+20261024-demo --fmt md,html,pdf` escribe `report.pdf` (124.966 bytes, cabecera `%PDF-1.4`,
+integridad verificada con 3 artefactos) y el PDF se abre y reproduce el mismo contenido que el
+HTML. Tests nuevos en `tests/test_report.py`: dos de error sin navegador (sin candidatas y con
+`M5W_CHROMIUM_PATH` inválida), uno de write_report que deja md y html escritos sin PDF roto,
+uno de formato desconocido y `test_report_pdf_se_genera_con_chromium_headless`, que hace
+`pytest.skip("no hay chromium/edge en el sistema: instala Google Chrome o fija
+M5W_CHROMIUM_PATH para generar el PDF")` si no hay binario. Suite: 437 passed, 2 skipped;
+`ruff check src tests` y `mypy --strict src/m5wireless` con exit 0. Commit 58609e3.
+
 Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files data`
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
