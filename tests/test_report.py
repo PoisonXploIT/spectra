@@ -116,6 +116,26 @@ def test_report_with_one_finding() -> None:
     assert "Alta" in md
 
 
+def test_narrative_agrees_in_number_with_the_counts() -> None:
+    """Coherencia gramatical (T-F5-04): con 1 hallazgo se dice '1 sigue abierto'.
+
+    La captura real de Bruce deja una sesion con un solo hallazgo abierto y una
+    sola comprobacion no evaluada; el resumen decía '1 sigue abiertos' y '1
+    comprobacion no se han podido evaluar'.
+    """
+    ctx = replace(
+        _context((_finding("WIFI-WPS", "media", "Red con WPS activado", "aa:bb:cc:dd:ee:01"),)),
+        gaps=({"rule_id": "WIFI-CONFIG-DRIFT", "motivo": "no hay sesiones previas"},),
+    )
+    md = render_markdown(ctx)
+    html = render_html(ctx)
+    assert "1 sigue abierto." in md
+    assert "sigue abiertos" not in md
+    assert "1 comprobacion no se ha podido evaluar" in md
+    assert "1 sigue abierto." in html
+    assert "1 comprobacion no se ha podido evaluar" in html
+
+
 def _summary_paragraphs(md: str) -> list[str]:
     """Lineas del Resumen ejecutivo, sin el titulo ni la tabla de severidad."""
     resumen = md.split("## Resumen ejecutivo", 1)[1].split("## Alcance y metodo", 1)[0]
@@ -483,6 +503,45 @@ def test_build_context_computes_the_gaps_from_the_store(tmp_path: Path) -> None:
         "WIFI-CONFIG-DRIFT",
     } <= rule_ids
     assert ctx.previous_sessions == 0
+    store.close()
+
+
+def test_build_context_lists_the_client_gap_when_no_clients_are_seen(tmp_path: Path) -> None:
+    """T-F5-04: sin clientes en la captura, WIFI-CLIENT-OPEN no se pudo evaluar.
+
+    La seguridad si esta aportada (wpa2), asi que WIFI-OPEN no es un hueco: el
+    informe no puede dar por buena la regla de cliente abierto con un cero de
+    clientes, y lo dice.
+    """
+    from m5wireless.models import Network, NetworkSeen
+    from m5wireless.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "g3.db")
+    root = tmp_path / "sessions"
+    session = create_session(store, "Sin clientes", root=root, inicio=T0)
+    store.apply(
+        NetworkSeen(
+            timestamp=T0,
+            firmware="bruce",
+            source="sdcard",
+            raw_line="mgmt aa:bb:cc:dd:ee:02 security=wpa2 wps=False",
+            network=Network(
+                bssid="aa:bb:cc:dd:ee:02",
+                ssid="Red",
+                channel=None,
+                rssi=None,
+                security="wpa2",
+                wps=False,
+            ),
+        )
+    )
+    close_session(store, session.id, root=root, closed_at=T0)
+    ctx = build_context(store, session.id)
+    rule_ids = {gap["rule_id"] for gap in ctx.gaps}
+    assert "WIFI-CLIENT-OPEN" in rule_ids
+    assert "WIFI-OPEN" not in rule_ids
+    markdown = render_markdown(ctx)
+    assert "WIFI-CLIENT-OPEN" in markdown
     store.close()
 
 

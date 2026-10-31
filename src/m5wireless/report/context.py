@@ -182,7 +182,8 @@ def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
     riesgos = (
         f"El catalogo determinista (v{ctx.catalog_version}) ha arrojado {len(ordered)} "
         f"{_plural(len(ordered), 'hallazgo', 'hallazgos')} ({severidades}), de los cuales "
-        f"{len(open_findings)} {_plural(len(open_findings), 'sigue', 'siguen')} abiertos. "
+        f"{len(open_findings)} {_plural(len(open_findings), 'sigue', 'siguen')} "
+        f"{_plural(len(open_findings), 'abierto', 'abiertos')}. "
         f"Los de mayor gravedad son: {lista}."
     )
     riesgos += (
@@ -192,7 +193,8 @@ def executive_narrative(ctx: ReportContext) -> tuple[str, str]:
     if ctx.gaps:
         riesgos += (
             f" Ademas, {len(ctx.gaps)} {_plural(len(ctx.gaps), 'comprobacion', 'comprobaciones')} "
-            "no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento."
+            f"{_plural(len(ctx.gaps), 'no se ha podido evaluar', 'no se han podido evaluar')} "
+            "por falta de dato: no deben leerse como un cumplimiento."
         )
     return contexto, riesgos
 
@@ -224,6 +226,7 @@ def _metadata_gaps(session: Session) -> tuple[dict[str, str], ...]:
 
 def _data_gaps(
     networks: tuple[NetworkFact, ...],
+    clients: tuple[ClientFact, ...],
     fired_rule_ids: set[str],
     previous_sessions: int,
 ) -> tuple[dict[str, str], ...]:
@@ -231,8 +234,18 @@ def _data_gaps(
 
     El informe debe decirlo: la ausencia de un hallazgo no es un aprobado. Solo
     se listan las reglas que no dispararon y cuya entrada no existia en la sesion.
+    Un cero en el anexo no se presenta como cumplimiento: si la regla necesita
+    clientes o seguridad y la captura no los aporta, se lista aqui.
     """
     gaps: list[dict[str, str]] = []
+    if not clients and "WIFI-CLIENT-OPEN" not in fired_rule_ids:
+        gaps.append(
+            {
+                "rule_id": "WIFI-CLIENT-OPEN",
+                "motivo": "la captura no registra clientes asociados: no se puede comprobar "
+                "si un cliente se conecta a una red abierta",
+            }
+        )
     if not any(net.security for net in networks):
         for rule_id in ("WIFI-OPEN", "WIFI-WEP", "WIFI-CLIENT-OPEN"):
             if rule_id not in fired_rule_ids:
@@ -290,6 +303,6 @@ def build_context(
         catalog_version=CATALOG_VERSION,
         generated_at=generated_at or utc_now(),
         previous_sessions=previous_sessions,
-        gaps=_data_gaps(networks, {f.rule_id for f in findings}, previous_sessions),
+        gaps=_data_gaps(networks, clients, {f.rule_id for f in findings}, previous_sessions),
         metadata_gaps=_metadata_gaps(session),
     )
