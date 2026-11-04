@@ -22,6 +22,14 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   explícito para `WIFI-CLIENT-OPEN` cuando la captura no registra clientes.
 - **Parsers**: seguridad y WPS extraídos de los beacons del pcap (RSN/WPA, vendor, privacy,
   open); importador de capturas desde la interfaz web.
+- **Fuente `wlan` (antena WiFi del propio PC, 2026-11-04)**: `WlanSource` sondea
+  `netsh wlan show networks mode=bssid` en un hilo con reintentos y backoff; parser
+  `wlan_scan` (stateful, etiquetas en español e inglés) extrae SSID, BSSID, canal, banda,
+  señal, autenticación y cifrado. CLI: `run --source wlan --wifi-interval 5
+  --wifi-interface Wi-Fi` y subcomando `wifi [--json]`. La consola de la UI se habilita por
+  `supports_commands()` de la fuente (el comando `scan` fuerza un escaneo) y se añade el cuadro
+  "Nuevas redes wifi". Comprobación: `python -m m5wireless.cli wifi` sale 0 y lista la red
+  visible; `tests/test_wlan_source.py` (8 tests).
 - **Gates de calidad en CI**: cobertura de `findings/` y `report/` al 90 %; gate de
   accesibilidad y responsive (`scripts/a11y_gate.py`: axe-core sin violaciones
   `serious`/`critical` y 0 desbordamiento a 390 px en `/` y `/evaluacion`); e2e de
