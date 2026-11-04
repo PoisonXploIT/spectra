@@ -711,8 +711,17 @@ def serial_send(body: SerialSendRequest, request: Request) -> SerialSendResponse
     400 si el comando queda vacio tras el saneado.
     """
     collector = getattr(request.app.state, "collector", None)
-    if not isinstance(collector, Collector) or collector.source_type != "serial":
-        raise HTTPException(409, "la consola serial solo esta disponible con fuente serial")
+    supports = getattr(getattr(collector, "source", None), "supports_commands", None)
+    # Un stub de tests puede no declarar la capacidad: si tiene send_line, vale.
+    interactive = (
+        supports() if callable(supports) else hasattr(getattr(collector, "source", None), "send_line")
+    )
+    if not isinstance(collector, Collector) or not interactive:
+        raise HTTPException(
+            409,
+            "la consola serial solo esta disponible con fuente serial "
+            "o con la antena wifi del PC",
+        )
     text = _sanitize_command(body.text)
     if not text:
         raise HTTPException(400, "comando vacio")

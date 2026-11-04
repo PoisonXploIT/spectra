@@ -12,6 +12,7 @@ from __future__ import annotations
 from . import (
     evil_m5project,  # noqa: F401
     marauder,  # noqa: F401
+    wlan_scan,  # noqa: F401 - antena WiFi del PC
 )
 from .base import AbstractParser, CompositeParser
 from .registry import ParserRegistry, get_parser, registry

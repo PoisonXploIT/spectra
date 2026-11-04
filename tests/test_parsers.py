@@ -198,6 +198,7 @@ class TestCompositeAndRegistry:
             "marauder",
             "evil_m5project",
             "bruce",
+            "wlan",
         }
 
 

@@ -115,6 +115,19 @@
 
     <div id="filter-chips" class="chips" aria-label="Filtros activos"></div>
 
+    <section class="panel new-wifi" aria-label="Nuevas redes wifi detectadas por la antena del PC">
+      <div class="panel-head">
+        <h2>Nuevas redes wifi</h2>
+        <span class="badge" id="new-wifi-count" aria-live="polite">0</span>
+      </div>
+      <ul id="new-wifi-list" class="new-wifi-list" aria-live="polite"></ul>
+      <p class="mini" id="new-wifi-note">
+        Redes que detecta la antena WiFi de este PC desde que se abrio esta pagina
+        (fuente <code>wlan</code>, sin hardware externo). Cada red nueva aparece aqui
+        y deja su linea en la consola serial.
+      </p>
+    </section>
+
     <main class="grid">
       <section class="panel" aria-label="Redes">
         <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de redes observadas">

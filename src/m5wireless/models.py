@@ -17,12 +17,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-SourceType = Literal["serial", "file", "sdcard"]
+# `wlan` es la antena WiFi del propio PC (netsh): no hay firmware externo.
+SourceType = Literal["serial", "file", "sdcard", "wlan"]
 
 # Fuente de una sesion de evaluacion. Es mas amplia que `SourceType` (la de los
 # eventos), porque una sesion puede abrirse desde Bruce o su WebUI sin que
 # exista un parser por linea para ello.
-SessionSource = Literal["serial", "file", "sdcard", "bruce", "bruce-web"]
+SessionSource = Literal[
+    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan"
+]
 SessionStatus = Literal["abierta", "cerrada"]
 Severity = Literal["critica", "alta", "media", "baja", "info"]
 FindingStatus = Literal["abierto", "aceptado", "falso_positivo", "corregido"]
@@ -30,7 +33,9 @@ FindingStatus = Literal["abierto", "aceptado", "falso_positivo", "corregido"]
 SEVERITIES: tuple[str, ...] = ("critica", "alta", "media", "baja", "info")
 FINDING_STATUSES: tuple[str, ...] = ("abierto", "aceptado", "falso_positivo", "corregido")
 SESSION_STATUSES: tuple[str, ...] = ("abierta", "cerrada")
-SESSION_SOURCES: tuple[str, ...] = ("serial", "file", "sdcard", "bruce", "bruce-web")
+SESSION_SOURCES: tuple[str, ...] = (
+    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan"
+)
 
 
 def utc_now() -> datetime:

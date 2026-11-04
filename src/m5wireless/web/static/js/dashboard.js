@@ -26,6 +26,10 @@
   // ---- estado ----
   const networks = new Map(); // bssid -> {bssid, ssid, channel, rssi, last_seen}
   const clients = new Map(); // mac -> {mac, bssid}
+  // Cuadro "Nuevas redes wifi": redes aportadas por la antena del PC (fuente wlan)
+  // que no estaban cargadas al abrir la pagina.
+  const newWifi = new Map(); // bssid -> {bssid, ssid, channel, rssi, security, at}
+  const baselineBssids = new Set(); // bssids ya presentes en la carga inicial
   // Ventana de actividad para las sparklines: timestamps de eventos recientes.
   const activity = { networks: [], clients: [] };
   let sortKey = "last_seen";
@@ -56,6 +60,8 @@
   const serialInput = $("serial-input");
   const serialSendBtn = $("serial-send");
   const serialHint = $("serial-hint");
+  const newWifiEl = $("new-wifi-list");
+  const newWifiCountEl = $("new-wifi-count");
 
   // ---- utilidades ----
 
@@ -139,6 +145,56 @@
     bucket.push(t);
     const cutoff = Date.now() - SPARK_WINDOW_MS;
     while (bucket.length > 0 && bucket[0] < cutoff) bucket.shift();
+  }
+
+  // ---- nuevas redes wifi (fuente wlan: la antena del PC) ----
+
+  function renderNewWifi() {
+    if (!newWifiEl) return;
+    newWifiEl.textContent = "";
+    const items = Array.from(newWifi.values()).slice(-20).reverse();
+    if (items.length === 0) {
+      const li = document.createElement("li");
+      li.className = "new-wifi-empty";
+      li.textContent = "sin redes nuevas en esta pagina";
+      newWifiEl.appendChild(li);
+    } else {
+      for (const n of items) {
+        const li = document.createElement("li");
+        li.className = "new-wifi-item";
+        const ssid = document.createElement("span");
+        ssid.className = "new-wifi-ssid";
+        ssid.textContent = n.ssid || "(sin SSID)";
+        const meta = document.createElement("span");
+        meta.className = "new-wifi-meta mono";
+        meta.textContent = [
+          n.bssid,
+          n.channel === null || n.channel === undefined ? "canal -" : `canal ${n.channel}`,
+          n.rssi === null || n.rssi === undefined ? "-" : `${n.rssi} dBm`,
+          n.security || "seguridad no aportada",
+        ].join(" - ");
+        li.append(ssid, meta);
+        newWifiEl.appendChild(li);
+      }
+    }
+    if (newWifiCountEl) newWifiCountEl.textContent = String(newWifi.size);
+  }
+
+  // Una red es "nueva" si no estaba en la tabla al abrir la pagina.
+  function markNewNetwork(data, force = false) {
+    if (!data || !data.bssid) return;
+    if (!force && (baselineBssids.has(data.bssid) || newWifi.has(data.bssid))) return;
+    if (newWifi.has(data.bssid)) return;
+    newWifi.set(data.bssid, {
+      bssid: data.bssid,
+      ssid: data.ssid || null,
+      channel: data.channel === undefined ? null : data.channel,
+      rssi: data.rssi === undefined ? null : data.rssi,
+      security: data.security === undefined ? null : data.security,
+      at: data.timestamp || data.last_seen,
+    });
+    renderNewWifi();
+    announce(`Nueva red wifi: ${data.ssid || data.bssid}`);
   }
 
   // ---- consola ----
@@ -737,6 +793,7 @@
   function handleEvent(data) {
     if (data.event === "network_seen") {
       upsertNetwork(data);
+      markNewNetwork(data);
       trackActivity(activity.networks, data.timestamp || data.last_seen);
       renderChannels();
       updateCounters();
@@ -826,9 +883,16 @@
     connStatusEl.textContent = `fuente: ${bits.join(" · ")}`;
     connStatusEl.title = connStatusEl.textContent;
     connStatusEl.className = `status ${ok ? "status-online" : "status-warn"}`;
-    // La consola solo funciona con una fuente serial conectada; con file/demo
-    // o SD la entrada queda deshabilitada y el motivo se lee en el hint.
-    setSerialEnabled(data.source === "serial", `la consola de comandos no esta disponible con fuente ${data.source}`);
+    // La consola funciona con fuentes interactivas: serial (Marauder/Bruce) o la
+    // antena wifi del PC (`scan` fuerza un escaneo). Con file/demo o SD queda
+    // deshabilitada y el motivo se lee en el hint.
+    const interactive = data.source === "serial" || data.source === "wlan";
+    setSerialEnabled(
+      interactive,
+      interactive
+        ? "escribe un comando (scan) y pulsa Enviar"
+        : `la consola de comandos no esta disponible con fuente ${data.source}`
+    );
   }
 
   // Stats del collector expuestos por /api/health (lineas/eventos/errores).
@@ -1539,12 +1603,34 @@
     renderChips();
     showSkeletons();
     try {
-      const [nets, cls, cons] = await Promise.all([
+      const [nets, cls, cons, st] = await Promise.all([
         fetchJSON("/api/networks"),
         fetchJSON("/api/clients"),
         fetchJSON(`/api/console?limit=${CONSOLE_LIMIT}`),
+        fetchJSON("/api/status").catch((_err) => null),
       ]);
-      for (const n of nets.networks) upsertNetwork(n);
+      for (const n of nets.networks) {
+        upsertNetwork(n);
+        baselineBssids.add(n.bssid);
+      }
+      // Con la antena del PC no hay "antes/después": el escaner arranca solo. La
+      // caja se siembra con lo que ya ve la fuente wlan para que el cuadro tenga
+      // contenido desde la primera carga.
+      if (st && st.source === "wlan") {
+        for (const n of nets.networks) {
+          markNewNetwork(
+            {
+              bssid: n.bssid,
+              ssid: n.ssid,
+              channel: n.channel,
+              rssi: n.rssi,
+              security: n.security,
+              timestamp: n.last_seen,
+            },
+            true
+          );
+        }
+      }
       for (const c of cls) upsertClient(c);
       for (const line of cons.lines) {
         appendConsoleLine({
@@ -1566,6 +1652,7 @@
     renderTable();
     updateCounters();
     renderChannels();
+    renderNewWifi();
     connectSSE();
   }
 

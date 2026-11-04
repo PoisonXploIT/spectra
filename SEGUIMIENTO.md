@@ -38,7 +38,7 @@ No duplicar en otras secciones (motivo: el prompt duplicado de la seccion
 ```text
 Continúa Spectra (repo github.com/PoisonXploIT/m5wireless; el comando y el
 modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
-m5stick-wireless-viewer) en C:\Users\Sammi\m5stick-wireless-viewer
+m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios). Lee SEGUIMIENTO.md (changelog
 v3.4.0). Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
@@ -70,7 +70,7 @@ la constante sintetica del propio test (`NOW`, `T0`) o de un identificador nombr
 y `grep -rn "assert.*202610" tests/` no devuelve lineas.
 
 Verificacion (2026-10-31, T-F0-03): los tres comandos de calidad salen con exit 0 en el
-venv del repo (`C:\Users\Sammi\m5stick-wireless-viewer\.venv\Scripts\python.exe`), con la
+venv del repo (`C:\Users\usuario\m5stick-wireless-viewer\.venv\Scripts\python.exe`), con la
 fecha real del dia confirmada por `date` (sab., 31 de oct. de 2026, 13:30):
 - `python -m pytest -q` -> 394 passed, 2 skipped in 16.79 s (exit 0).
 - `python -m ruff check src tests` -> All checks passed! (exit 0).
@@ -312,7 +312,7 @@ Higiene de datos (2026-10-31, T-F0-05): comprobado en disco con `git ls-files da
 (vacío) y `git status --short` (limpio): no había `.db`, `data/sessions/` ni carpetas de
 sesiones trackeadas, así que no hace falta `git rm --cached`. Se endurece `.gitignore`
 (commit 33daaee) con `data/*.db`, `data/sessions/`, `data/*-sessions/`, `*.sqlite` y
-`*.sqlite3` para cubrir artefactos a cualquier nivel (los de `C:\Users\Sammi\m5stick-wireless-viewer\data\`
+`*.sqlite3` para cubrir artefactos a cualquier nivel (los de `C:\Users\usuario\m5stick-wireless-viewer\data\`
 — demo.db, e2e_test.db, ejemplo.db, ejemplo-sessions/, sessions/ — ya caían en `/data/`).
 Los `.log` que siguen en el indice son intencionales y se conservan:
 `src/m5wireless/data/demo_scan.log` (demo empaquetado) y `tests/fixtures/*.log`
@@ -388,7 +388,7 @@ inexistente); `ruff check src tests` y `mypy --strict src/m5wireless` con exit 0
 
 Cierre (2026-10-31, T-F3-03): la cadena demo -> verify -> deliver se ejercita de punta
 a punta sin UI y queda documentada. Comprobado en disco el 2026-10-31 con
-`m5wireless 3.5.0` sobre `C:\Users\Sammi\AppData\Local\Temp\f3-t111dcc36`: `demo
+`m5wireless 3.5.0` sobre `C:\Users\usuario\AppData\Local\Temp\f3-t111dcc36`: `demo
 --db <tmp>\demo.db --root <tmp>\sesiones --cliente Acme ...` sale exit 0 (sesión
 `20261031-demo-de-evaluacion`, 5 hallazgos, `artifacts/demo_capture.pcap`, 1 artefacto
 hasheado); `verify <tmp>\sesiones\20261031-demo-de-evaluacion` sale exit 0 con
@@ -413,7 +413,7 @@ plantilla propia de PDF: `report/pdf.py` imprime el mismo HTML, así que la tabl
 al PDF. La demo escribía solo md y html: `_cmd_demo` pide ahora `("md", "html", "pdf")`
 y, si no hay chromium/edge, avisa (`aviso: no se genero report.pdf (...)`) y se queda
 con md y html sin fallar. Comprobado en disco el 2026-10-31 con `m5wireless 3.5.0` sobre
-`C:\Users\Sammi\AppData\Local\Temp\bt\_t363544e5_f3`: la demo deja `report.md`,
+`C:\Users\usuario\AppData\Local\Temp\bt\_t363544e5_f3`: la demo deja `report.md`,
 `report.html` y `report.pdf` (166 KB, cabecera `%PDF`) con la fila
 `demo_capture.pcap | artifacts/demo_capture.pcap | 384 | 2847dcfd...bf56c07f`; el texto
 del PDF (extraído con LiteParse) muestra `Artefacto / Ruta relativa / Bytes / SHA-256`
@@ -1053,7 +1053,7 @@ CSP, raices, movil 390). Pendiente conocido: contraste del boton "Seguir"
 Mini prompt para retomar:
 
 ```text
-Continua m5wireless en C:\Users\Sammi\m5stick-wireless-viewer (main; tras el plan
+Continua m5wireless en C:\Users\usuario\m5stick-wireless-viewer (main; tras el plan
 de mejora del 2026-10-24: Host+token, raices permitidas, CSP, responsive 390,
 consola con seguir/busqueda, filtros en URL, importador con progreso y export con
 dialogo; 269 tests, ruff y mypy --strict limpios; sin release nueva).
@@ -1077,7 +1077,7 @@ Trabajo no gated: roadmap de unificacion (items 2 y 3 siguen gated por hardware)
   es un proyecto aparte: publicar `m5wireless` en PyPI y dejar el antiguo como
   alias de transicion.
 - Home del blog (`content/index.md`): enlace directo a `github.com/PoisonXploIT/m5wireless`.
-- La carpeta local sigue siendo `C:\Users\Sammi\m5stick-wireless-viewer` (no renombrada;
+- La carpeta local sigue siendo `C:\Users\usuario\m5stick-wireless-viewer` (no renombrada;
   el remote ya apunta al nuevo nombre).
 
 ### v3.5.0 — consola de evaluacion WiFi (fase A; pendiente de tag/release)
@@ -1306,7 +1306,7 @@ Mini prompt para retomar:
 ```text
 Continúa m5stick-wireless-viewer en C:/Users/Sammi/m5stick-wireless-viewer
 (rama main; v3.0.0 publicada en GitHub y PyPI; 103 tests, ruff + mypy --strict limpios).
-Lee SEGUIMIENTO.md (repo) y PLAN.md (C:\Users\Sammi\m5stick-wireless-viewer-plan).
+Lee SEGUIMIENTO.md (repo) y PLAN.md (C:\Users\usuario\m5stick-wireless-viewer-plan).
 Objetivo: v3.1 — (1) vista de detalle de red: GET /api/networks/{bssid} ya existe, falta pagina
 HTML + link desde la tabla de index.html; (2) Chart.js con evolucion RSSI/actividad temporal;
 (3) parsers stubs WiFi Duck / Hash Monster / PacketMonitor SOLO con fixtures reales.

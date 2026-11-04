@@ -34,7 +34,7 @@ class FileSource(AbstractSource):
         r"""Estado para el dashboard: solo el nombre del fichero, nunca la ruta.
 
         `path` es la ruta que paso el operador (puede ser absoluta, p. ej.
-        `C:\Users\Sammi\data\demo_scan.log`). Lo que se muestra al usuario es
+        `C:\Users\usuario\data\demo_scan.log`). Lo que se muestra al usuario es
         `file:demo_scan.log`: el nombre. Filtrar la ruta absoluta no es un detalle
         estético: revela el usuario, la estructura del disco y donde están los
         pcaps (P0.3).

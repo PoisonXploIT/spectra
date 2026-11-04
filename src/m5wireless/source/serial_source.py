@@ -148,6 +148,9 @@ class SerialSource(AbstractSource):
             "baudrate": self._baudrate,
         }
 
+    def supports_commands(self) -> bool:
+        return True
+
     async def start(self, callback: LineCallback) -> None:
         loop = asyncio.get_running_loop()
         self._running = True

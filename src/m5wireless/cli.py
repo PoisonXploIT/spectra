@@ -144,6 +144,9 @@ DEFAULTS: dict[str, Any] = {
     "splunk_url": None,
     "splunk_token": None,
     "splunk_verify_ssl": True,
+    # Fuente wlan: la antena WiFi del propio PC (netsh), sin hardware externo.
+    "wifi_interval": 5.0,
+    "wifi_interface": None,
 }
 
 _ENV_MAP: dict[str, str] = {
@@ -158,6 +161,8 @@ _ENV_MAP: dict[str, str] = {
     "bruce_password": "M5W_BRUCE_PASSWORD",
     "bruce_fs": "M5W_BRUCE_FS",
     "sdcard_dir": "M5W_SDCARD_DIR",
+    "wifi_interval": "M5W_WIFI_INTERVAL",
+    "wifi_interface": "M5W_WIFI_INTERFACE",
     "splunk_url": "M5W_SPLUNK_HEC_URL",
     "splunk_token": "M5W_SPLUNK_HEC_TOKEN",
     "splunk_verify_ssl": "M5W_SPLUNK_VERIFY_SSL",
@@ -224,6 +229,8 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
         "db_path",
         "url",
         "sdcard_dir",
+        "wifi_interval",
+        "wifi_interface",
     )
     for key in cli_keys:
         value = getattr(args, key)
@@ -242,6 +249,7 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
     # Normalización de tipos (env/toml llegan como str).
     config["baudrate"] = int(config["baudrate"])
     config["web_port"] = int(config["web_port"])
+    config["wifi_interval"] = float(config["wifi_interval"])
     verify = config["splunk_verify_ssl"]
     if isinstance(verify, str):
         config["splunk_verify_ssl"] = verify.strip().lower() in ("1", "true", "yes", "on")
@@ -686,6 +694,65 @@ def _cmd_deliver(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_wifi(args: argparse.Namespace) -> int:
+    """Escanear una vez la antena WiFi del PC y imprimir las redes detectadas.
+
+    Permite comprobar la fuente `wlan` sin levantar el dashboard. No escribe en la
+    BD de la instancia: solo parsea y muestra.
+    """
+    from .parser.wlan_scan import WlanScanParser
+    from .source.wlan_source import WlanSource
+
+    source = WlanSource(interval=args.interval, interface=args.interface)
+    try:
+        output = source.scan_text()
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"error: no se pudo leer la antena wifi: {exc}", file=sys.stderr)
+        return 2
+
+    parser = WlanScanParser()
+    rows: list[Network] = []
+    for line in output.splitlines():
+        event = parser.parse(line, received_at=utc_now(), source="wlan")
+        if isinstance(event, NetworkSeen):
+            rows.append(event.network)
+    closing = parser.parse("[wlan] fin de escaneo", received_at=utc_now(), source="wlan")
+    if isinstance(closing, NetworkSeen):
+        rows.append(closing.network)
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "redes": [
+                        {
+                            "bssid": n.bssid,
+                            "ssid": n.ssid,
+                            "channel": n.channel,
+                            "rssi": n.rssi,
+                            "security": n.security,
+                            "n_clients": n.n_clients,
+                        }
+                        for n in rows
+                    ],
+                    "total": len(rows),
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
+    if not rows:
+        print("sin redes wifi visibles (la antena no detecta nada)")
+        return 0
+    for n in rows:
+        channel = "-" if n.channel is None else str(n.channel)
+        rssi = "-" if n.rssi is None else str(n.rssi)
+        print(f"{n.ssid or '(sin SSID)'}  {n.bssid}  canal {channel}  {rssi} dBm  {n.security or '-'}")
+    print(f"{len(rows)} redes wifi visibles desde la antena del PC")
+    return 0
+
+
 def _cmd_verify(args: argparse.Namespace) -> int:
     """Verificar la integridad de la evidencia de una carpeta de sesión.
 
@@ -867,6 +934,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         demo_path = _demo_log_path()
         cfg["source"] = "file"
         cfg["log_path"] = str(demo_path)
+    # La antena del PC no habla ningún firmware de ESP32: si no se pide otro
+    # parser, se usa el de netsh para que el modo auto no reintente Marauder.
+    if cfg["source"] == "wlan" and cfg["firmware"] == "auto":
+        cfg["firmware"] = "wlan"
     try:
         parser = get_parser(str(cfg["firmware"]))
     except ValueError as exc:
@@ -921,6 +992,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
         raw_artifacts = getattr(args, "artifacts_dir", None)
         out_dir = _ensure_dir(raw_artifacts) if raw_artifacts else None
         source.observe_files(_pcap_file_handler(collector_box, out_dir, source_tag="sdcard"))
+    elif cfg["source"] == "wlan":
+        from .source.wlan_source import WlanSource
+
+        source = WlanSource(
+            interval=float(cfg["wifi_interval"]),
+            interface=cfg["wifi_interface"],
+        )
+        print(
+            f"m5wireless: antena wifi del PC, escaneo cada {cfg['wifi_interval']}s "
+            f"(interfaz: {cfg['wifi_interface'] or 'todas'})"
+        )
     elif cfg["source"] == "serial":
         from .source.serial_source import list_ports, pick_port
 
@@ -973,6 +1055,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if cfg["source"] in ("serial", "bruce", "bruce-web")
         else "sdcard"
         if cfg["source"] == "sdcard"
+        else "wlan"
+        if cfg["source"] == "wlan"
         else "file"
     )
     collector = Collector(source, parser, store, source_type=source_type)
@@ -1032,12 +1116,13 @@ def build_parser() -> argparse.ArgumentParser:
     run_p = subparsers.add_parser("run", help="captura + dashboard web (por defecto)")
     run_p.add_argument(
         "--source",
-        choices=("serial", "file", "bruce", "bruce-web", "sdcard"),
+        choices=("serial", "file", "bruce", "bruce-web", "sdcard", "wlan"),
         default=None,
         help=(
             "serial = Marauder/Evil-M5Project en vivo; bruce = CLI Bruce + poller de "
             "storage; bruce-web = WebUI HTTP de Bruce (sin serial); sdcard = capturas "
-            "de una SD montada en el PC (Bruce/Marauder/Flipper/Hound)"
+            "de una SD montada en el PC (Bruce/Marauder/Flipper/Hound); "
+            "wlan = antena WiFi del propio PC (netsh, sin hardware externo)"
         ),
     )
     run_p.add_argument(
@@ -1074,6 +1159,19 @@ def build_parser() -> argparse.ArgumentParser:
         dest="sdcard_dir",
         default=None,
         help="directorio donde esta montada la SD (source=sdcard; o M5W_SDCARD_DIR)",
+    )
+    run_p.add_argument(
+        "--wifi-interval",
+        dest="wifi_interval",
+        type=float,
+        default=None,
+        help="segundos entre escaneos de la antena wifi (source=wlan; defecto 5)",
+    )
+    run_p.add_argument(
+        "--wifi-interface",
+        dest="wifi_interface",
+        default=None,
+        help="nombre de la interfaz wifi (source=wlan; defecto: todas)",
     )
     run_p.add_argument(
         "--artifacts-dir",
@@ -1242,6 +1340,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
     verify_p.set_defaults(func=_cmd_verify)
+
+    wifi_p = subparsers.add_parser(
+        "wifi",
+        help="escaneo de la antena wifi del propio PC (una pasada, sin levantar la web)",
+    )
+    wifi_p.add_argument("--interface", default=None, help="nombre de la interfaz wifi (defecto: todas)")
+    wifi_p.add_argument("--interval", type=float, default=5.0, help="segundos entre escaneos (solo informativo en esta pasada)")
+    wifi_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
+    wifi_p.set_defaults(func=_cmd_wifi)
 
     return parser
 

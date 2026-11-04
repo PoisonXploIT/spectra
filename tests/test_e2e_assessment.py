@@ -12,7 +12,7 @@ Paso de PDF: se imprime con el navegador del sistema (chromium headless). Si no
 hay Chrome/Edge, el test se SALTA con `pytest.skip` y no falla. Para ejecutarlo
 con chromium instalado:
 
-    C:\\Users\\Sammi\\m5stick-wireless-viewer\\.venv\\Scripts\\python.exe -m pytest tests/test_e2e_assessment.py -q -rs
+    C:\\Users\\usuario\\m5stick-wireless-viewer\\.venv\\Scripts\\python.exe -m pytest tests/test_e2e_assessment.py -q -rs
 
 Con navegador instalado el PDF se genera solo; si esta en una ruta no habitual,
 se le dice donde está:

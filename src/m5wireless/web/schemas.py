@@ -34,6 +34,7 @@ class NetworkRead(BaseModel):
     ssid: str | None
     channel: int | None
     rssi: int | None
+    security: str | None = None
     n_clients: int
     client_macs: list[str]
     first_seen: datetime
@@ -364,6 +365,7 @@ def network_read(net: Network) -> NetworkRead:
         ssid=net.ssid,
         channel=net.channel,
         rssi=net.rssi,
+        security=net.security,
         n_clients=net.n_clients,
         client_macs=sorted(net.clients),
         first_seen=net.first_seen,
@@ -434,6 +436,7 @@ def event_to_json(event: ObservationEvent) -> dict[str, object]:
             "ssid": event.network.ssid,
             "channel": event.network.channel,
             "rssi": event.network.rssi,
+            "security": event.network.security,
             "raw_line": event.raw_line,
         }
     if isinstance(event, ClientAssociated):

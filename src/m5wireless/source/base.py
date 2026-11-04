@@ -33,6 +33,15 @@ class AbstractSource(ABC):
         """
         return {"state": "desconocido"}
 
+    def supports_commands(self) -> bool:
+        """True si la fuente admite comandos desde la consola de la UI.
+
+        La fuente de la antena del PC (`WlanSource`) los admite (`scan`), aunque
+        no sea una fuente serial: por eso el endpoint no decide por el tipo de
+        fuente, sino por esta capacidad.
+        """
+        return False
+
     def send_line(self, text: str) -> None:
         """Enviar una linea de comando a la fuente, si la fuente es interactiva.
 
