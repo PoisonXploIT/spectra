@@ -82,21 +82,27 @@ async function main() {
   send(ws, 6, "Runtime.evaluate", {
     expression: "(() => {" +
       "  const select = document.getElementById('session-select');" +
-      "  if (!select) return 0;" +
+      "  if (!select) return JSON.stringify({hallazgos: 0, esperado: false});" +
       "  const closed = [...select.options].map((o) => o.value).filter((v) => v && !v.endsWith('-viva'));" +
       "  if (closed.length && select.value !== closed[0]) {" +
       "    select.value = closed[0];" +
       "    select.dispatchEvent(new Event('change'));" +
       "  }" +
-      "  return document.querySelectorAll('.finding').length;" +
+      "  return JSON.stringify({hallazgos: document.querySelectorAll('.finding').length, esperado: true});" +
       "})()",
   });
-  let hallazgos = Number(valueOf(await wait(ws, 6, 10000)) || 0);
-  for (let attempt = 0; attempt < 8 && hallazgos === 0; attempt += 1) {
+  let render = JSON.parse(valueOf(await wait(ws, 6, 10000)) || "{}");
+  for (let attempt = 0; render.esperado && (render.hallazgos || 0) === 0 && attempt < 8; attempt += 1) {
     await sleep(700);
-    send(ws, 6, "Runtime.evaluate", { expression: "document.querySelectorAll('.finding').length" });
-    hallazgos = Number(valueOf(await wait(ws, 6, 10000)) || 0);
+    send(ws, 6, "Runtime.evaluate", {
+      expression: "JSON.stringify({hallazgos: document.querySelectorAll('.finding').length, esperado: true})",
+    });
+    render = JSON.parse(valueOf(await wait(ws, 6, 10000)) || "{}");
   }
+  const hallazgos = render.hallazgos || 0;
+  // Medir la plantilla vacia es un falso positivo: si la consola tiene sesion
+  // y no pinta hallazgos, el JS esta roto y el gate debe fallar.
+  const renderizado = !render.esperado || hallazgos > 0;
   await sleep(500);
 
   send(ws, 7, "Runtime.evaluate", {
@@ -126,7 +132,7 @@ async function main() {
       "})()",
   });
   const data = JSON.parse(valueOf(await wait(ws, 7, 30000)) || "{}");
-  const ok = data.scrollWidth <= width && data.overflowCount === 0;
+  const ok = data.scrollWidth <= width && data.overflowCount === 0 && renderizado;
 
   console.log(
     JSON.stringify({
@@ -137,6 +143,7 @@ async function main() {
       hallazgos_renderizados: hallazgos,
       elementos_desbordados: data.overflowCount,
       muestra: data.sample,
+      renderizado,
       ok,
     })
   );

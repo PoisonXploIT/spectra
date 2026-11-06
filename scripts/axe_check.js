@@ -114,6 +114,13 @@ async function main() {
     state = JSON.parse(valueOf(await wait(ws, renderId, 10000)) || "{}");
   }
   console.log(`renderizado en ${url}: ${JSON.stringify(state)}`);
+  // Si la pagina tiene sesion pero no pinta ni un hallazgo, el JS esta roto
+  // (un error de sintaxis deja la plantilla vacia) y el gate daría un falso
+  // positivo: axe y el responsive medirian una pagina vacia.
+  const renderizado = !state.esperado || state.hallazgos > 0;
+  if (!renderizado) {
+    console.error("AVISO: la pagina no renderizo hallazgos; el JS de la consola no cargo");
+  }
 
   send(ws, nextId++, "Runtime.evaluate", { expression: axeSource });
   console.error("paso 4: inyectando axe-core");
@@ -132,6 +139,7 @@ async function main() {
       url,
       viewport: state.viewport || width,
       hallazgos: state.hallazgos || 0,
+      renderizado,
       violaciones_total: violations.length,
       violaciones_blocking: blocking.length,
       detalle: violations.map((violation) => ({

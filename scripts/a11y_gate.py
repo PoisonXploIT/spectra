@@ -243,7 +243,12 @@ def main() -> int:
             data = parse_json_line(output)
             blocking = int(data.get("violaciones_blocking", -1))
             total = int(data.get("violaciones_total", -1))
-            if code == 0:
+            rendered = bool(data.get("renderizado", True))
+            if not rendered:
+                print(f"axe {path}: la pagina no renderizo hallazgos (JS de la consola roto) -> FALLA")
+                failures.append(f"render {path}")
+                exit_code = 1
+            if code == 0 and rendered:
                 print(f"axe {path}: {total} violaciones, {blocking} blocking (serious/critical) -> OK")
             elif code == 1:
                 print(f"axe {path}: {blocking} violaciones blocking -> FALLA")

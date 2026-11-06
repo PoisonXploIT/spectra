@@ -8,6 +8,9 @@ panel de lineas raw.
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -642,3 +645,50 @@ def test_chrome_inside_gradient_panels_stays_legible(client: TestClient) -> None
         block = css.split(anchor, 1)[1][:400]
         assert "background: var(--panel" in block, f"{anchor} deja las celdas sobre el degradado"
         assert "panel-gradient" not in block, f"{anchor} aplica el degradado a las celdas"
+
+
+REPO = Path(__file__).resolve().parent.parent
+JS_DIR = REPO / "src" / "m5wireless" / "web" / "static" / "js"
+
+
+def test_static_js_no_une_litales_de_string_adjacentes(client: TestClient) -> None:
+    """Regla H1.3 (2026-11-06): dos literales de string seguidos sin `+` rompen el fichero.
+
+    El 2026-11-06 un aviso de dos lineas en assessment.js se escribio como
+    "texto " "continuacion" (valido en otros lenguajes, no en JS): SyntaxError,
+    todo el JS de la consola no cargaba, la pagina quedaba vacia y el gate a11y
+    daba OK midiendo la plantilla sin hallazgos. El gate ahora exige hallazgos
+    renderizados; esta prueba lo evita antes de abrir el navegador.
+    """
+    adjacent = re.compile(r'"[^"\n]*"\s*\n\s*"[^"\n]*"')
+    for path in sorted(JS_DIR.glob("*.js")):
+        text = path.read_text(encoding="utf-8")
+        hit = adjacent.search(text)
+        if hit:
+            linea = text[: hit.start()].count("\n") + 1
+            raise AssertionError(
+                f"{path.name}:{linea} concatena dos strings sin '+' (el JS no lo permite)"
+            )
+
+
+def test_static_js_parsea_con_node(client: TestClient) -> None:
+    """Blindaje: node --check valida la sintaxis de cada JS de la consola."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node no esta instalado; la comprobacion de sintaxis no aplica")
+    for path in sorted(JS_DIR.glob("*.js")):
+        proc = subprocess.run(
+            [node, "--check", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, f"{path.name} tiene error de sintaxis: {proc.stdout}"
+
+
+def test_gate_informa_si_la_pagina_renderizo_hallazgos(client: TestClient) -> None:
+    """El gate no puede dar OK sobre una pagina vacia: informa de renderizado."""
+    for path in (REPO / "scripts" / "axe_check.js", REPO / "scripts" / "responsive_check.js"):
+        assert "renderizado" in path.read_text(encoding="utf-8"), f"{path.name} no reporta renderizado"
+    gate = (REPO / "scripts" / "a11y_gate.py").read_text(encoding="utf-8")
+    assert "renderizado" in gate, "a11y_gate.py no comprueba que la pagina tenga contenido"

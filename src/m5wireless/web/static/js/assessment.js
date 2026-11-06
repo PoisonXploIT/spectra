@@ -145,7 +145,7 @@ async function createSession(event) {
   }
   if (payload.active_scan_auth_id && !payload.active_scan_authorized) {
     toast(
-      "ID de autorizacion sin marcar la casilla: se registra la referencia, pero el informe "
+      "ID de autorizacion sin marcar la casilla: se registra la referencia, pero el informe " +
       "no puede dar por autorizadas las pruebas activas sin la casilla marcada",
       "warn",
     );

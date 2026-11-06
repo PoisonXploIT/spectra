@@ -51,7 +51,7 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-749 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+753 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
 (`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML), G4.3
 (coordenada por red, wardriving) y G5.2 (tests e2e de integraciones: 17 tests en
 `tests/test_e2e_integrations.py` + 14 unitarios de refuerzo; cobertura 90% global,
@@ -211,6 +211,28 @@ offenders (179 elementos), `/evaluacion` minimo **4,70:1** y 0 offenders (58 ele
 tambien a 390 px. Suite **750 passed, 2 skipped**; `ruff check src tests` All checks passed;
 `mypy --strict src/m5wireless` sin issues (80 ficheros); `scripts/a11y_gate.py --width 390`
 0 violaciones serious/critical y 0 desbordamiento (scrollWidth 375).
+H1.3 cerrada (2026-11-06, accesibilidad y responsive tras el cambio visual):
+`scripts/a11y_gate.py --width 390` da **GATE A11Y OK** en `/` y `/evaluacion`: 0
+violaciones axe (0 serious/critical) y 0 elementos desbordados, scrollWidth **375 px**.
+El gate pasaba pero media la plantilla vacia: `src/m5wireless/web/static/js/assessment.js`
+tenia un **SyntaxError en la linea 148** (dos literales de string seguidos sin `+` en el
+aviso de la autorizacion de pruebas activas, introducido hoy en `cf9867e1` a las 16:12).
+Con el JS roto no se renderizaba ningun `.finding`, axe y el responsive median una pagina
+sin contenido y el resultado era un falso positivo (hallazgos: 0, sesiones: 1). Correcciones:
+- `assessment.js`: concatenacion explicita con `+`; `node --check` OK en assessment.js,
+  dashboard.js y network.js.
+- `scripts/axe_check.js` y `scripts/responsive_check.js` devuelven `renderizado` y fallan
+  si la pagina tiene sesion seleccionada y no pinta hallazgos; `scripts/a11y_gate.py` lo
+  registra como FALLA. Con el estado demo real (5 hallazgos en `/evaluacion`) el gate
+  vuelve a dar OK: scrollWidth 375, 0 desbordados.
+- Tests nuevos en `tests/test_web_ui.py` (regla proclive a regresion):
+  `test_static_js_no_une_litales_de_string_adjacentes` (guarda Python contra el patrón
+  `"..." "..."` sin `+`), `test_static_js_parsea_con_node` (`node --check` de cada JS,
+  skip si no hay Node) y `test_gate_informa_si_la_pagina_renderizo_hallazgos`.
+- Capturas de evidencia a 390 px (2026-11-06, carpeta de la tarea): `captura-390-raiz.png`
+  y `captura-390-evaluacion.png`, sin scroll horizontal.
+Suite **753 passed, 2 skipped**; `ruff check src tests` All checks passed;
+`mypy --strict src/m5wireless` sin issues (80 ficheros).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
