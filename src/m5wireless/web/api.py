@@ -833,6 +833,8 @@ def create_session_endpoint(
         dispositivo=payload.dispositivo,
         source=payload.source,
         version_app=__version__,
+        active_scan_authorized=payload.active_scan_authorized,
+        active_scan_auth_id=payload.active_scan_auth_id,
     )
     return session_read(session)
 
@@ -876,6 +878,8 @@ def update_session(
         estado=session.estado,
         version_app=session.version_app,
         artifacts=session.artifacts,
+        active_scan_authorized=updates.get("active_scan_authorized", session.active_scan_authorized),
+        active_scan_auth_id=updates.get("active_scan_auth_id", session.active_scan_auth_id),
     )
     store.save_session(merged)
     return session_read(merged)

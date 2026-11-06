@@ -110,6 +110,8 @@ def _declare_metadata(
         estado=session.estado,
         version_app=session.version_app,
         artifacts=session.artifacts,
+        active_scan_authorized=args.active_scan_authorized or session.active_scan_authorized,
+        active_scan_auth_id=args.active_scan_auth_id or session.active_scan_auth_id,
     )
     store.save_session(merged)
     write_json_atomic(session_dir(root, session_id) / "session.json", _session_payload(merged))
@@ -586,6 +588,8 @@ def _cmd_session(args: argparse.Namespace) -> int:
             dispositivo=args.dispositivo,
             source=args.source,
             version_app=__version__,
+            active_scan_authorized=args.active_scan_authorized,
+            active_scan_auth_id=args.active_scan_auth_id,
         )
     finally:
         store.close()
@@ -593,9 +597,10 @@ def _cmd_session(args: argparse.Namespace) -> int:
     print(
         f"metadatos: operador={session.operador or 'no declarado'}, "
         f"lugar={session.lugar or 'no declarado'}, "
-        f"alcance={session.alcance or 'no declarado'}, "
-        f"dispositivo={session.dispositivo or 'no declarado'}"
-    )
+            f"alcance={session.alcance or 'no declarado'}, "
+            f"dispositivo={session.dispositivo or 'no declarado'}, "
+            f"autorizacion pruebas activas={session.active_scan_status()}"
+        )
     _warn_missing_metadata(session)
     return 0
 
@@ -654,6 +659,8 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             dispositivo=args.dispositivo,
             source="file",
             version_app=__version__,
+            active_scan_authorized=args.active_scan_authorized,
+            active_scan_auth_id=args.active_scan_auth_id,
         )
         _warn_missing_metadata(session)
         # El fixture se parsea una sola vez; lo que se evalua y lo que se informa
@@ -1195,6 +1202,22 @@ def _cmd_run(args: argparse.Namespace) -> int:
         return 3
     db_path = cfg["db_path"]
     store = SQLiteStore(db_path) if db_path else MemoryStore()
+    # G4.1: si la CLI declara la autorizacion de pruebas activas, se anota en la
+    # sesion viva antes de arrancar el dashboard. Solo se registra: no se ejecuta
+    # ninguna prueba activa (el pipeline sigue siendo pasivo).
+    if getattr(args, "active_scan_authorized", False) or getattr(args, "active_scan_auth_id", ""):
+        from .session import get_live_session
+
+        live = get_live_session(
+            store,
+            version_app=__version__,
+            active_scan_authorized=args.active_scan_authorized,
+            active_scan_auth_id=args.active_scan_auth_id,
+        )
+        print(
+            f"m5wireless: autorizacion de pruebas activas registrada "
+            f"(sesion {live.id}: {live.active_scan_status()})"
+        )
     source_type: SourceType = (
         "serial"
         if cfg["source"] in ("serial", "bruce", "bruce-web")
@@ -1247,6 +1270,25 @@ def _add_session_metadata_args(parser: argparse.ArgumentParser) -> None:
         "--dispositivo",
         default="",
         help="dispositivo de captura (p. ej. M5StickC Plus2, ESP32 con Bruce)",
+    )
+    parser.add_argument(
+        "--active-scan-auth-id",
+        dest="active_scan_auth_id",
+        default="",
+        help=(
+            "referencia de la autorizacion escrita para pruebas activas "
+            "(p. ej. Aut-123). Se registra; no se ejecuta ninguna prueba"
+        ),
+    )
+    parser.add_argument(
+        "--active-scan-authorized",
+        dest="active_scan_authorized",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "declarar que existe autorizacion escrita para pruebas activas "
+            "(--no-active-scan-authorized para retirarla)"
+        ),
     )
 
 

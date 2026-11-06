@@ -107,6 +107,11 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append("## Alcance y metodo")
     lines.append("")
     lines.append(f"- Alcance declarado: {_esc(session.alcance) or 'no declarado'}")
+    # G4.1: la autorizacion de pruebas activas se declara, no se ejecuta. Si no
+    # se declara, el informe lo dice explicitamente en lugar de callarlo.
+    lines.append(
+        f"- Autorizacion para pruebas activas: {_esc(session.active_scan_status())}"
+    )
     lines.append(
         f"- Metodo: captura pasiva de redes y clientes mediante firmware de "
         f"auditoria; evaluacion con {len(SEVERITY_ORDER)} categorias de severidad "
@@ -251,9 +256,17 @@ def render_markdown(ctx: ReportContext) -> str:
         "Los logs de firmware no incluyen campo de seguridad, por lo que las reglas "
         "dependientes (red abierta, WEP, gemelo malicioso) no disparan con logs puros."
     )
-    lines.append(
-        "- No se realizan pruebas activas: el informe describe lo observado, no lo probado."
-    )
+    if session.active_scan_authorized or session.active_scan_auth_id.strip():
+        lines.append(
+            "- Este pipeline no ejecuta pruebas activas: describe lo observado. La "
+            f"autorizacion para hacerlas esta registrada ({_esc(session.active_scan_status())}); "
+            "si se realizan, hay que documentarlas en otra sesion."
+        )
+    else:
+        lines.append(
+            "- No se realizan pruebas activas: el informe describe lo observado, no lo probado. "
+            "No hay autorizacion escrita declarada, por lo que tampoco cabria realizarlas."
+        )
     lines.append(
         "- Una red vista una sola vez no puede auditarse; queda como hallazgo informativo."
     )

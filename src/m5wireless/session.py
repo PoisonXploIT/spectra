@@ -97,8 +97,15 @@ def create_session(
     version_app: str = "",
     inicio: datetime | None = None,
     session_id: str | None = None,
+    active_scan_authorized: bool = False,
+    active_scan_auth_id: str = "",
 ) -> Session:
-    """Crear una sesion abierta: fila en el store + `session.json` en disco."""
+    """Crear una sesion abierta: fila en el store + `session.json` en disco.
+
+    `active_scan_authorized` / `active_scan_auth_id` registran la autorizacion
+    escrita para pruebas activas (G4.1). Solo se declara: este pipeline no
+    ejecuta ninguna prueba activa.
+    """
     start = inicio or utc_now()
     session = Session(
         id=session_id or make_session_id(nombre, start),
@@ -114,6 +121,8 @@ def create_session(
         # Ninguna sesion se queda sin version: si el llamador no la pasa,
         # se anota la de la aplicacion en ejecución (D4).
         version_app=version_app or __version__,
+        active_scan_authorized=active_scan_authorized,
+        active_scan_auth_id=active_scan_auth_id,
     )
     store.save_session(session)
     directory = session_dir(root, session.id)
@@ -157,6 +166,8 @@ def close_session(
         estado="cerrada",
         version_app=session.version_app,
         artifacts=artifacts,
+        active_scan_authorized=session.active_scan_authorized,
+        active_scan_auth_id=session.active_scan_auth_id,
     )
     store.save_session(closed)
     for finding in findings:
@@ -186,12 +197,41 @@ def get_live_session(
     *,
     root: Path | str = DEFAULT_SESSIONS_ROOT,
     version_app: str = "",
+    active_scan_authorized: bool = False,
+    active_scan_auth_id: str = "",
 ) -> Session:
-    """Sesion viva implicita: la que usa quien no crea una explicita."""
+    """Sesion viva implicita: la que usa quien no crea una explicita.
+
+    Si la sesion ya existe, la autorizacion de pruebas activas se suma: un
+    flag posterior no borra una referencia ya declarada.
+    """
     session_id = f"{utc_now():%Y%m%d}-{LIVE_SESSION_SUFFIX}"
     existing = store.get_session(session_id)
     if existing is not None:
-        return existing
+        if not (active_scan_authorized or active_scan_auth_id):
+            return existing
+        if existing.active_scan_authorized or existing.active_scan_auth_id:
+            return existing
+        merged = Session(
+            id=existing.id,
+            nombre=existing.nombre,
+            cliente=existing.cliente,
+            operador=existing.operador,
+            lugar=existing.lugar,
+            alcance=existing.alcance,
+            dispositivo=existing.dispositivo,
+            source=existing.source,
+            inicio=existing.inicio,
+            fin=existing.fin,
+            estado=existing.estado,
+            version_app=existing.version_app,
+            artifacts=existing.artifacts,
+            active_scan_authorized=active_scan_authorized or existing.active_scan_authorized,
+            active_scan_auth_id=active_scan_auth_id or existing.active_scan_auth_id,
+        )
+        store.save_session(merged)
+        write_json_atomic(session_dir(root, merged.id) / "session.json", _session_payload(merged))
+        return merged
     return create_session(
         store,
         nombre="Sesion viva",
@@ -199,6 +239,8 @@ def get_live_session(
         source="file",
         version_app=version_app,
         session_id=session_id,
+        active_scan_authorized=active_scan_authorized,
+        active_scan_auth_id=active_scan_auth_id,
     )
 
 
@@ -217,6 +259,8 @@ def _session_payload(session: Session) -> dict[str, Any]:
         "estado": session.estado,
         "version_app": session.version_app,
         "artifacts": [asdict(a) for a in session.artifacts],
+        "active_scan_authorized": session.active_scan_authorized,
+        "active_scan_auth_id": session.active_scan_auth_id,
     }
 
 

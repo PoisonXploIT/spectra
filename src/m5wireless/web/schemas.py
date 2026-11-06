@@ -135,6 +135,8 @@ class SessionRead(BaseModel):
     estado: str
     version_app: str
     artifacts: list[ArtifactRead]
+    active_scan_authorized: bool = False
+    active_scan_auth_id: str = ""
 
 
 class SessionCreate(BaseModel):
@@ -147,6 +149,10 @@ class SessionCreate(BaseModel):
     alcance: str = ""
     dispositivo: str = ""
     source: SessionSource = "file"
+    # G4.1: registro de la autorizacion escrita para pruebas activas. No se
+    # ejecuta ninguna prueba; solo se declara y se refleja en el informe.
+    active_scan_authorized: bool = False
+    active_scan_auth_id: str = ""
 
 
 class SessionUpdate(BaseModel):
@@ -158,6 +164,8 @@ class SessionUpdate(BaseModel):
     lugar: str | None = None
     alcance: str | None = None
     dispositivo: str | None = None
+    active_scan_authorized: bool | None = None
+    active_scan_auth_id: str | None = None
 
 
 class SessionListResponse(BaseModel):
@@ -215,6 +223,8 @@ def session_read(session: Session) -> SessionRead:
             ArtifactRead(nombre=a.nombre, ruta=a.ruta, sha256=a.sha256, bytes=a.bytes)
             for a in session.artifacts
         ],
+        active_scan_authorized=session.active_scan_authorized,
+        active_scan_auth_id=session.active_scan_auth_id,
     )
 
 

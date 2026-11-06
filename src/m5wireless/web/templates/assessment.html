@@ -79,10 +79,24 @@
             <label for="session-dispositivo">Dispositivo</label>
             <input id="session-dispositivo" name="dispositivo" type="text" placeholder="M5StickC Plus2, ESP32 con Bruce" />
           </div>
+          <div class="field">
+            <label for="session-active-scan">Autorizacion para pruebas activas</label>
+            <input
+              id="session-active-scan"
+              name="active_scan_authorized"
+              type="checkbox"
+              title="Marcar solo si existe autorizacion escrita del cliente"
+            />
+          </div>
+          <div class="field">
+            <label for="session-active-scan-id">ID de la autorizacion</label>
+            <input id="session-active-scan-id" name="active_scan_auth_id" type="text" placeholder="Aut-123" />
+          </div>
           <p class="metadata-hint">
             Operador, lugar, alcance y dispositivo son metadatos de defendibilidad: si se
             dejan vacios, el informe los escribe como "no declarado" y avisa de que restan
-            solidez a la evaluacion.
+            solidez a la evaluacion. La casilla de pruebas activas registra la autorizacion
+            escrita (con su ID de referencia); no ejecuta ninguna prueba activa.
           </p>
           <div class="field">
             <label for="session-source">Fuente</label>

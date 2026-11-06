@@ -212,6 +212,10 @@ def render_html(ctx: ReportContext) -> str:
             "<h2>Alcance y metodo</h2>",
             f"<p>Alcance declarado: {_esc(session.alcance) or 'no declarado'}</p>",
             (
+                "<p>Autorizacion para pruebas activas: "
+                f"{_esc(session.active_scan_status())}</p>"
+            ),
+            (
                 f"<p>Redes observadas: {redes}. Clientes observados: {clientes}. "
                 f"Observaciones: {len(ctx.observations)}.</p>"
             ),
@@ -353,7 +357,18 @@ def render_html(ctx: ReportContext) -> str:
                 "Los logs de firmware no incluyen campo de seguridad, por lo que las reglas "
                 "dependientes no disparan con logs puros.</p>"
             ),
-            "<p>No se realizan pruebas activas: el informe describe lo observado, no lo probado.</p>",
+            (
+                "<p>No se realizan pruebas activas: el informe describe lo observado, "
+                "no lo probado. No hay autorizacion escrita declarada, por lo que "
+                "tampoco cabria realizarlas.</p>"
+            )
+            if not (session.active_scan_authorized or session.active_scan_auth_id.strip())
+            else (
+                "<p>Este pipeline no ejecuta pruebas activas: describe lo observado. "
+                f"La autorizacion para hacerlas esta registrada "
+                f"({_esc(session.active_scan_status())}); si se realizan, hay que "
+                "documentarlas en otra sesion.</p>"
+            ),
             "<h2>Integridad de la evidencia</h2>",
         ]
     )

@@ -94,7 +94,9 @@ CREATE TABLE IF NOT EXISTS sessions (
     fin TIMESTAMP,
     estado TEXT NOT NULL DEFAULT 'abierta',
     version_app TEXT NOT NULL DEFAULT '',
-    artifacts TEXT NOT NULL DEFAULT '[]'
+    artifacts TEXT NOT NULL DEFAULT '[]',
+    active_scan_authorized INTEGER NOT NULL DEFAULT 0,
+    active_scan_auth_id TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_estado ON sessions(estado);
 
@@ -144,6 +146,8 @@ def _row_to_session(row: sqlite3.Row) -> Session:
         estado=row["estado"],
         version_app=row["version_app"],
         artifacts=artifacts,
+        active_scan_authorized=bool(row["active_scan_authorized"] or 0),
+        active_scan_auth_id=row["active_scan_auth_id"] or "",
     )
 
 
@@ -199,6 +203,15 @@ class SQLiteStore(AbstractStore):
         for column, ddl in (("security", "TEXT"), ("wps", "INTEGER NOT NULL DEFAULT 0")):
             if column not in existing:
                 self._conn.execute(f"ALTER TABLE networks ADD COLUMN {column} {ddl}")
+        # G4.1: una BD anterior a la autorizacion de pruebas activas no tiene
+        # estas columnas; sin el ALTER, `save_session` fallaria con 'no column'.
+        sessions_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(sessions)")}
+        for column, ddl in (
+            ("active_scan_authorized", "INTEGER NOT NULL DEFAULT 0"),
+            ("active_scan_auth_id", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if column not in sessions_cols:
+                self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
 
     def _write(self, sql: str, params: tuple[object, ...]) -> sqlite3.Cursor:
         """Ejecutar y confirmar bajo lock: las rutas FastAPI corren en threadpool."""
@@ -441,8 +454,9 @@ class SQLiteStore(AbstractStore):
         self._write(
             """
             INSERT INTO sessions (id, nombre, cliente, operador, lugar, alcance, dispositivo,
-                                  source, inicio, fin, estado, version_app, artifacts)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  source, inicio, fin, estado, version_app, artifacts,
+                                  active_scan_authorized, active_scan_auth_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 nombre = excluded.nombre,
                 cliente = excluded.cliente,
@@ -455,8 +469,10 @@ class SQLiteStore(AbstractStore):
                 fin = excluded.fin,
                 estado = excluded.estado,
                 version_app = excluded.version_app,
-                artifacts = excluded.artifacts
-            """,
+                artifacts = excluded.artifacts,
+                active_scan_authorized = excluded.active_scan_authorized,
+                active_scan_auth_id = excluded.active_scan_auth_id
+            """
             (
                 session.id,
                 session.nombre,
@@ -471,6 +487,8 @@ class SQLiteStore(AbstractStore):
                 session.estado,
                 session.version_app,
                 json.dumps([asdict(a) for a in session.artifacts], ensure_ascii=False),
+                int(session.active_scan_authorized),
+                session.active_scan_auth_id,
             ),
         )
 

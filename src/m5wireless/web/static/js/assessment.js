@@ -83,6 +83,9 @@ function renderSession(session) {
     session.operador || "sin operador",
     session.lugar || "sin lugar",
     session.dispositivo || "sin dispositivo",
+    session.active_scan_authorized || session.active_scan_auth_id
+      ? `pruebas activas autorizadas: ${session.active_scan_auth_id || "sin referencia"}`
+      : "pruebas activas: sin autorizacion declarada",
     session.source,
     `inicio ${formatDateTime(session.inicio)}`,
     session.fin ? `fin ${formatDateTime(session.fin)}` : "en curso",
@@ -125,6 +128,8 @@ async function createSession(event) {
     lugar: $("session-lugar").value.trim(),
     alcance: $("session-alcance").value.trim(),
     dispositivo: $("session-dispositivo").value.trim(),
+    active_scan_authorized: $("session-active-scan").checked,
+    active_scan_auth_id: $("session-active-scan-id").value.trim(),
     source: $("session-source").value,
   };
   if (!payload.nombre) {
@@ -135,6 +140,13 @@ async function createSession(event) {
   if (missing.length) {
     toast(
       `Metadatos sin declarar (${missing.join(", ")}): el informe los reflejará como "no declarado" y pierde defendibilidad`,
+      "warn",
+    );
+  }
+  if (payload.active_scan_auth_id && !payload.active_scan_authorized) {
+    toast(
+      "ID de autorizacion sin marcar la casilla: se registra la referencia, pero el informe "
+      "no puede dar por autorizadas las pruebas activas sin la casilla marcada",
       "warn",
     );
   }

@@ -183,6 +183,12 @@ class Session:
     estado: SessionStatus = "abierta"
     version_app: str = ""
     artifacts: tuple[Artifact, ...] = ()
+    # Consentimiento para pruebas activas (G4.1). No se ejecuta ninguna prueba:
+    # solo se registra la autorizacion escrita, su referencia documental y si
+    # existe. Un `True` sin `active_scan_auth_id` es una autorizacion declarada
+    # pero sin respaldo localizable, y el informe lo dice tal cual.
+    active_scan_authorized: bool = False
+    active_scan_auth_id: str = ""
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -198,6 +204,28 @@ class Session:
                 raise ValueError("fin no puede ser anterior a inicio")
         if self.estado == "cerrada" and self.fin is None:
             raise ValueError("una sesion cerrada necesita fecha de cierre (fin)")
+        if not isinstance(self.active_scan_authorized, bool):
+            raise ValueError(
+                f"active_scan_authorized debe ser un booleano: {self.active_scan_authorized!r}"
+            )
+        if not isinstance(self.active_scan_auth_id, str):
+            raise ValueError(
+                f"active_scan_auth_id debe ser una cadena: {self.active_scan_auth_id!r}"
+            )
+
+    def active_scan_status(self) -> str:
+        """Estado de la autorizacion de pruebas activas, para el informe.
+
+        - Con referencia documental: el propio ID (p. ej. 'Aut-123').
+        - Autorizada sin referencia: lo dice, porque no se puede verificar.
+        - Sin declarar: 'no declarada' (defecto; no se asume nada).
+        """
+        auth_id = self.active_scan_auth_id.strip()
+        if auth_id:
+            return auth_id
+        if self.active_scan_authorized:
+            return "Autorizada sin referencia documental"
+        return "No declarada"
 
 
 @dataclass(slots=True, frozen=True)
