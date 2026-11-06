@@ -77,7 +77,13 @@ class Client:
 
 @dataclass(slots=True)
 class Network:
-    """Estado actual de una red, deduplicada por BSSID."""
+    """Estado actual de una red, deduplicada por BSSID.
+
+    G4.3 (wardriving): `lat`/`lon` son el lugar donde se vio la red por ultima
+    vez (la posicion del escaneo, no la del router). Son opcionales: una red
+    captada sin GPS sigue siendo valida y no se le asigna 0,0. `gps_source`
+    documenta de donde vino la coordenada (manual, environment, nmea, windows).
+    """
 
     bssid: str
     ssid: str | None
@@ -92,6 +98,12 @@ class Network:
     clients: set[str] = field(default_factory=set)
     first_seen: datetime = field(default_factory=utc_now)
     last_seen: datetime = field(default_factory=utc_now)
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str = ""
+
+    def __post_init__(self) -> None:
+        validate_coordinates(self.lat, self.lon)
 
 
 @dataclass(slots=True, frozen=True)
@@ -110,9 +122,19 @@ class Observation:
 
 @dataclass(slots=True, frozen=True)
 class NetworkSeen(Observation):
-    """Una red fue detectada en esta linea."""
+    """Una red fue detectada en esta linea.
+
+    G4.3: la coordenada vive en `network` (lat/lon/gps_source), no se duplica en
+    el evento. `position()` es el atajo para el export y la UI.
+    """
 
     network: Network
+
+    def position(self) -> tuple[float, float] | None:
+        """(lat, lon) de la observacion, o None si no hay GPS."""
+        if self.network.lat is None or self.network.lon is None:
+            return None
+        return (self.network.lat, self.network.lon)
 
 
 @dataclass(slots=True, frozen=True)

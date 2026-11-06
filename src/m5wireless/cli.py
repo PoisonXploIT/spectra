@@ -33,6 +33,7 @@ import tomllib
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -948,10 +949,22 @@ def _cmd_wifi(args: argparse.Namespace) -> int:
     if isinstance(closing, NetworkSeen):
         rows.append(closing.network)
 
+    # G4.3: si se da coordenada, cada red vista se marca con ella (wardriving).
+    from .location import Position
+
+    lat, lon, gps_source = _resolve_position(args)
+    position: Position | None = None
+    if lat is not None and lon is not None:
+        position = Position(lat=lat, lon=lon, source=gps_source or "manual")
+        rows = [
+            replace(row, lat=position.lat, lon=position.lon, gps_source=position.source)
+            for row in rows
+        ]
     if args.json:
         print(
             json.dumps(
                 {
+                    "position": position.as_dict() if position is not None else None,
                     "redes": [
                         {
                             "bssid": n.bssid,
@@ -960,6 +973,9 @@ def _cmd_wifi(args: argparse.Namespace) -> int:
                             "rssi": n.rssi,
                             "security": n.security,
                             "n_clients": n.n_clients,
+                            "lat": n.lat,
+                            "lon": n.lon,
+                            "gps_source": n.gps_source,
                         }
                         for n in rows
                     ],
@@ -976,7 +992,11 @@ def _cmd_wifi(args: argparse.Namespace) -> int:
     for n in rows:
         channel = "-" if n.channel is None else str(n.channel)
         rssi = "-" if n.rssi is None else str(n.rssi)
-        print(f"{n.ssid or '(sin SSID)'}  {n.bssid}  canal {channel}  {rssi} dBm  {n.security or '-'}")
+        coords = "" if n.lat is None or n.lon is None else f"  {n.lat}, {n.lon}"
+        print(
+            f"{n.ssid or '(sin SSID)'}  {n.bssid}  canal {channel}  {rssi} dBm  "
+            f"{n.security or '-'}{coords}"
+        )
     print(f"{len(rows)} redes wifi visibles desde la antena del PC")
     return 0
 
@@ -1265,6 +1285,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             interval=float(cfg["wifi_interval"]),
             interface=cfg["wifi_interface"],
             ttl_sec=cfg["wifi_ttl_sec"],
+            max_scans=getattr(args, "max_scans", None),
         )
         print(
             f"m5wireless: antena wifi del PC, escaneo cada {cfg['wifi_interval']}s "
@@ -1356,21 +1377,22 @@ def _cmd_run(args: argparse.Namespace) -> int:
     # G4.1: si la CLI declara la autorizacion de pruebas activas, se anota en la
     # sesion viva antes de arrancar el dashboard. Solo se registra: no se ejecuta
     # ninguna prueba activa (el pipeline sigue siendo pasivo).
+    lat, lon, gps_source = _resolve_position(args)
+    live = None
     if (
         getattr(args, "active_scan_authorized", False)
         or getattr(args, "active_scan_auth_id", "")
-        or getattr(args, "lat", None) is not None
-        or getattr(args, "lon", None) is not None
+        or lat is not None
+        or lon is not None
         or getattr(args, "gps", False)
     ):
         from .session import get_live_session
 
-        lat, lon, gps_source = _resolve_position(args)
         live = get_live_session(
             store,
             version_app=__version__,
-            active_scan_authorized=args.active_scan_authorized,
-            active_scan_auth_id=args.active_scan_auth_id,
+            active_scan_authorized=getattr(args, "active_scan_authorized", False),
+            active_scan_auth_id=getattr(args, "active_scan_auth_id", ""),
             lat=lat,
             lon=lon,
             gps_source=gps_source,
@@ -1396,9 +1418,51 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if cfg["source"] == "pcap-live"
         else "file"
     )
-    collector = Collector(source, parser, store, source_type=source_type)
+    # G4.3 wardriving: la coordenada de la sesion se estampa en cada red vista,
+    # de forma que el wardriving queda en el historico y no solo en la sesion.
+    from .location import Position
+
+    position: Position | None = None
+    if lat is not None and lon is not None:
+        position = Position(lat=lat, lon=lon, source=gps_source or "manual")
+    elif live is not None and live.lat is not None and live.lon is not None:
+        position = Position(lat=live.lat, lon=live.lon, source=live.gps_source or "sesion")
+    collector = Collector(
+        source,
+        parser,
+        store,
+        source_type=source_type,
+        position_provider=lambda: position,
+    )
     collector_box["collector"] = collector
     exporter = _build_splunk_exporter(cfg)
+    if getattr(args, "no_web", False):
+        # Headless (G4.3): se procesa la fuente y se sale. Sirbe para wardriving
+        # sin dashboard y para comprobar en disco que las redes quedan con coordenada.
+        import asyncio
+
+        print(
+            f"m5wireless: modo sin web ({cfg['source']})"
+            + (f"; posicion {lat}, {lon}" if lat is not None and lon is not None else "; sin posicion")
+        )
+        try:
+            asyncio.run(collector.run())
+        finally:
+            stats = collector.stats()
+        networks = store.get_networks()
+        positioned = [n for n in networks if n.lat is not None and n.lon is not None]
+        print(
+            f"m5wireless: {stats['lines']} lineas, {stats['events']} eventos, "
+            f"{stats['errors']} errores"
+        )
+        print(f"m5wireless: {len(positioned)}/{len(networks)} redes con coordenada")
+        for network in positioned[:20]:
+            print(
+                f"  {network.ssid or '(sin SSID)'} {network.bssid} -> "
+                f"{network.lat}, {network.lon} (fuente {network.gps_source or 'no declarada'})"
+            )
+        store.close()
+        return 0
     # Directorio de datos de la instancia: donde vive `.ui_token` (0600). Con
     # SQLite es el directorio de la BD; sin ella, `data/` junto al CWD.
     data_dir = Path(str(db_path)).parent if db_path else Path("data")
@@ -1642,6 +1706,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="guardar los pcaps extraidos como artifacts (source=bruce/bruce-web/sdcard)",
     )
+    run_p.add_argument(
+        "--max-scans",
+        dest="max_scans",
+        type=int,
+        default=None,
+        help="numero de escaneos de la antena wifi antes de parar (source=wlan; defecto: sin limite)",
+    )
+    run_p.add_argument(
+        "--no-web",
+        action="store_true",
+        help="no levantar el dashboard: procesar la fuente y salir (útil para wardriving sin UI)",
+    )
     run_p.add_argument("--db-path", default=None, help="SQLite persistente; sin valor = memoria")
     run_p.add_argument("--config", default=None, help="fichero m5wireless.toml específico")
     _add_gps_args(run_p)
@@ -1876,6 +1952,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="segundos de TTL de visibilidad de una red (defecto 300, o M5W_WLAN_TTL_SEC)",
     )
     wifi_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
+    _add_gps_args(wifi_p)
     wifi_p.set_defaults(func=_cmd_wifi)
 
     mcp_p = subparsers.add_parser(

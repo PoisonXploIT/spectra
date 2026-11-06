@@ -39,6 +39,10 @@ class NetworkRead(BaseModel):
     client_macs: list[str]
     first_seen: datetime
     last_seen: datetime
+    # G4.3 wardriving: donde se vio la red. None = sin GPS en este escaneo.
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str = ""
 
 
 class ClientRead(BaseModel):
@@ -421,6 +425,9 @@ def network_read(net: Network) -> NetworkRead:
         client_macs=sorted(net.clients),
         first_seen=net.first_seen,
         last_seen=net.last_seen,
+        lat=net.lat,
+        lon=net.lon,
+        gps_source=net.gps_source,
     )
 
 
@@ -488,6 +495,9 @@ def event_to_json(event: ObservationEvent) -> dict[str, object]:
             "channel": event.network.channel,
             "rssi": event.network.rssi,
             "security": event.network.security,
+            "lat": event.network.lat,
+            "lon": event.network.lon,
+            "gps_source": event.network.gps_source,
             "raw_line": event.raw_line,
         }
     if isinstance(event, ClientAssociated):

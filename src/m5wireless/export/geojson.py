@@ -38,6 +38,19 @@ def geojson_point(lat: float, lon: float) -> dict[str, Any]:
     return {"type": "Point", "coordinates": [round(float(lon), 6), round(float(lat), 6)]}
 
 
+def _network_geometry(network: Network, session: Session) -> dict[str, Any] | None:
+    """Geometria de una red: su propia coordenada si la tiene, si no la de la sesion.
+
+    G4.3 (wardriving): cada red guarda donde se observo. Si ni la red ni la sesion
+    tienen coordenada, la geometria es null (legal en GeoJSON) y no se inventa 0,0.
+    """
+    if network.lat is not None and network.lon is not None:
+        return geojson_point(network.lat, network.lon)
+    if session.lat is not None and session.lon is not None:
+        return geojson_point(session.lat, session.lon)
+    return None
+
+
 def _network_properties(network: Network, session: Session) -> dict[str, Any]:
     return {
         "bssid": network.bssid,
@@ -53,6 +66,11 @@ def _network_properties(network: Network, session: Session) -> dict[str, Any]:
         "session_name": session.nombre,
         "lugar": session.lugar,
         "gps_source": session.gps_source or "no declarado",
+        # G4.3: la coordenada medida por la propia red y su origen.
+        "lat": network.lat,
+        "lon": network.lon,
+        "gps_source_network": network.gps_source or "no declarado",
+        "position_source": "red" if (network.lat is not None and network.lon is not None) else "sesion",
         "position_note": POSITION_NOTE,
     }
 
@@ -66,16 +84,12 @@ def network_features(session: Session, networks: Iterable[Network]) -> list[dict
             n.bssid,
         ),
     )
-    positioned = session.lat is not None and session.lon is not None
-    point: dict[str, Any] | None = None
-    if positioned and session.lat is not None and session.lon is not None:
-        point = geojson_point(session.lat, session.lon)
     features: list[dict[str, Any]] = []
     for network in ordered:
         features.append(
             {
                 "type": "Feature",
-                "geometry": point,
+                "geometry": _network_geometry(network, session),
                 "properties": _network_properties(network, session),
             }
         )
@@ -121,6 +135,9 @@ def geojson_payload(
             "version": GEOJSON_VERSION,
             "session_id": session.id,
             "positioned": session.lat is not None and session.lon is not None,
+            "positioned_networks": len(
+                [f for f in features if f["geometry"] is not None and f["properties"].get("bssid")]
+            ),
             "lat": session.lat,
             "lon": session.lon,
             "gps_source": session.gps_source or "no declarado",

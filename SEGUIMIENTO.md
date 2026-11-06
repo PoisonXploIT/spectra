@@ -5,8 +5,8 @@ lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión 
 tras overflow de contexto, sin necesidad de compactar.
 
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
-G3.3 y G4.2 (fuente `pcap-live`, tarjeta USB en modo promiscuo; posicion GPS opcional
-y export GeoJSON/KML) cerradas (JSON normalizado,
+G3.3, G4.2 y G4.3 (fuente `pcap-live`, tarjeta USB en modo promiscuo; posicion GPS opcional
+y export GeoJSON/KML; coordenada por red en modo wardriving) cerradas (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
@@ -49,7 +49,8 @@ m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
 695 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
-(`pcap-live`) y G4.2 (posicion GPS opcional + export GeoJSON/KML). Lee SEGUIMIENTO.md
+(`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML) y G4.3
+(coordenada por red, wardriving). Lee SEGUIMIENTO.md
 (changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
@@ -107,6 +108,21 @@ en `run`, `session`, `report`, `close`, `demo`; `m5wireless export --session <id
 6 features geojson validos, 6 placemarks KML parseables); `tests/test_location.py`
 (23) y `tests/test_export_geo.py` (26). Sin hardware NMEA real ni pywinrt instalado:
 no se afirma que el GPS funcione, solo que la degradacion es limpia.
+G4.3 cerrada (2026-11-06): wardriving, la coordenada vive en cada red. `Network` y
+`NetworkSeen` llevan `lat`/`lon`/`gps_source` (validadas por `validate_coordinates`);
+`Collector` acepta `position_provider` y estampa cada `NetworkSeen` sin coordenada
+(`collector.positioned_events` lo cuenta); `MemoryStore` y `SQLiteStore` la guardan y un
+escaneo sin GPS no la borra (COALESCE en SQLite, guardas en memoria). SQLite migra
+`networks` (lat, lon, gps_source) y `observations` (lat, lon) con ALTER. `/api/networks`
+y el SSE exponen lat/lon/gps_source por red; el panel **Nuevas redes wifi** muestra el
+mini badge de posicion (`.new-wifi-pos`). GeoJSON usa la coordenada de la red y degrada
+al punto de la sesion (`position_source`, `metadata.positioned_networks`); KML escribe
+`<Point>` por placemark con esa coordenada. CLI: `run --max-scans`, `run --no-web`
+(headless) y `wifi --lat/--lon/--gps`. Evidencia: `m5wireless run --source wlan --lat 40.0
+--lon -3.0 --max-scans 1 --no-web --db-path data/wardriving-check.db` (1/1 redes con
+coordenada) y `export --session 20261106-viva --fmt geojson|kml` (features con Point,
+2 placemarks). `tests/test_wardriving.py` (21 tests con mocks de ubicacion). Suite:
+715 passed, 2 skipped; ruff y mypy --strict limpios.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

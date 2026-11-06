@@ -75,6 +75,31 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   695 passed, 2 skipped; ruff y `mypy --strict` limpios. No se probó con hardware GPS real
   (no hay receptor NMEA en esta maquina): la via Windows requiere `pywinrt`, que no es
   dependencia del paquete.
+- **Modo wardriving: coordenada por red (G4.3, 2026-11-06)**: `Network` y
+  `NetworkSeen` (observaciones, no solo la sesion) llevan `lat`/`lon`/`gps_source`
+  validados por `models.validate_coordinates`. El colector acepta un
+  `position_provider` que estampa cada `NetworkSeen` sin coordenada con la
+  posicion vigente (`--lat/--lon`, `M5W_LAT`/`M5W_LON`, NMEA o Windows); un
+  escaneo sin GPS no borra la coordenada ya medida (COALESCE en SQLite y
+  guardas en `MemoryStore`). SQLite migra con `ALTER` las tablas `networks`
+  (`lat`, `lon`, `gps_source`) y `observations` (`lat`, `lon`); la API y el SSE
+  exponen `lat`/`lon`/`gps_source` por red y el panel **Nuevas redes wifi**
+  muestra un mini badge `40.0000, -3.0000` cuando la red la tiene. El GeoJSON
+  usa la coordenada de cada red y degrada al punto de la sesion si la red no la
+  trae (`position_source: red|sesion`, `metadata.positioned_networks`); el KML
+  escribe el `<Point>` de cada placemark con esa coordenada. CLI: `run` admite
+  `--max-scans` y `--no-web` (headless para wardriving sin dashboard) y `wifi`
+  acepta `--lat/--lon/--gps`. Comprobacion real:
+  `m5wireless run --source wlan --lat 40.0 --lon -3.0 --max-scans 1 --no-web
+  --db-path data/wardriving-check.db` deja 1/1 redes con coordenada y
+  `m5wireless export --session 20261106-viva --fmt geojson` emite features con
+  geometria `Point` (2 placemarks KML). Evidencia de tests:
+  `tests/test_wardriving.py` (21 tests con mocks de ubicacion: estampa, ausencia
+  de GPS, no pisan la coordenada previa, migracion de BD antigua, GeoJSON/KML,
+  API/SSE y validacion de rangos). Suite tras el cambio: 715 passed, 2 skipped;
+  ruff y `mypy --strict` limpios. Sin receptor GPS real en esta maquina: la
+  coordenada se declara por `--lat/--lon` o entorno; la via hardware sigue
+  siendo best effort como en G4.2.
 - **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`
   (`src/m5wireless/source/pcap_live_source.py`) que captura 802.11 en vivo con Scapy
   (extra opcional `[pcap-live]`, npcap en Windows) y extrae solo **beacon** y

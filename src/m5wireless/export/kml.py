@@ -45,6 +45,12 @@ def _description(network: Network, session: Session, positioned: bool) -> str:
         ),
         f"Sesion: {session.id} ({session.nombre})",
         f"Fuente de posicion: {session.gps_source or 'no declarada'}",
+        (
+            f"Coordenada de la red: {network.lat}, {network.lon} "
+            f"(fuente {network.gps_source or 'no declarada'})"
+            if network.lat is not None and network.lon is not None
+            else "Coordenada de la red: no medida"
+        ),
     ]
     if not positioned:
         lines.append("Posicion: sin coordenadas declaradas (el placemark no se dibuja)")
@@ -52,11 +58,23 @@ def _description(network: Network, session: Session, positioned: bool) -> str:
 
 
 def placemark(network: Network, session: Session) -> str:
-    """Un <Placemark> KML para una red; sin <Point> si la sesion no tiene coordenadas."""
-    positioned = session.lat is not None and session.lon is not None
+    """Un <Placemark> KML para una red; sin <Point> si ni la red ni la sesion tienen coordenada.
+
+    G4.3: la coordenada de la propia red (wardriving) manda sobre la de la sesion.
+    """
+    positioned = (network.lat is not None and network.lon is not None) or (
+        session.lat is not None and session.lon is not None
+    )
     name = network.ssid or network.bssid
     point = ""
-    if positioned and session.lat is not None and session.lon is not None:
+    if network.lat is not None and network.lon is not None:
+        coordinates = _format_coordinates(network.lat, network.lon)
+        point = (
+            "    <Point>\n"
+            f"      <coordinates>{coordinates}</coordinates>\n"
+            "    </Point>\n"
+        )
+    elif session.lat is not None and session.lon is not None:
         coordinates = _format_coordinates(session.lat, session.lon)
         point = (
             "    <Point>\n"

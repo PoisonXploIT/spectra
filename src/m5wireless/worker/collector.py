@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 
-from ..models import ObservationEvent, SourceType, utc_now
+from ..location import Position
+from ..models import NetworkSeen, ObservationEvent, SourceType, utc_now
 from ..parser.base import AbstractParser
 from ..source.base import AbstractSource
 from ..store.base import AbstractStore
@@ -27,6 +29,10 @@ class Collector:
       serial o de archivo.
     - ``clock``: reloj inyectable (default :func:`utc_now`) para que los tests
       sean deterministas; se usa como ``received_at`` del parser.
+    - ``position_provider`` (G4.3, wardriving): callable que devuelve la
+      coordenada vigente o None. Cada `NetworkSeen` sin coordenada se estampa con
+      ella, asi el historico guarda donde se vio cada red. Sin GPS devuelve None
+      y la pipeline funciona igual.
     """
 
     def __init__(
@@ -37,12 +43,15 @@ class Collector:
         *,
         source_type: SourceType = "file",
         clock: Callable[[], datetime] | None = None,
+        position_provider: Callable[[], Position | None] | None = None,
     ) -> None:
         self._source = source
         self._parser = parser
         self._store = store
         self._source_type = source_type
         self._clock = clock if clock is not None else utc_now
+        self._position_provider = position_provider
+        self._positioned_events = 0
         self._stats = {"lines": 0, "events": 0, "errors": 0}
         self._observers: list[Callable[[ObservationEvent], None]] = []
 
@@ -76,6 +85,15 @@ class Collector:
     def stats(self) -> dict[str, int]:
         return dict(self._stats)
 
+    @property
+    def positioned_events(self) -> int:
+        """Eventos a los que se estampó una coordenada (G4.3, wardriving)."""
+        return self._positioned_events
+
+    def set_position_provider(self, provider: Callable[[], Position | None] | None) -> None:
+        """Cambiar el proveedor de coordenadas en caliente (wardriving, G4.3)."""
+        self._position_provider = provider
+
     def status(self) -> dict[str, object]:
         """Estado de conexion para el dashboard: estado de la fuente + parser."""
         info = dict(self._source.status())
@@ -105,7 +123,30 @@ class Collector:
             return
         self._apply_event(event)
 
+    def _stamp_position(self, event: ObservationEvent) -> ObservationEvent:
+        """Adjuntar la coordenada vigente a una red que no la trae (G4.3).
+
+        Si el proveedor falla, se devuelve el evento sin coordenada: la posicion
+        es opcional y una linea mala no derriba la pipeline.
+        """
+        if not isinstance(event, NetworkSeen) or event.network.lat is not None:
+            return event
+        provider = self._position_provider
+        if provider is None:
+            return event
+        try:
+            position = provider()
+        except Exception:  # noqa: BLE001 - la posicion es opcional
+            logger.warning("no se pudo resolver la posicion; se guarda la red sin coordenada")
+            return event
+        if position is None:
+            return event
+        network = replace(event.network, lat=position.lat, lon=position.lon, gps_source=position.source)
+        self._positioned_events += 1
+        return replace(event, network=network)
+
     def _apply_event(self, event: ObservationEvent) -> None:
+        event = self._stamp_position(event)
         try:
             self._store.apply(event)
         except Exception:  # un fallo de store no para la pipeline.

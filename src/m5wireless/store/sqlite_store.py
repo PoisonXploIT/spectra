@@ -56,7 +56,10 @@ CREATE TABLE IF NOT EXISTS networks (
     security TEXT,
     wps INTEGER NOT NULL DEFAULT 0,
     first_seen TIMESTAMP,
-    last_seen TIMESTAMP
+    last_seen TIMESTAMP,
+    lat REAL,
+    lon REAL,
+    gps_source TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_networks_last_seen ON networks(last_seen);
 
@@ -77,7 +80,9 @@ CREATE TABLE IF NOT EXISTS observations (
     bssid TEXT,
     rssi INTEGER,
     client_mac TEXT,
-    raw_line TEXT
+    raw_line TEXT,
+    lat REAL,
+    lon REAL
 );
 CREATE INDEX IF NOT EXISTS idx_observations_timestamp ON observations(timestamp);
 
@@ -128,6 +133,41 @@ def _iso(dt: datetime) -> str:
 
 def _from_iso(value: str) -> datetime:
     return datetime.fromisoformat(value)
+
+
+def _row_to_observation(row: sqlite3.Row) -> ObservationRow:
+    """Fila de `observations` a ObservationRow (lat/lon existen tras la migracion)."""
+    return ObservationRow(
+        timestamp=_from_iso(row["timestamp"]),
+        firmware=row["firmware"],
+        source=row["source"],
+        event_type=row["event_type"],
+        bssid=row["bssid"],
+        rssi=row["rssi"],
+        client_mac=row["client_mac"],
+        raw_line=row["raw_line"],
+        lat=row["lat"],
+        lon=row["lon"],
+    )
+
+
+def _row_to_network(row: sqlite3.Row, clients: set[str]) -> Network:
+    """Fila de `networks` a dataclass (lat/lon existen tras la migracion)."""
+    return Network(
+        bssid=row["bssid"],
+        ssid=row["ssid"],
+        channel=row["channel"],
+        rssi=row["rssi"],
+        security=row["security"],
+        wps=bool(row["wps"]),
+        n_clients=len(clients),
+        clients=clients,
+        first_seen=_from_iso(row["first_seen"]),
+        last_seen=_from_iso(row["last_seen"]),
+        lat=row["lat"],
+        lon=row["lon"],
+        gps_source=row["gps_source"] or "",
+    )
 
 
 def _row_to_session(row: sqlite3.Row) -> Session:
@@ -224,6 +264,15 @@ class SQLiteStore(AbstractStore):
         for column, ddl in (("lat", "REAL"), ("lon", "REAL"), ("gps_source", "TEXT NOT NULL DEFAULT ''")):
             if column not in sessions_cols:
                 self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
+        # G4.3 wardriving: cada red guarda donde se vio. lat/lon son NULLables:
+        # una red sin GPS es legitima, no un error, y el export lo declara.
+        for column, ddl in (("lat", "REAL"), ("lon", "REAL"), ("gps_source", "TEXT NOT NULL DEFAULT ''")):
+            if column not in existing:
+                self._conn.execute(f"ALTER TABLE networks ADD COLUMN {column} {ddl}")
+        obs_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(observations)")}
+        for column, ddl in (("lat", "REAL"), ("lon", "REAL")):
+            if column not in obs_cols:
+                self._conn.execute(f"ALTER TABLE observations ADD COLUMN {column} {ddl}")
 
     def _write(self, sql: str, params: tuple[object, ...]) -> sqlite3.Cursor:
         """Ejecutar y confirmar bajo lock: las rutas FastAPI corren en threadpool."""
@@ -236,15 +285,19 @@ class SQLiteStore(AbstractStore):
     def upsert_network(self, network: Network, *, at: datetime) -> None:
         self._write(
             """
-            INSERT INTO networks (bssid, ssid, channel, rssi, security, wps, first_seen, last_seen)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO networks
+                (bssid, ssid, channel, rssi, security, wps, first_seen, last_seen, lat, lon, gps_source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(bssid) DO UPDATE SET
                 ssid = COALESCE(excluded.ssid, networks.ssid),
                 channel = COALESCE(excluded.channel, networks.channel),
                 rssi = COALESCE(excluded.rssi, networks.rssi),
                 security = COALESCE(excluded.security, networks.security),
                 wps = MAX(networks.wps, excluded.wps),
-                last_seen = excluded.last_seen
+                last_seen = excluded.last_seen,
+                lat = COALESCE(excluded.lat, networks.lat),
+                lon = COALESCE(excluded.lon, networks.lon),
+                gps_source = CASE WHEN excluded.gps_source <> '' THEN excluded.gps_source ELSE networks.gps_source END
             """,
             (
                 network.bssid,
@@ -255,6 +308,9 @@ class SQLiteStore(AbstractStore):
                 1 if network.wps else 0,
                 _iso(at),
                 _iso(at),
+                network.lat,
+                network.lon,
+                network.gps_source,
             ),
         )
 
@@ -275,8 +331,8 @@ class SQLiteStore(AbstractStore):
         self._write(
             """
             INSERT INTO observations
-                (timestamp, firmware, source, event_type, bssid, rssi, client_mac, raw_line)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (timestamp, firmware, source, event_type, bssid, rssi, client_mac, raw_line, lat, lon)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _iso(row.timestamp),
@@ -287,6 +343,8 @@ class SQLiteStore(AbstractStore):
                 row.rssi,
                 row.client_mac,
                 row.raw_line,
+                row.lat,
+                row.lon,
             ),
         )
 
@@ -298,18 +356,7 @@ class SQLiteStore(AbstractStore):
             return None
         clients_cursor = self._conn.execute("SELECT mac FROM clients WHERE bssid = ?", (bssid,))
         clients = {r["mac"] for r in clients_cursor.fetchall()}
-        return Network(
-            bssid=row["bssid"],
-            ssid=row["ssid"],
-            channel=row["channel"],
-            rssi=row["rssi"],
-            security=row["security"],
-            wps=bool(row["wps"]),
-            n_clients=len(clients),
-            clients=clients,
-            first_seen=_from_iso(row["first_seen"]),
-            last_seen=_from_iso(row["last_seen"]),
-        )
+        return _row_to_network(row, clients)
 
     def get_client(self, mac: str) -> Client | None:
         cursor = self._conn.execute("SELECT * FROM clients WHERE mac = ?", (mac,))
@@ -341,16 +388,7 @@ class SQLiteStore(AbstractStore):
             f"SELECT * FROM observations WHERE {' AND '.join(clauses)} ORDER BY id", params
         )
         for r in cursor:
-            yield ObservationRow(
-                timestamp=_from_iso(r["timestamp"]),
-                firmware=r["firmware"],
-                source=r["source"],
-                event_type=r["event_type"],
-                bssid=r["bssid"],
-                rssi=r["rssi"],
-                client_mac=r["client_mac"],
-                raw_line=r["raw_line"],
-            )
+            yield _row_to_observation(r)
 
     def get_recent_observations(self, limit: int) -> list[ObservationRow]:
         if limit <= 0:
@@ -369,6 +407,8 @@ class SQLiteStore(AbstractStore):
                     rssi=r["rssi"],
                     client_mac=r["client_mac"],
                     raw_line=r["raw_line"],
+                    lat=r["lat"],
+                    lon=r["lon"],
                 )
             )
         return result
@@ -391,20 +431,7 @@ class SQLiteStore(AbstractStore):
                 "SELECT mac FROM clients WHERE bssid = ?", (row["bssid"],)
             )
             clients = {r["mac"] for r in clients_cursor.fetchall()}
-            result.append(
-                Network(
-                    bssid=row["bssid"],
-                    ssid=row["ssid"],
-                    channel=row["channel"],
-                    rssi=row["rssi"],
-                    security=row["security"],
-                    wps=bool(row["wps"]),
-                    n_clients=len(clients),
-                    clients=clients,
-                    first_seen=_from_iso(row["first_seen"]),
-                    last_seen=_from_iso(row["last_seen"]),
-                )
-            )
+            result.append(_row_to_network(row, clients))
         return result
 
     def get_clients(self, *, associated_to: str | None = None) -> list[Client]:
@@ -451,6 +478,8 @@ class SQLiteStore(AbstractStore):
                 rssi=r["rssi"],
                 client_mac=r["client_mac"],
                 raw_line=r["raw_line"],
+                lat=r["lat"],
+                lon=r["lon"],
             )
             for r in cursor.fetchall()
         ]

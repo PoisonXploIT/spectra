@@ -858,6 +858,18 @@ td.time {
   min-width: 0;
 }
 
+.new-wifi-pos {
+  /* G4.3 wardriving: mini badge de coordenada cuando la red tiene posicion. */
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: rgba(76, 141, 255, 0.14);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .new-wifi-empty {
   color: var(--text-dim);
   font-size: 0.8rem;

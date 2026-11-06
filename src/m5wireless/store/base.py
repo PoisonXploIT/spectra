@@ -83,6 +83,8 @@ def event_to_observation_row(event: ObservationEvent) -> ObservationRow:
             rssi=event.network.rssi,
             client_mac=None,
             raw_line=event.raw_line,
+            lat=event.network.lat,
+            lon=event.network.lon,
         )
     if isinstance(event, ClientAssociated):
         return ObservationRow(
@@ -110,6 +112,9 @@ class ObservationRow:
     rssi: int | None
     client_mac: str | None
     raw_line: str
+    # G4.3: coordenada de la observacion (None = sin GPS en ese escaneo).
+    lat: float | None = None
+    lon: float | None = None
 
 
 class AbstractStore(ABC):

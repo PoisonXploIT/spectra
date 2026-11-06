@@ -28,7 +28,7 @@
   const clients = new Map(); // mac -> {mac, bssid}
   // Cuadro "Nuevas redes wifi": redes aportadas por la antena del PC (fuente wlan)
   // que no estaban cargadas al abrir la pagina.
-  const newWifi = new Map(); // bssid -> {bssid, ssid, channel, rssi, security, at}
+  const newWifi = new Map(); // bssid -> {bssid, ssid, channel, rssi, security, at, lat, lon, gps_source}
   const baselineBssids = new Set(); // bssids ya presentes en la carga inicial
   // Ventana de actividad para las sparklines: timestamps de eventos recientes.
   const activity = { networks: [], clients: [] };
@@ -174,6 +174,13 @@
           n.security || "seguridad no aportada",
         ].join(" - ");
         li.append(ssid, meta);
+        if (n.lat !== null && n.lat !== undefined && n.lon !== null && n.lon !== undefined) {
+          const pos = document.createElement("span");
+          pos.className = "new-wifi-pos";
+          pos.textContent = Number(n.lat).toFixed(4) + ", " + Number(n.lon).toFixed(4);
+          pos.title = "Red captada en " + n.lat + ", " + n.lon + " (GPS: " + (n.gps_source || "no declarado") + ")";
+          li.append(pos);
+        }
         newWifiEl.appendChild(li);
       }
     }
@@ -192,6 +199,9 @@
       rssi: data.rssi === undefined ? null : data.rssi,
       security: data.security === undefined ? null : data.security,
       at: data.timestamp || data.last_seen,
+      lat: data.lat === undefined ? null : data.lat,
+      lon: data.lon === undefined ? null : data.lon,
+      gps_source: data.gps_source || "",
     });
     renderNewWifi();
     announce(`Nueva red wifi: ${data.ssid || data.bssid}`);

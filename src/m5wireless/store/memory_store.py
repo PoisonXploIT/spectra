@@ -50,6 +50,9 @@ class MemoryStore(AbstractStore):
                 wps=bool(network.wps),
                 first_seen=at,
                 last_seen=at,
+                lat=network.lat,
+                lon=network.lon,
+                gps_source=network.gps_source,
             )
         else:
             if network.ssid is not None:
@@ -65,6 +68,13 @@ class MemoryStore(AbstractStore):
                 existing.security = network.security
             if network.wps:
                 existing.wps = True
+            # G4.3 wardriving: la coordenada de la ultima observacion manda. Un
+            # escaneo sin GPS no borra la posicion ya medida (None no pisa un dato).
+            if network.lat is not None and network.lon is not None:
+                existing.lat = network.lat
+                existing.lon = network.lon
+                if network.gps_source:
+                    existing.gps_source = network.gps_source
             # Reaparecer dentro del TTL reactiva la red: jamas se elimina una red
             # por no salir en un escaneo corto (G3.2).
             existing.last_seen = at
@@ -105,6 +115,9 @@ class MemoryStore(AbstractStore):
             clients=clients,
             first_seen=net.first_seen,
             last_seen=net.last_seen,
+            lat=net.lat,
+            lon=net.lon,
+            gps_source=net.gps_source,
         )
 
     def get_client(self, mac: str) -> Client | None:
@@ -159,6 +172,9 @@ class MemoryStore(AbstractStore):
                     clients=clients,
                     first_seen=net.first_seen,
                     last_seen=net.last_seen,
+                    lat=net.lat,
+                    lon=net.lon,
+                    gps_source=net.gps_source,
                 )
             )
         return result
