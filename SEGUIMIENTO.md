@@ -2045,6 +2045,13 @@ Item 1 COMPLETO en main (ver changelog 'v3.3.0-dev': `SdCardSource` +
    router) y `192.0.2.14` (Microsoft-HTTPAPI); `marauder.local`, `esp32.local`,
    `bruce.local` y variantes no resuelven; en serie solo hay un USB serial en COM14
    (canal serial, no WebUI). No hay Marauder con WebUI en la red: gate no levantado.
+   Re-verificacion (2026-11-06, G3.4, mismo metodo): ARP de la LAN muestra
+   `192.168.1.1`, `.14`, `.15`, `.19`, `.22`, `.26`; con los puertos ampliados a
+   80/443/8080/8000/8081 solo siguen abiertos `192.168.1.1` (ZTE, router) y
+   `192.0.2.14` (Microsoft-HTTPAPI); los nombres `marauder`, `esp32`, `bruce`,
+   `toeis` y sus variantes `.local` siguen sin resolver. Conclusión: no se
+   escribe `src/m5wireless/source/marauder_web.py` hasta que haya dispositivo y
+   fixture real (checklist en `docs/roadmap-hardware.md`).
 3. **Parser IQ de HackRF**: separado de `PcapParser` (denominador comun
    distinto: ficheros IQ, no pcap); exige una muestra IQ real como fixture.
 

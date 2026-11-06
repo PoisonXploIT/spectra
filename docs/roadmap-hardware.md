@@ -14,7 +14,7 @@ no existe en el pipeline, la regla no se escribe") y en `SEGUIMIENTO.md`, seccio
 Por tanto, G3.3 se cierra **solo con documentacion**: este fichero. El adapter se escribe cuando
 se cumpla la checklist de "Como levantar el gate".
 
-## Comprobacion hecha (2026-11-06), con evidencia en disco
+## Comprobacion hecha (2026-11-06, G3.3), con evidencia en disco
 
 Metodo reproducible: consulta de la tabla ARP + conexiones TCP selectivas a los hosts ya
 conocidos (sin escanear rangos), y resolucion de nombres mDNS.
@@ -33,6 +33,25 @@ conocidos (sin escanear rangos), y resolucion de nombres mDNS.
 
 Conclusión: **no hay ningún Marauder con WebUI accesible en esta red**. No se puede verificar
 ningun endpoint, asi que no se escribe `marauder_web.py`.
+
+### Re-verificacion (2026-11-06 16:47, tarea G3.4, mismo metodo)
+
+Script `probe_marauder_web` (ARP + sockets TCP selectivos, sin escanear rangos) repetido hoy
+con los puertos 80, 443, 8080, 8000 y 8081. Resultado en disco:
+
+- Hosts en la tabla ARP de la LAN `192.0.2.12`: `192.168.1.1`, `.14`, `.15`, `.19`, `.22`,
+  `.26`. `192.0.2.21` ya no aparece (la lista es dinámica; no es un cambio de relevancia).
+- Puertos HTTP abiertos: solo `192.168.1.1:80` y `:443` (`Server: ZTE web server 1.0 ZTE corp
+  2015`, router del operador) y `192.0.2.14:80` (`Server: Microsoft-HTTPAPI/2.0`, un PC
+  Windows con IIS/UPnP). Ningun host abre 8080, 8000 ni 8081.
+- Nombres `marauder.local`, `marauder`, `esp32.local`, `esp32`, `m5stick.local`, `bruce.local`
+  y `toeis.local`: no resuelven (gaierror).
+- Interfaces adicionales del anfitrion: `192.0.2.51` y `192.0.2.203` (redes de maquinas
+  virtuales, VirtualBox/VMware) y `100.64.0.10` (Tailscale). Un Marauder no estaria ahi
+  salvo que se conectara a esas redes, y no hay registro de ello.
+
+Misma conclusion: **gate no levantado**. El adapter `src/m5wireless/source/marauder_web.py`
+no existe y no se escribe.
 
 Limitacion del entorno (anotada, no es un fallo del método): el command-guard bloquea `curl`
 a hosts de la LAN (`BLOCKED_BY_GUARD: red no autorizada (192.168.1.1)`); la comprobacion se hace
