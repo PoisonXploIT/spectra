@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import threading
 from collections.abc import Iterator
 from datetime import datetime
@@ -35,7 +36,9 @@ from ..models import (
     ObservationEvent,
     Session,
     normalize_mac,
+    utc_now,
 )
+from ..parser.pcap import PcapParseError, PcapParser
 from ..report import (
     ChromiumNotFoundError,
     build_context,
@@ -44,8 +47,8 @@ from ..report import (
     write_report,
 )
 from ..report.findings_csv import findings_csv
-from ..report.writer import FORMATS
-from ..session import close_session, get_live_session
+from ..report.writer import FORMATS, register_artifact_hashes
+from ..session import close_session, get_live_session, session_dir, sha256_file
 from ..store.base import AbstractStore, ObservationRow
 from ..worker.collector import Collector
 from .schemas import (
@@ -67,6 +70,7 @@ from .schemas import (
     ImportResponse,
     NetworkDetail,
     NetworkListResponse,
+    PcapImportResponse,
     ReportResponse,
     SerialSendRequest,
     SerialSendResponse,
@@ -194,6 +198,7 @@ def status(request: Request) -> StatusResponse:
 _LOCAL_CLIENTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
 _IMPORT_EXTENSIONS = (".pcap", ".cap")
 _IMPORT_MAX_BYTES = 64 * 1024 * 1024  # defensa: un pcap gigante tumbaria la memoria
+_UPLOAD_MAX_PCAP_BYTES = 20 * 1024 * 1024  # G3.1: tope de un pcap subido desde /evaluacion
 _IMPORT_MAX_FILES = 200  # defensa: una carpeta con miles de pcaps colapsaria el worker
 _BROWSE_MAX_ENTRIES = 1000
 # Un solo import a la vez: el parseo es CPU-bound y dos a la vez saturan el
@@ -1090,3 +1095,129 @@ def session_evidence(
     ]
     payload["integrity"] = integrity
     return payload
+
+
+# ---- import de pcap a una sesion (G3.1) ----
+
+_ALLOWED_PCAP_SUFFIXES = (".pcap", ".cap")
+_ARTIFACT_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _artifact_name(raw: str | None) -> str:
+    r"""Nombre de artefacto seguro a partir del nombre enviado por el cliente.
+
+    Solo se conserva el basename (la ruta del operador no debe quedar en la
+    evidencia) y se limita el charset: sin espacios, sin barras, sin `..` que
+    escapen de `artifacts/`. Si la extension no es pcap, es un 422: el parser
+    no sabe leer otra cosa y guardar un fichero incomprensible contamina la
+    cadena de custodia.
+    """
+    name = Path(str(raw or "").strip()).name
+    if not name or name in (".", ".."):
+        return "captura.pcap"
+    if not name.lower().endswith(_ALLOWED_PCAP_SUFFIXES):
+        raise HTTPException(
+            status_code=422,
+            detail="la extension debe ser .pcap (o .cap): el parser solo lee capturas 802.11",
+        )
+    cleaned = _ARTIFACT_NAME_RE.sub("_", name)
+    return cleaned or "captura.pcap"
+
+
+def _unique_artifact_path(directory: Path, name: str) -> Path:
+    """Ruta libre dentro de `artifacts/`, sin sobrescribir capturas previas.
+
+    La evidencia es append-only: si el mismo nombre se sube dos veces, la
+    segunda acaba en `nombre-2.pcap` y ambas quedan hashadas.
+    """
+    path = directory / name
+    stem, suffix = path.stem, path.suffix
+    index = 2
+    while path.exists():
+        path = directory / f"{stem}-{index}{suffix}"
+        index += 1
+    return path
+
+
+@router.post("/api/sessions/{session_id}/import/pcap", response_model=PcapImportResponse)
+async def import_session_pcap(
+    session_id: str,
+    request: Request,
+    filename: str | None = Query(None, description="nombre del fichero subido"),
+    store: AbstractStore = Depends(get_store),
+    root: Path = Depends(get_sessions_root),
+) -> PcapImportResponse:
+    """Importar una captura pcap a una sesion abierta (G3.1).
+
+    El cliente manda los **bytes** como cuerpo (`application/octet-stream`), no
+    un formulario multipart: `python-multipart` no es dependencia del proyecto
+    y el parseo no lo necesita. Con `UploadFile` la app fallaria en cualquier
+    instalacion minima, asi que la subida es raw y el nombre va por `?filename=`.
+
+    Flujo: validar -> guardar en `data/sessions/<id>/artifacts/` -> parsear
+    (`PcapParser`, linktype 105) -> alimentar el store (`apply`) -> reevaluar el
+    catalogo (`evaluate_session`) -> regenerar informe md/html y evidencia.
+    Devuelve el resumen: artefacto, hash, eventos, redes, clientes y hallazgos.
+
+    Codigos: 404 si la sesion no existe, **409 si esta cerrada** (una evaluacion
+    cerrada no admite evidencia nueva: los hashes entregados al cliente ya estan
+    firmados), 400 si el cuerpo viene vacio, 413 si supera el tope, 422 si no es
+    un pcap 802.11 legible.
+    """
+    session = _get_session_or_404(store, session_id)
+    if session.estado == "cerrada":
+        raise HTTPException(
+            status_code=409,
+            detail=f"la sesion {session_id} esta cerrada: no se puede anadir evidencia a una evaluacion cerrada",
+        )
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > _UPLOAD_MAX_PCAP_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"pcap demasiado grande (maximo {_UPLOAD_MAX_PCAP_BYTES} bytes)",
+            )
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data:
+        raise HTTPException(status_code=400, detail="el fichero subido esta vacio")
+
+    name = _artifact_name(filename)
+    # Primero se parsea: un pcap inviable no debe entrar en la carpeta de
+    # evidencia (contaminaria `hashes.json` con un artefacto que no es una
+    # captura).
+    try:
+        events = PcapParser().parse(data, source="file", received_at=utc_now())
+    except PcapParseError as exc:
+        raise HTTPException(status_code=422, detail=f"pcap no valido: {exc}") from exc
+
+    directory = session_dir(root, session_id)
+    path = _unique_artifact_path(directory / "artifacts", name)
+    path.write_bytes(data)
+    # El pcap entra en `hashes.json` al importarse, no solo al cerrar: si no se
+    # registrara, `verify_evidence` lo marcaria como `sin_hash` y la integridad
+    # de la sesion abriria con una alerta falsa.
+    register_artifact_hashes(directory, [path])
+
+    for event in events:
+        store.apply(event)
+
+    findings = evaluate_session(store, session_context(store, session_id, root=root))
+    written = write_report(root / session_id, build_context(store, session_id), ("md", "html"))
+    return PcapImportResponse(
+        session_id=session_id,
+        artifact=path.name,
+        ruta=path.relative_to(root).as_posix(),
+        sha256=sha256_file(path),
+        bytes=len(data),
+        events=len(events),
+        networks=len(store.get_networks()),
+        clients=len(store.get_clients()),
+        observations=sum(1 for _ in store.iter_observations()),
+        findings=[finding_read(f) for f in findings],
+        catalog_version=CATALOG_VERSION,
+        report=[str(p.relative_to(root).as_posix()) for p in written],
+    )

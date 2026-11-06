@@ -1963,6 +1963,29 @@ tr.skeleton-row td {
   grid-column: 1 / -1;
 }
 
+/* G3.1: importacion de pcap desde /evaluacion. Mismo esqueleto que el
+   formulario de sesion para no abrir una segunda familia de estilos. */
+.pcap-form {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.pcap-form input[type="file"] {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.pcap-form input[type="file"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .session-meta {
   font-size: 0.78rem;
   color: var(--text-dim);

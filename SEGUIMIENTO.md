@@ -43,10 +43,13 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-602 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2 y G2.3). Lee SEGUIMIENTO.md (changelog
+615 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3 y G3.1). Lee SEGUIMIENTO.md (changelog
 v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
+G3.1 cerrada (2026-11-06): `/evaluacion` permite subir un pcap desde el panel
+**Importar pcap** (`POST /api/sessions/{id}/import/pcap`, cuerpo raw octet-stream,
+sin python-multipart); la sesion cerrada responde 409.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
@@ -257,6 +260,44 @@ en `/` y `/evaluacion`; comprobacion propia del Historial activo a 390 px
 (`_t03f2fb92_responsive_g23.py`): `scrollWidth 375`, 0 elementos desbordados.
 Gates: `pytest -q` 602 passed y 2 skipped; `ruff check src tests` All checks passed;
 `mypy --strict src/m5wireless` sin issues en 75 source files.
+
+Cierre (2026-11-06, G3.1 importacion de pcap desde /evaluacion): la consola deja de
+depender de que el pcap este ya en una carpeta navegable. Nuevo panel en
+`src/m5wireless/web/templates/assessment.html` (`#pcap-form`, `#pcap-file` con
+`type="file" accept=".pcap,.cap"`, boton `#pcap-import` y `#pcap-result`) y handler
+`importPcap()` en `static/js/assessment.js`; el boton se habilita solo con fichero y
+sesion seleccionada (`updatePcapButton()`). CSS: `.pcap-form` (grid con `min-width: 0`)
+y `.pcap-form input[type="file"]`.
+Endpoint `POST /api/sessions/{session_id}/import/pcap` en `web/api.py`: **cuerpo raw**
+(`application/octet-stream`) y nombre por `?filename=`, porque `python-multipart` no
+es dependencia del proyecto y con `UploadFile` la app reventaria en cualquier
+instalacion minima. Lee el cuerpo con `request.stream()` encadenando trozos y corta
+con 413 al pasar de 20 MiB (`_UPLOAD_MAX_PCAP_BYTES`). Codigos: 404 sesion inexistente,
+**409 sesion cerrada** (su evidencia ya esta firmada), 400 cuerpo vacio, 422 extension
+no `.pcap`/`.cap` o pcap ilegible, 413 tamano. El nombre se sanea con `_artifact_name`
+(basename, charset `A-Za-z0-9._-`; `C:\Users\operador\Downloads\captura.pcap` acaba en
+`captura.pcap`) y `_unique_artifact_path` evita sobrescribir (`cap.pcap`, `cap-2.pcap`).
+El pcap **se parsea antes de escribirse**: un fichero inviable no entra en
+`artifacts/`. Luego `PcapParser().parse(data, source="file", received_at=utc_now())`,
+`store.apply(event)` para cada `NetworkSeen`/`ClientAssociated`, `register_artifact_hashes`
+(rename de `register_report_hashes` en `report/writer.py`, alias mantenido) para que el
+artefacto quede en `hashes.json` y no salga como `sin_hash` en `verify_evidence`,
+`evaluate_session(store, session_context(...))` y `write_report(..., ("md", "html"))`.
+Respuesta `PcapImportResponse` (schemas.py): `artifact`, `ruta`, `sha256`, `bytes`,
+`events`, `networks`, `clients`, `observations`, `findings`, `catalog_version`, `report`.
+Evidencia real (2026-11-06): `pytest tests/test_web_import_pcap.py -q` **13 passed**
+(pcap sintetico construido byte a byte en el propio test: magic `d4c3b2a1`, linktype
+105, beacon con SSID y capabilities 0 = abierta, frame EAPOL). Smoke en vivo con
+`m5wireless run --demo --web-port 8093` y SQLite en
+`C:\Users\usuario\AppData\Local\Temp\bt\_tac4a5444_smoke`: `GET /evaluacion` 200 con
+`type="file"` y 'Importar pcap'; `POST .../import/pcap` 200 con
+`{artifact: smoke.pcap, bytes: 152, events: 2, networks: 4, clients: 1, observations: 18}`
+(3 -> 4 redes); hallazgos evaluados `WIFI-OPEN`, `WIFI-CLIENT-OPEN`, `WIFI-HIDDEN`,
+`WIFI-OUI-INFRA`, `WIFI-TRANSIENT`; tras `close` (200) el mismo import devuelve **409**
+("la sesion ... esta cerrada"); `artifacts/smoke.pcap` presente y `report.md` generado.
+Gates: `pytest -q` **615 passed y 2 skipped**; `ruff check src tests` exit 0;
+`mypy --strict src/m5wireless` exit 0 (75 source files); `ruff format --check` limpio en
+los ficheros tocados.
 
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el

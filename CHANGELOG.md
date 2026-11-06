@@ -22,6 +22,14 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   explícito para `WIFI-CLIENT-OPEN` cuando la captura no registra clientes.
 - **Parsers**: seguridad y WPS extraídos de los beacons del pcap (RSN/WPA, vendor, privacy,
   open); importador de capturas desde la interfaz web.
+- **Importar pcap a una sesion (G3.1, 2026-11-06)**: panel "Importar pcap" en `/evaluacion`
+  (`input type="file" accept=".pcap,.cap"` + boton) y `POST /api/sessions/{id}/import/pcap`
+  con cuerpo raw (sin `python-multipart`). El pcap se guarda en `data/sessions/<id>/artifacts/`
+  con nombre saneado y sin sobrescribir, se registra en `hashes.json`, alimenta el store con
+  `NetworkSeen`/`ClientAssociated`, reevalua el catalogo (`evaluate_session`) y regenera el
+  informe md/html. Sesion cerrada: **409**. Comprobacion:
+  `tests/test_web_import_pcap.py` (13 tests, pcap sintetico construido en el test) y smoke en
+  vivo en 8093 (200, 2 eventos, 3 -> 4 redes, `WIFI-OPEN` disparado; 409 tras cerrar).
 - **Fuente `wlan` (antena WiFi del propio PC, 2026-11-04)**: `WlanSource` sondea
   `netsh wlan show networks mode=bssid` en un hilo con reintentos y backoff; parser
   `wlan_scan` (stateful, etiquetas en español e inglés) extrae SSID, BSSID, canal, banda,

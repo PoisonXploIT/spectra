@@ -103,6 +103,29 @@
         </form>
       </section>
 
+      <section class="panel pcap-panel" aria-label="Importar captura pcap">
+        <div class="panel-head">
+          <h2>Importar pcap</h2>
+          <span id="pcap-result" class="mono session-meta" role="status">sin importacion</span>
+        </div>
+        <form id="pcap-form" class="pcap-form">
+          <div class="field">
+            <label for="pcap-file">Captura .pcap (IEEE 802.11, linktype 105)</label>
+            <input id="pcap-file" name="pcap" type="file" accept=".pcap,.cap" />
+          </div>
+          <div class="session-actions">
+            <button type="submit" id="pcap-import" class="btn btn-primary" disabled>
+              Importar pcap
+            </button>
+          </div>
+        </form>
+        <p class="metadata-hint">
+          El pcap se guarda como artefacto de la sesion, alimenta las redes y
+          clientes observados y vuelve a evaluar el catalogo de reglas. Una
+          sesion cerrada rechaza la importacion (409): su evidencia ya esta firmada.
+        </p>
+      </section>
+
       <section class="panel counters-panel" aria-label="Contadores de hallazgos">
         <h2>Contadores</h2>
         <ul id="counters" class="counters">

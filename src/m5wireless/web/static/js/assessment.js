@@ -92,6 +92,7 @@ function renderSession(session) {
   $("report-html").href = `/api/sessions/${session.id}/report?fmt=html`;
   const select = $("session-select");
   if (select) select.value = session.id;
+  updatePcapButton();
 }
 
 function populateSessionSelect(sessions) {
@@ -175,6 +176,61 @@ async function selectSession(sessionId) {
     await refreshEvidence();
   } catch (error) {
     toast(`No se pudo cargar la sesion: ${error.message}`, "warn");
+  }
+}
+
+/* ---------- importar pcap (G3.1) ---------- */
+
+function updatePcapButton() {
+  const button = $("pcap-import");
+  if (!button) return;
+  const input = $("pcap-file");
+  const hasFile = Boolean(input && input.files && input.files.length > 0);
+  button.disabled = !(hasFile && state.sessionId);
+}
+
+async function importPcap(event) {
+  event.preventDefault();
+  if (!state.sessionId) {
+    toast("Primero crea o selecciona una sesion", "warn");
+    return;
+  }
+  const input = $("pcap-file");
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    toast("Selecciona un fichero .pcap", "warn");
+    return;
+  }
+  const button = $("pcap-import");
+  button.disabled = true;
+  button.textContent = "Importando...";
+  try {
+    /* Subida raw (no multipart): el pcap va como cuerpo octet-stream y el
+       nombre en el query, porque el proyecto no depende de python-multipart. */
+    const data = await api(
+      `/api/sessions/${state.sessionId}/import/pcap?filename=${encodeURIComponent(file.name)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: file,
+      },
+    );
+    $("pcap-result").textContent = [
+      data.artifact,
+      `${data.events} eventos`,
+      `${data.networks} redes`,
+      `${data.clients} clientes`,
+      `${data.findings.length} hallazgos`,
+    ].join(" - ");
+    toast(`pcap importado: ${data.artifact} (${data.events} eventos)`, "ok");
+    await refreshFindings();
+    await refreshEvidence();
+  } catch (error) {
+    toast(`No se pudo importar el pcap: ${error.message}`, "warn");
+    $("pcap-result").textContent = "importacion fallida";
+  } finally {
+    button.textContent = "Importar pcap";
+    updatePcapButton();
   }
 }
 
@@ -583,6 +639,8 @@ $("history-refresh").addEventListener("click", loadHistory);
 $("history-alcance").addEventListener("change", loadHistory);
 $("history-cliente").addEventListener("change", loadHistory);
 $("diff-run").addEventListener("click", runDiff);
+$("pcap-form").addEventListener("submit", importPcap);
+$("pcap-file").addEventListener("change", updatePcapButton);
 
 loadSessions()
   .then(refreshFindings)

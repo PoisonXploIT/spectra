@@ -27,8 +27,8 @@ FORMATS = ("md", "html", "pdf")
 DEFAULT_FORMATS = ("md", "html")
 
 
-def register_report_hashes(directory: Path, paths: list[Path]) -> list[dict[str, object]]:
-    """Anadir o actualizar los informes en `hashes.json`.
+def register_artifact_hashes(directory: Path, paths: list[Path]) -> list[dict[str, object]]:
+    """Anadir o actualizar artefactos en `hashes.json` (informes, pcaps, ...).
 
     Se actualiza el hash (no se omite) porque regenerar el informe cambia su
     contenido: si se guardara el hash antiguo, `verify_evidence` marcaria el
@@ -84,6 +84,11 @@ def write_report(
         else:
             raise ValueError(f"formato de informe no soportado: {fmt}")
         written.append(path)
-    register_report_hashes(directory, written)
+    register_artifact_hashes(directory, written)
     written.append(write_evidence(directory, ctx))
     return written
+
+
+# Alias legado: la funcion nacio para los informes; ahora sirve para cualquier
+# artefacto (G3.1 registra aqui el pcap importado).
+register_report_hashes = register_artifact_hashes

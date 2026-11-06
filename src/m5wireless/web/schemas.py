@@ -287,6 +287,27 @@ class ImportCancelResponse(BaseModel):
     requested: bool
 
 
+class PcapImportResponse(BaseModel):
+    """Resumen de la importacion de un pcap a una sesion (G3.1).
+
+    `observations` es el total del historico tras la importacion: permite ver en
+    la UI que la captura ha alimentado el pipeline sin tener que abrir el CSV.
+    """
+
+    session_id: str
+    artifact: str
+    ruta: str
+    sha256: str
+    bytes: int
+    events: int
+    networks: int
+    clients: int
+    observations: int
+    findings: list[FindingRead]
+    catalog_version: int
+    report: list[str]
+
+
 class ExportCountResponse(BaseModel):
     """Cuanto se exportaria con el alcance elegido (para el dialogo)."""
 
