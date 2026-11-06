@@ -5,8 +5,9 @@
 La marca visible es **Spectra**; el comando `m5wireless`, el modulo y el schema
 `m5wireless/evidence/1` son identificadores tecnicos (T-F2-03). Este documento
 describe el flujo completo, de la captura al entregable, tanto en la consola web como
-en la CLI. Todo lo que sigue esta verificado el 2026-10-31 con `m5wireless 3.5.0`
-(Python 3.12).
+en la CLI. Todo lo que sigue esta verificado el 2026-11-06 con `m5wireless 4.0.0`
+(Python 3.12); las secciones de flujo de cierre y entrega se comprobaron originalmente
+el 2026-10-31 con 3.5.0 y siguen vigentes.
 
 ## Flujo de trabajo: siete pasos
 
@@ -25,7 +26,10 @@ Los pasos 4 a 7 se detallan abajo con comandos y salida real.
 ### Paso 4. Cerrar la sesion
 
 `close` evalua el catalogo de reglas (ver [reglas.md](reglas.md)), escribe los
-artefactos y, si hay webhook configurado, envia el evento `session.closed`.
+artefactos y, si hay webhook configurado, envia el evento `session.closed`. El
+formato se elige con `--webhook-kind`: `generic` (JSON), `discord` (embeds) o
+`cef` (una linea CEF por hallazgo); para Discord se autodetecta. Detalle y ejemplos
+en [siem.md](siem.md).
 
 ```bash
 m5wireless session --nombre "Auditoria WiFi" --cliente Acme --operador Sammi \
@@ -98,6 +102,23 @@ de la sesion a `<dest>/<cliente>/<fecha>/` solo si la sesion esta **cerrada** y 
 evidencia verifica; no sobrescribe sin `--force`. La raiz de entregables puede fijarse
 con `M5W_DELIVER_DIR`.
 
+## Salidas a SIEM, TIP y mapa (2026-11-06)
+
+Ademas del informe, una sesion cerrada puede salir por cuatro vias, todas por
+configuracion y sin claves en el repo:
+
+| Via | Comando o variable | Formato |
+|---|---|---|
+| Webhook | `--webhook` / `M5W_WEBHOOK_URL` / `M5W_WEBHOOK_KIND` | JSON generic, embed Discord o CEF |
+| CSV | `close --csv`, `findings --output` | una fila por hallazgo |
+| Splunk HEC | `M5W_SPLUNK_HEC_URL` y `M5W_SPLUNK_HEC_TOKEN` | JSON por observacion, en vivo |
+| STIX 2.1 | `m5wireless export --session <id> --fmt stix` | bundle para MISP u OpenCTI |
+
+El mapa se exporta con `export --fmt geojson|kml` o desde
+`GET /api/sessions/{id}/geojson` y `GET /api/sessions/{id}/kml`. La guia de campo
+(fuente `wlan`, fuente `pcap-live`, posicion por red y protocolo de salida) esta en
+[wardriving.md](wardriving.md); las integraciones, en [siem.md](siem.md).
+
 ## Consola de evaluacion (`/evaluacion`)
 
 Abre `http://127.0.0.1:8000/evaluacion` tras `m5wireless run`. La pagina tiene
@@ -141,8 +162,9 @@ m5wireless verify data/sessions/20261024-demo
 m5wireless demo --serve
 ```
 
-Subcomandos disponibles: `run`, `bruce`, `ports`, `export`, `snapshot`, `session`,
-`report`, `close`, `findings`, `demo`, `deliver`, `verify`. La CLI escribe en
+Subcomandos disponibles: `run`, `bruce`, `ports`, `pcap-interfaces`, `export`,
+`snapshot`, `session`, `report`, `close`, `findings`, `diff`, `demo`, `deliver`,
+`verify`, `wifi` y `mcp`. La CLI escribe en
 `data/sessions/<id>/` y devuelve `0` si la integridad de la evidencia se verifica y
 `1` si hay problemas (hashes que no coinciden, ficheros faltantes o artefactos sin
 registrar).
@@ -292,6 +314,14 @@ ensanchaba la pagina: `scrollWidth` 446 con 38 elementos fuera).
 | POST | `/api/sessions/{id}/report?fmt=md,html` | Genera el informe y verifica integridad |
 | GET | `/api/sessions/{id}/report?fmt=md\|html` | Descarga el informe |
 | GET | `/api/sessions/{id}/evidence` | Evidencia JSON, hashes y verificacion |
+| GET | `/api/sessions/{id}/findings.csv` | Hallazgos en CSV (filtros `severidad`, `estado`) |
+| GET | `/api/sessions/{id}/geojson` | Export GeoJSON de la sesion |
+| GET | `/api/sessions/{id}/kml` | Export KML de la sesion |
+| GET | `/api/sessions/diff` | Comparacion entre dos sesiones (G2.1/G2.2) |
+| POST | `/api/sessions/{id}/import/pcap` | Importar un pcap (G3.1) |
+| GET | `/api/export/splunk/status` | Estado del HEC; el token nunca se devuelve |
+| POST | `/api/export/splunk/test` | Prueba de conexion al HEC |
+| POST | `/api/export/splunk` | Enviar observaciones al HEC (max 2000 eventos) |
 
 Todas las rutas `/api/*` exigen la cookie de sesion `m5w_ui` (se siembra al
 visitar `/` o `/evaluacion`) o la cabecera `X-M5W-Token`.

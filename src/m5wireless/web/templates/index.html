@@ -123,9 +123,11 @@
         </div>
         <ul id="new-wifi-list" class="new-wifi-list" aria-live="polite"></ul>
         <p class="mini" id="new-wifi-note">
-          Redes que detecta la antena WiFi de este PC desde que se abrio esta pagina
-          (fuente <code>wlan</code>, sin hardware externo). Cada red nueva aparece aqui
-          y deja su linea en la consola serial.
+          Redes que se suman desde que se abrio esta pagina: las que ve la antena WiFi
+          de este PC (fuente <code>wlan</code>, sin hardware externo) y las que llegan
+          de una captura en vivo (fuente <code>pcap-live</code>, tarjeta USB en modo
+          promiscuo). Cada red nueva aparece aqui, con su coordenada si la sesion la
+          tiene, y deja su linea en la consola.
         </p>
       </section>
       <section class="panel" aria-label="Redes">

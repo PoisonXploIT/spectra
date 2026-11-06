@@ -5,8 +5,7 @@ lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión 
 tras overflow de contexto, sin necesidad de compactar.
 
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
-G3.3, G4.2 y G4.3 (fuente `pcap-live`, tarjeta USB en modo promiscuo; posicion GPS opcional
-y export GeoJSON/KML; coordenada por red en modo wardriving) cerradas (JSON normalizado,
+G3.3, G4.2, G4.3 y G5.1 (documentacion de SIEM, MCP y wardriving) cerradas (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
@@ -123,6 +122,18 @@ al punto de la sesion (`position_source`, `metadata.positioned_networks`); KML e
 coordenada) y `export --session 20261106-viva --fmt geojson|kml` (features con Point,
 2 placemarks). `tests/test_wardriving.py` (21 tests con mocks de ubicacion). Suite:
 717 passed, 2 skipped (re-verificado 2026-11-06); ruff y mypy --strict limpios.
+G5.1 cerrada (2026-11-06): docs de integraciones y guia de campo. Nuevas fichas
+`docs/siem.md` (9333 B: webhook generic/CEF, CSV, Splunk HEC, STIX 2.1) y
+`docs/wardriving.md` (8371 B: fuentes `wlan` y `pcap-live`, posicion por red,
+GeoJSON/KML, protocolo de campo). `docs/mcp.md` revisada (4655 B, sigue vigente).
+`docs/integraciones.md` reescrito como hub (3575 B). README gana las secciones
+**Integraciones (SIEM, MCP y TIP)** y **Modo de campo (wardriving)**. La mini-nota
+del panel **Nuevas redes wifi** (`src/m5wireless/web/templates/index.html`) ya
+dice que las redes llegan de `wlan` o de `pcap-live`. Evidencia: webhook CEF
+capturado en un listener local 127.0.0.1:8871 (2847 bytes, 5 lineas CEF), bundle
+STIX de 29 objetos, GeoJSON de 6 features y KML de 6 placemarks; `grep -rn
+'Pendiente de redactar' docs/` vacio; suite 717 passed, 2 skipped; ruff y
+mypy --strict limpios.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

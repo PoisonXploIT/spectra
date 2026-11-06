@@ -283,6 +283,24 @@ Un dispositivo en modo sniffer + AP con credenciales publicas es accesible para 
 cambia el user/pwd de la WebUI y la password del AP antes de llevarlo a campo (configuracion desde la
 shell de Bruce).
 
+## Integraciones (SIEM, MCP y TIP)
+
+Spectra tiene cuatro salidas externas, todas configurables por entorno o argumento
+(sin claves en el repositorio). Detalle y ejemplos probados en
+[docs/siem.md](docs/siem.md) y [docs/mcp.md](docs/mcp.md):
+
+| Salida | Como se activa | Formato |
+|---|---|---|
+| Webhook de cierre | `M5W_WEBHOOK_URL`, `M5W_DISCORD_WEBHOOK` o `--webhook` | JSON generic, embed de Discord o lineas CEF (`--webhook-kind cef`) |
+| CSV de hallazgos | `close --csv`, `findings --output` o `GET /api/sessions/{id}/findings.csv` | CSV una fila por hallazgo, listo para Splunk o Excel |
+| Splunk HEC en vivo | `M5W_SPLUNK_HEC_URL` + `M5W_SPLUNK_HEC_TOKEN` (ver seccion abajo) | JSON por observacion, por lotes |
+| STIX 2.1 | `m5wireless export --session <id> --fmt stix` | Bundle STIX para MISP u OpenCTI |
+| Servidor MCP | `m5wireless mcp --db data/demo.db` | JSON-RPC por stdio: sesiones, hallazgos, informe y cierre |
+
+Regla de seguridad de los webhooks: `http://` solo para loopback; `https://` admitido
+y, si se declara `M5W_WEBHOOK_ALLOWED_HOSTS`, el host debe estar en la allowlist. Un
+fallo de envio no rompe el cierre de la sesion.
+
 ## Splunk HEC
 
 Se activa automaticamente cuando hay URL y token configurados (`M5W_SPLUNK_HEC_URL` y
@@ -344,6 +362,7 @@ verify_ssl = true
 Otros subcomandos: `m5wireless export csv|json --input scan.log --firmware marauder --output out.csv`
 (conversion offline sin servidor) y `m5wireless snapshot --url http://localhost:8000 --interval 60
 --dir snapshots` (guardar la interfaz HTML periodicamente, legacy `auto_save_html`).
+Subcomandos añadidos en 4.0.0: `wifi`, `diff`, `mcp` y `pcap-interfaces`.
 
 ## Posicion de la evaluacion y export geoespacial (G4.2)
 
@@ -377,8 +396,29 @@ Geometria en WGS84 y orden `[longitud, latitud]`. Sin coordenadas, `geometry: nu
 sin coordenadas el placemark se lista pero no se dibuja. Endpoints equivalentes:
 `GET /api/sessions/{id}/geojson` y `GET /api/sessions/{id}/kml`.
 
-Nota de honestidad: la coordenada es **la de la sesion** (desde donde se escaneó), no la de
-cada router; el fichero lo dice en `position_note`.
+Nota de honestidad: la coordenada es **la del escaneo**, no la del router. Desde G4.3
+cada red guarda la posicion en la que se observo (`lat`, `lon`, `gps_source` por BSSID);
+si una red no la tiene, el export usa la de la sesion y lo dice en `position_note`.
+
+## Modo de campo (wardriving)
+
+Para recorrer una zona recogiendo redes de forma pasiva, sin navegador ni hardware
+externo, la guia completa esta en [docs/wardriving.md](docs/wardriving.md):
+
+```bash
+# una pasada de la antena del PC, sin levantar la web, con base en disco
+m5wireless wifi --lat 40.42 --lon -3.70 --json
+m5wireless run --source wlan --max-scans 40 --no-web --db-path data/wardriving.db
+
+# captura en vivo con una tarjeta USB en modo promiscuo (extra pcap-live)
+m5wireless pcap-interfaces
+m5wireless run --source pcap-live --interface "Wi-Fi" --max-frames 5000
+```
+
+El panel **Nuevas redes wifi** del dashboard muestra las redes que llegan de `wlan` o de
+`pcap-live` desde que se abre la pagina, con su badge de posicion. El wardriving es
+pasivo: cualquier prueba activa se declara aparte con `--active-scan-authorized` y su
+referencia documental.
 
 ## Firmwares soportados
 

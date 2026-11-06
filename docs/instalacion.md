@@ -7,8 +7,11 @@ Index de la documentacion de usuario. La marca visible es **Spectra** (T-F2-03);
 modulo y el comando de consola: son identificadores tecnicos, no la marca.
 
 Requisitos: Python 3.11 o 3.12. Serial: `pyserial` (opcional, solo para
-`--source serial`). El PDF necesita chromium o Chrome instalados en la maquina
-(ruta fijable con `M5W_CHROMIUM_PATH`); sin navegador, el informe sigue saliendo en
+`--source serial` y para el GPS NMEA con `--gps-port`). Captura en vivo con una
+tarjeta USB en modo promiscuo: extra `pcap-live` (`scapy`) y, en Windows, npcap y
+permisos de administrador. Validar el bundle STIX: extra `stix` (`stix2`). El PDF
+necesita chromium o Chrome instalados en la maquina (ruta fijable con
+`M5W_CHROMIUM_PATH`); sin navegador, el informe sigue saliendo en
 Markdown y HTML.
 
 Para el **gate de accesibilidad y responsive** (`python scripts/a11y_gate.py`,
@@ -24,6 +27,7 @@ Chrome/Chromium. Son requisitos de desarrollo: no los necesita el producto insta
    cd m5wireless
    pip install .                 # core + CLI
    pip install ".[serial,web,splunk]"   # completo
+   pip install ".[pcap-live]"    # solo si vas a capturar con una USB en modo monitor
    ```
 2. **PyPI:** `pip install m5stick-wireless-viewer`.
    **Ojo:** en PyPI la ultima version publicada es **3.4.0**. La 3.5.0 (consola de
@@ -79,5 +83,16 @@ Cada sesion deja en `data/sessions/<id>/`: `session.json`, `findings.json`,
 
 - [uso.md](uso.md): flujo de 7 pasos, consola de evaluacion, CLI, API.
 - [reglas.md](reglas.md): catalogo de las 10 reglas de hallazgos.
-- [integraciones.md](integraciones.md): webhooks, CSV para Splunk, demo Docker.
+- [integraciones.md](integraciones.md): hub de integraciones (webhooks, CSV para
+  Splunk, demo Docker) y enlace a las fichas especificas.
+- [siem.md](siem.md): webhooks generic/CEF, CSV para SIEM, Splunk HEC en vivo y
+  bundle STIX 2.1 para MISP u OpenCTI.
+- [mcp.md](mcp.md): servidor MCP local por stdio (sesiones, hallazgos, informe,
+  cierre).
+- [wardriving.md](wardriving.md): captura en movimiento con posicion, fuentes
+  `wlan` y `pcap-live`, export GeoJSON/KML y protocolo de campo.
+- [captura-monitor.md](captura-monitor.md): requisitos y limitaciones de la fuente
+  `pcap-live`.
+- [roadmap-hardware.md](roadmap-hardware.md): estado de adapters de hardware y la
+  regla de gating (no se escribe codigo sin fixture real).
 - [legacy/](legacy/): documentacion del visor antiguo, conservada y avisada.

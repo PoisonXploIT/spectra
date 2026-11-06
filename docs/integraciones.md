@@ -1,76 +1,37 @@
-# Integraciones (Paso 6)
+# Integraciones (hub)
 
-> Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
+> Spectra convierte una captura WiFi en un informe defendible con hallazgos,
+> evidencia y cadena de custodia. Este documento es el mapa: la explicacion
+> detallada de cada salida esta en su propia ficha.
 
 Las integraciones externas se activan por variables de entorno o argumentos, nunca
 por valores hardcoded. El flujo de trabajo (demo, cierre, triaje, informe, entrega)
-esta en [uso.md](uso.md); aqui va lo que sale fuera de la herramienta.
+esta en [uso.md](uso.md).
 
-## Webhooks de evaluacion
-
-Al cerrar una sesion se envia el evento `session.closed`. El destino se
-configura solo por entorno o argumento, nunca se hardcodea:
-
-| Variable | Que hace |
+| Ficha | Que cubre |
 |---|---|
-| `M5W_WEBHOOK_URL` | URL del webhook (prioridad) |
-| `M5W_DISCORD_WEBHOOK` | URL del webhook de Discord, si no hay `M5W_WEBHOOK_URL` |
-| `M5W_WEBHOOK_KIND` | `discord` o `generic`; se autodetecta para Discord |
-| `M5W_WEBHOOK_ALLOWED_HOSTS` | Allowlist de hosts para `https://` (separados por comas) |
+| [siem.md](siem.md) | Webhooks de cierre (generic, Discord, CEF), CSV para SIEM, Splunk HEC en vivo y bundle STIX 2.1 |
+| [mcp.md](mcp.md) | Servidor MCP local por stdio: sesiones, hallazgos, informe y cierre de sesion |
+| [wardriving.md](wardriving.md) | Captura en movimiento: fuentes `wlan` y `pcap-live`, posicion GPS por red, GeoJSON y KML |
+| [captura-monitor.md](captura-monitor.md) | Requisitos y limitaciones de la fuente `pcap-live` |
+| [roadmap-hardware.md](roadmap-hardware.md) | Adapters de hardware y la regla de gating (no se escribe codigo sin fixture real) |
 
-Reglas de seguridad:
+## Resumen de las cuatro salidas
 
-- `http://` solo se admite para `127.0.0.1`, `localhost` o `::1`. Un webhook en
-  claro fuera de la maquina se rechaza.
-- `https://` se admite; si se declara allowlist, el host debe estar en ella.
-- Un fallo de envio no rompe el cierre de la sesion: se registra como aviso y,
-  en la CLI, devuelve codigo 1.
-
-### Discord
-
-Con una URL de `discord.com/api/webhooks/...` el payload es
-`{"content": ..., "embeds": [...]}`: un embed por hallazgo, ordenado por
-severidad, con color por severidad (alta roja, media amarilla, azul/info) y
-campos Regla, Severidad, Estado, Activo y Recomendacion. Se respetan los
-limites de Discord (2000 caracteres de `content`, 4000 de descripcion, 25
-embeds).
-
-```powershell
-# Windows: la clave vive en la variable de entorno del usuario, no en un fichero
-setx M5W_DISCORD_WEBHOOK "https://discord.com/api/webhooks/<id>/<token>"
-
-m5wireless close --session 20261024-demo --webhook "$env:M5W_DISCORD_WEBHOOK"
-```
-
-### Formato generic
-
-```json
-{
-  "event": "session.closed",
-  "source": "m5wireless",
-  "catalog_version": 1,
-  "session": {"id": "...", "nombre": "...", "cliente": "...", "estado": "cerrada"},
-  "findings": [{"id": "...", "rule_id": "WIFI-OPEN", "severidad": "alta", "activo": {"bssid": "..."}}],
-  "counts": {"total": 5, "alta": 4, "media": 0, "baja": 0, "info": 1}
-}
-```
-
-## Exportacion CSV de hallazgos
-
-Una fila por hallazgo, lista para Splunk o Excel:
-
-```
-session_id,rule_id,rule_version,severidad,titulo,bssid,ssid,client_mac,channel,evidencia,recomendacion,estado,creado
-```
-
-La evidencia va como JSON compacto en una columna.
-
-```bash
-m5wireless findings --session 20261024-demo --output hallazgos.csv
-m5wireless close --session 20261024-demo --csv hallazgos.csv
-```
-
-Por API: `GET /api/sessions/{id}/findings.csv` (con `severidad` y `estado`).
+1. **Webhook de cierre** (`M5W_WEBHOOK_URL`, `M5W_DISCORD_WEBHOOK` o `--webhook`):
+   evento `session.closed` en JSON generic, embeds de Discord o lineas CEF.
+   `http://` solo para loopback; `https://` con allowlist opcional
+   (`M5W_WEBHOOK_ALLOWED_HOSTS`). Un fallo de envio no rompe el cierre.
+2. **CSV de hallazgos** (`close --csv`, `findings --output` o
+   `GET /api/sessions/{id}/findings.csv`): una fila por hallazgo, con la evidencia
+   como JSON compacto en una columna. Es lo que entra en Splunk o Excel sin tocar
+   codigo.
+3. **Splunk HEC en vivo** (`M5W_SPLUNK_HEC_URL` + `M5W_SPLUNK_HEC_TOKEN`, o la
+   seccion `[splunk]` del toml): el colector reenvia cada observacion por lotes, con
+   cola, spool a disco y circuit breaker.
+4. **STIX 2.1** (`m5wireless export --session <id> --fmt stix`): bundle determinista
+   con identity, observed-data, indicadores, cursos de accion y relaciones, para
+   MISP u OpenCTI.
 
 ## Entrega y cadena de custodia
 
@@ -85,9 +46,9 @@ m5wireless deliver --session 20261024-demo --cliente Acme --dest C:\Auditorias-W
 `verify` devuelve `0` si los SHA-256 de `hashes.json` coinciden con los artefactos y
 `1` si algo falla; `deliver` solo copia una sesion **cerrada** cuya evidencia verifica,
 a `<dest>/<cliente>/<fecha>/`, y no sobrescribe sin `--force`. La raiz de entregables
-se puede fijar con `M5W_DELIVER_DIR`. El CSV de hallazgos anterior es el formato que
-entra en Splunk; el entregable incluye además `evidence.json`, `hashes.json` y los
-informes en md, html y pdf.
+se puede fijar con `M5W_DELIVER_DIR`. El entregable incluye `report.md`, `report.html`,
+`report.pdf`, `evidence.json`, `hashes.json`, `findings.csv`, `findings.json`,
+`session.json` y `artifacts/`.
 
 ## Demo con Docker
 
@@ -95,16 +56,20 @@ informes en md, html y pdf.
 docker compose up
 ```
 
-Levanta `http://localhost:8000` con una sesion ya cerrada: el fixture
-sintetico (`src/m5wireless/data/assessment_demo.json`) genera 5 hallazgos, su
-informe Markdown/HTML y `findings.csv`. En 60 segundos hay sesion, hallazgos e
-informe descargable.
+Levanta `http://localhost:8000` con una sesion ya cerrada: el fixture sintetico
+(`src/m5wireless/data/assessment_demo.json`) genera 5 hallazgos, su informe
+Markdown/HTML y `findings.csv`. En 60 segundos hay sesion, hallazgos e informe
+descargable.
 
-Sin Docker, la misma demo es local:
+Estado: **sin verificar en esta maquina** (no hay motor Docker instalado; razon
+concreta y fecha en [instalacion.md](instalacion.md)). Sin Docker, la misma demo es
+local: `m5wireless demo --serve`.
 
-```bash
-m5wireless demo --serve
-```
+El middleware solo admite hosts de loopback; si accedes desde otra maquina, declara
+`M5W_ALLOWED_HOSTS=mi-host`.
 
-El middleware solo admite hosts de loopback; si accedes desde otra maquina,
-declara `M5W_ALLOWED_HOSTS=mi-host`.
+## Documentacion archivada
+
+Lo que ya no aplica al producto actual vive en [legacy/](legacy/): el aviso de
+fusion del repo `wifi-marauder-viewer` y el README antiguo del visor. No se borra:
+sirve para reconstruir de donde viene el proyecto.

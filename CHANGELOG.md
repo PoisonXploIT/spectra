@@ -100,6 +100,24 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   ruff y `mypy --strict` limpios. Sin receptor GPS real en esta maquina: la
   coordenada se declara por `--lat/--lon` o entorno; la via hardware sigue
   siendo best effort como en G4.2.
+- **Docs de integraciones y guia de campo (G5.1, 2026-11-06)**: nuevas fichas
+  `docs/siem.md` (webhook generic/CEF, CSV para SIEM, Splunk HEC en vivo y bundle
+  STIX 2.1 con su mapeo de severidad y limitaciones) y `docs/wardriving.md`
+  (fuentes `wlan` y `pcap-live`, posicion por red, export GeoJSON/KML, argumentos
+  `--max-scans`/`--no-web`/`--ttl` y protocolo de campo). `docs/integraciones.md`
+  se reescribe como hub (enlace a siem/mcp/wardriving/captura-monitor/roadmap).
+  `docs/mcp.md`, `docs/instalacion.md` y `docs/uso.md` se actualizan: subcomandos
+  `wifi`, `diff`, `mcp` y `pcap-interfaces`, extras `[pcap-live]` y `[stix]`, y la
+  tabla de API con `findings.csv`, `geojson`, `kml`, `diff`, `import/pcap` y los
+  endpoints HEC. README gana las secciones **Integraciones (SIEM, MCP y TIP)** y
+  **Modo de campo (wardriving)**. La mini-nota del panel **Nuevas redes wifi**
+  (`src/m5wireless/web/templates/index.html`) ya no habla solo de `wlan`: cubre
+  `wlan` y `pcap-live` y menciona el badge de posicion. Comprobacion: `grep -rn
+  'Pendiente de redactar' docs/` vacio; webhook CEF capturado en un listener local
+  127.0.0.1:8871 (2847 bytes, 5 lineas CEF) y webhook generic (3404 bytes);
+  `export --fmt stix` valida un bundle STIX 2.1 de 29 objetos; geojson 6 features y
+  kml 6 placemarks; `m5wireless wifi --json` devuelve 16 redes con lat/lon por red.
+  Suite tras el cambio: 717 passed, 2 skipped; ruff y `mypy --strict` limpios.
 - **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`
   (`src/m5wireless/source/pcap_live_source.py`) que captura 802.11 en vivo con Scapy
   (extra opcional `[pcap-live]`, npcap en Windows) y extrae solo **beacon** y
