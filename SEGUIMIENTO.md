@@ -5,7 +5,8 @@ lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión 
 tras overflow de contexto, sin necesidad de compactar.
 
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
-G3.3, G4.2, G4.3 y G5.1 (documentacion de SIEM, MCP y wardriving) cerradas (JSON normalizado,
+G3.3, G4.2, G4.3, G5.1 (documentacion de SIEM, MCP y wardriving) y G5.2 (tests e2e de
+integraciones) cerradas (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
@@ -47,9 +48,11 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-717 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
-(`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML) y G4.3
-(coordenada por red, wardriving). Lee SEGUIMIENTO.md
+747 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+(`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML), G4.3
+(coordenada por red, wardriving) y G5.2 (tests e2e de integraciones: 17 tests en
+`tests/test_e2e_integrations.py` + 14 unitarios de refuerzo; cobertura 90% global,
+`findings/` 98% y `report/` 99%). Lee SEGUIMIENTO.md
 (changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
@@ -134,6 +137,20 @@ capturado en un listener local 127.0.0.1:8871 (2847 bytes, 5 lineas CEF), bundle
 STIX de 29 objetos, GeoJSON de 6 features y KML de 6 placemarks; `grep -rn
 'Pendiente de redactar' docs/` vacio; suite 717 passed, 2 skipped; ruff y
 mypy --strict limpios.
+G5.2 cerrada (2026-11-06, tests e2e de integraciones): nuevo `tests/test_e2e_integrations.py`
+(17 tests) que encadena el flujo real: fuente `pcap-live` mock -> sesion en SQLite ->
+subida de pcap por la UI (`/api/sessions/{id}/import/pcap`, 200 y 409 si esta cerrada) ->
+hallazgos -> export JSON coincidente entre CLI, API y MCP -> cierre con webhook CEF a un
+listener HTTP local (numero de lineas == numero de hallazgos, severidad CEF ordenada) ->
+diff de dos sesiones por CLI y por `/api/sessions/diff` (red nueva, cambio wpa2->open,
+cambio de clientes, sin desapariciones inventadas) -> servidor MCP por stdio sobre esa
+misma BD. Refuerzo unitario: `tests/test_findings_engine_edges.py` (9 tests) y
+`tests/test_report_pdf_edges.py` (5 tests, chromium stub). Evidencia comprobada el
+2026-11-06: `pytest --cov=m5wireless --cov-report=term-missing -q` **747 passed, 2 skipped**
+en 70 s; cobertura TOTAL 90% (antes 89%); `findings/` 98% (engine.py 99%, antes 89%);
+`report/` 99% (pdf.py 100%, antes 88%); `mcp/server.py` 81% (antes 51%);
+`ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en
+80 source files. Sin `git push` ni release.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

@@ -118,6 +118,24 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   `export --fmt stix` valida un bundle STIX 2.1 de 29 objetos; geojson 6 features y
   kml 6 placemarks; `m5wireless wifi --json` devuelve 16 redes con lat/lon por red.
   Suite tras el cambio: 717 passed, 2 skipped; ruff y `mypy --strict` limpios.
+- **Tests e2e de integraciones (G5.2, 2026-11-06)**: nuevo `tests/test_e2e_integrations.py`
+  (17 tests) que encadena el flujo completo sin hardware ni red externa: fuente
+  `pcap-live` mock -> sesion en SQLite -> subida de pcap por la UI
+  (`/api/sessions/{id}/import/pcap`, 200 abierto y 409 cerrado) -> hallazgos ->
+  export JSON idéntico por CLI, API y MCP -> cierre con webhook CEF a un listener
+  HTTP local (lineas CEF == hallazgos, orden por severidad, `severity_label`)
+  -> diff de dos sesiones por CLI y por `/api/sessions/diff` (red nueva,
+  `wpa2 -> open`, clientes, sin desapariciones inventadas) -> servidor MCP por stdio
+  sobre esa misma base de datos. Refuerzo unitario: `tests/test_findings_engine_edges.py`
+  (9 tests: deduplicacion de borradores, fechas nulas/ingenuas, sesion anterior
+  inexistente, evidencia previa ausente, `session_context` sin `root`, alcance no
+  declarado) y `tests/test_report_pdf_edges.py` (5 tests con chromium stub: deteccion
+  por PATH, `M5W_CHROMIUM_PATH` mal fijada, timeout, salida que no es PDF y
+  `render_pdf_from_context`). Comprobacion: `pytest --cov=m5wireless --cov-report=term-missing -q`
+  747 passed, 2 skipped en 70 s; cobertura TOTAL 90% (antes 89%), `findings/` 98%
+  (`engine.py` 99%, antes 89%), `report/` 99% (`pdf.py` 100%, antes 88%),
+  `mcp/server.py` 81% (antes 51%); `ruff check src tests` All checks passed y
+  `mypy --strict src/m5wireless` sin issues en 80 source files.
 - **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`
   (`src/m5wireless/source/pcap_live_source.py`) que captura 802.11 en vivo con Scapy
   (extra opcional `[pcap-live]`, npcap en Windows) y extrae solo **beacon** y
