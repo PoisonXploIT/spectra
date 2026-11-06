@@ -132,8 +132,8 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   declarado) y `tests/test_report_pdf_edges.py` (5 tests con chromium stub: deteccion
   por PATH, `M5W_CHROMIUM_PATH` mal fijada, timeout, salida que no es PDF y
   `render_pdf_from_context`). Comprobacion: `pytest --cov=m5wireless --cov-report=term-missing -q`
-  747 passed, 2 skipped en 70 s; cobertura TOTAL 90% (antes 89%), `findings/` 98%
-  (`engine.py` 99%, antes 89%), `report/` 99% (`pdf.py` 100%, antes 88%),
+  748 passed, 2 skipped en 71 s (re-contado el 2026-11-06); cobertura TOTAL 90% (antes 89%), `findings/` 98%
+  (`engine.py` 100%, antes 89%), `report/` 99% (`pdf.py` 100%, antes 88%),
   `mcp/server.py` 81% (antes 51%); `ruff check src tests` All checks passed y
   `mypy --strict src/m5wireless` sin issues en 80 source files.
 - **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`

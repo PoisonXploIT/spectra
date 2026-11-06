@@ -48,7 +48,7 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-747 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+748 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
 (`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML), G4.3
 (coordenada por red, wardriving) y G5.2 (tests e2e de integraciones: 17 tests en
 `tests/test_e2e_integrations.py` + 14 unitarios de refuerzo; cobertura 90% global,
@@ -146,8 +146,9 @@ diff de dos sesiones por CLI y por `/api/sessions/diff` (red nueva, cambio wpa2-
 cambio de clientes, sin desapariciones inventadas) -> servidor MCP por stdio sobre esa
 misma BD. Refuerzo unitario: `tests/test_findings_engine_edges.py` (9 tests) y
 `tests/test_report_pdf_edges.py` (5 tests, chromium stub). Evidencia comprobada el
-2026-11-06: `pytest --cov=m5wireless --cov-report=term-missing -q` **747 passed, 2 skipped**
-en 70 s; cobertura TOTAL 90% (antes 89%); `findings/` 98% (engine.py 99%, antes 89%);
+2026-11-06: `pytest --cov=m5wireless --cov-report=term-missing -q` **748 passed, 2 skipped**
+en 71 s (re-contado el 2026-11-06 a las 18:34); cobertura TOTAL 90% (antes 89%); `findings/` 98%
+(engine.py 100%, antes 89%);
 `report/` 99% (pdf.py 100%, antes 88%); `mcp/server.py` 81% (antes 51%);
 `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en
 80 source files. Sin `git push` ni release.
