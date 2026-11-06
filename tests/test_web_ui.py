@@ -548,3 +548,32 @@ def test_cards_and_panels_share_radius_and_shadow(client: TestClient) -> None:
         assert "var(--shadow" in body, f"{selector} no usa la escala de sombras"
     assert "var(--brand)" in _rule(css, ".topbar h1")
     assert "var(--brand)" in _rule(css, ".panel h2")
+
+
+def test_panels_share_the_blue_gradient(client: TestClient) -> None:
+    """H1.1 (2026-11-06): todos los paneles llevan el degradado azul de :root.
+
+    El literal #214ea7 solo puede aparecer dentro de :root; fuera de esa
+    declaracion cualquier regla con el hex suelto rompe la uniformidad.
+    """
+    css = "\n".join(client.get(_CSS).text.splitlines())
+    root = _rule(css, ":root")
+    assert "--panel-gradient-start: #214ea7;" in root, "falta la variable del degradado"
+    gradient = root.split("--panel-gradient:")[1].split(";")[0]
+    assert "var(--panel-gradient-start)" in gradient, "el degradado no usa su variable base"
+    assert "var(--panel)" in gradient, "el degradado no cierra en la superficie de panel"
+    for selector in (".panel", ".stat", ".console-panel", ".tech-panel"):
+        bodies = css.split(selector + " {")[1:]
+        assert any("background: var(--panel-gradient)" in body for body in bodies), (
+            f"{selector} no aplica el degradado uniforme"
+        )
+    root_start = css.index(":root {")
+    root_end = css.index("}", root_start)
+    hex_outside = [i for i in range(len(css)) if css.startswith("#214ea7", i)]
+    assert all(root_start < i < root_end for i in hex_outside), "hex del degradado fuera de :root"
+    # rollback disponible: --panel y --panel-2 siguen definidas para las variantes claras
+    assert "--panel:" in root and "--panel-2:" in root
+    start = root.split("--panel-gradient-start:")[1].split(";")[0].strip()
+    text = root.split("--text:")[1].split(";")[0].strip()
+    assert _contrast(text, start) >= 4.5, "el texto sobre el arranque del degradado baja de 4.5:1"
+    assert _contrast(text, "#10151f") >= 4.5, "el texto sobre el cierre del degradado baja de 4.5:1"

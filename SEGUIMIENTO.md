@@ -51,7 +51,7 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-748 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+749 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
 (`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML), G4.3
 (coordenada por red, wardriving) y G5.2 (tests e2e de integraciones: 17 tests en
 `tests/test_e2e_integrations.py` + 14 unitarios de refuerzo; cobertura 90% global,
@@ -163,6 +163,26 @@ NO se hace push, NO se publica en PyPI: ASK_USER. Evidencia: `git tag -l` sigue 
 (ultimo tag `v4.0.0`); suite 748 passed + 2 skipped; ruff y mypy --strict limpios; `m5wireless
 --version` responde 4.1.0 (hay que refrescar la metadata editable del venv tras el bump:
 `pip install -e .`, o sin red renombrar el `dist-info` a `...-4.1.0.dist-info`).
+H1.1 cerrada (2026-11-06, fondo uniforme de paneles): `:root` de
+`src/m5wireless/web/static/css/style.css` (lineas 42-47) define
+`--panel-gradient-start: #214ea7` y
+`--panel-gradient: linear-gradient(180deg, var(--panel-gradient-start), var(--panel))`.
+Se aplica `background: var(--panel-gradient)` a `.panel` (linea 544), `.stat` (307),
+`.console-panel` (897) y `.tech-panel` (2450, regla nueva). `--panel` (#10151f),
+`--panel-2` (#141a26) y `--panel-3` siguen vigentes para variantes claras; el fondo
+viejo para rollback es `linear-gradient(180deg, var(--panel-2), var(--panel))` (queda
+documentado en el comentario de `:root`). Evidencia comprobada el 2026-11-06:
+`grep -n '214ea7' src/m5wireless/web/static/css/style.css` devuelve UNA linea (46, dentro
+de `:root`); test nuevo `test_panels_share_the_blue_gradient` en `tests/test_web_ui.py`
+blindan la variable, su aplicacion a los cuatro selectores, la ausencia del hex fuera de
+`:root` y el contraste 6.65:1 de `--text` sobre el arranque del degradado; suite
+**749 passed, 2 skipped** (748 + el test nuevo), `ruff check src tests` All checks passed,
+`mypy --strict src/m5wireless` sin issues en 80 ficheros y `scripts/a11y_gate.py --width 390`
+con 0 violaciones serious/critical y 0 desbordamiento (scrollWidth 375). Mitigacion de
+contraste incluida: `.tech-panel summary` pasa de `--text-dim` a `--text` porque en la
+banda alta del degradado `--text-dim` bajar a 2.65:1 sobre `#214ea7` (medido con el helper
+de contraste de `tests/test_web_ui.py`). Queda para H1.2 auditar badges, chips y textos
+dim dentro de la banda alta.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

@@ -39,6 +39,12 @@
   --panel: #10151f; /* surface-1 (base) */
   --panel-2: #141a26; /* surface-2 (tarjetas) */
   --panel-3: #1a2230; /* surface-3 (hover, headers) */
+  /* H1.1 (2026-11-06): degradado uniforme de los paneles. El unico hex literal
+     del degradado vive aqui; las reglas usan var(--panel-gradient).
+     Fondo viejo (rollback): linear-gradient(180deg, var(--panel-2), var(--panel)).
+     --panel y --panel-2 siguen disponibles para las variantes claras. */
+  --panel-gradient-start: #214ea7;
+  --panel-gradient: linear-gradient(180deg, var(--panel-gradient-start), var(--panel));
   --border: #212b3b;
   --border-strong: #2e3a50;
   --text: #e9eef6;
@@ -298,7 +304,7 @@ body {
 .stat {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  background: var(--panel-gradient);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px 12px;
@@ -535,7 +541,7 @@ body {
 }
 
 .panel {
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  background: var(--panel-gradient);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
@@ -888,6 +894,7 @@ td.time {
 }
 
 .console-panel {
+  background: var(--panel-gradient);
   display: flex;
   flex-direction: column;
 }
@@ -2439,12 +2446,18 @@ tr.skeleton-row td {
 
 /* Panel tecnico plegado (Paso 5): contadores, pipeline y canales dejan de
    ocupar la cabecera del dashboard y se consultan bajo demanda. */
+.tech-panel {
+  background: var(--panel-gradient);
+}
+
 .tech-panel summary {
   display: flex;
   gap: 8px;
   align-items: center;
   font-size: 0.85rem;
-  color: var(--text-dim);
+  /* H1.1 (2026-11-06): el resumen esta en la banda alta del degradado, donde
+     --text-dim baja a 2.65:1 sobre el color de arranque; con --text son 6.65:1. */
+  color: var(--text);
   cursor: pointer;
 }
 
