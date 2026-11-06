@@ -1296,7 +1296,7 @@ def build_parser() -> argparse.ArgumentParser:
     close_p.add_argument(
         "--webhook-kind",
         default=None,
-        choices=("generic", "discord"),
+        choices=("generic", "discord", "cef"),
         help="formato del payload (se autodetecta para Discord)",
     )
     _add_session_metadata_args(close_p)
@@ -1328,7 +1328,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--root", default=None, help="carpeta de sesiones (por defecto data/sessions)"
     )
     demo_p.add_argument("--webhook", default=None, help="URL de webhook para avisar del cierre")
-    demo_p.add_argument("--webhook-kind", default=None, choices=("generic", "discord"))
+    demo_p.add_argument(
+        "--webhook-kind",
+        default=None,
+        choices=("generic", "discord", "cef"),
+        help="formato del payload: generic (JSON), discord o cef (linea CEF por hallazgo)",
+    )
     demo_p.add_argument("--serve", action="store_true", help="arrancar el dashboard tras la demo")
     demo_p.add_argument("--host", default="127.0.0.1")
     demo_p.add_argument("--port", type=int, default=8000)

@@ -16,6 +16,8 @@ Formatos:
 - `discord`: `{"content": ..., "embeds": [...]}` con un embed por severidad,
   respetando los limites de Discord (2000 chars de content, 4000 de
   descripcion, 25 campos por embed).
+- `cef`: texto plano, una linea CEF por hallazgo (G1.2). Ver
+  `exporter/cefformatter.py` para el mapeo de severidad y el parser de referencia.
 
 El envio es sincrono y tolerante: un fallo no rompe el cierre de la sesion,
 devuelve `{"ok": False, ...}` y se registra como aviso.
@@ -32,11 +34,13 @@ from typing import Any
 import httpx
 
 from ..models import Finding, Session
+from .cefformatter import build_cef_events
 
 logger = logging.getLogger(__name__)
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 EVENTS = ("session.closed", "finding.created")
+KINDS = ("generic", "discord", "cef")
 
 SEVERITY_COLORS = {
     "alta": 0xE5534B,
@@ -55,7 +59,7 @@ class WebhookConfig:
     """Configuracion de un destino de webhook."""
 
     url: str
-    kind: str = "generic"  # generic | discord
+    kind: str = "generic"  # generic | discord | cef
     events: tuple[str, ...] = EVENTS
     verify: bool = True
     timeout: float = 10.0
@@ -63,7 +67,7 @@ class WebhookConfig:
     allowed_hosts: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
-        if self.kind not in ("generic", "discord"):
+        if self.kind not in KINDS:
             raise WebhookConfigError(f"kind de webhook no soportado: {self.kind!r}")
         validate_url(self.url, self.allowed_hosts)
 
@@ -90,10 +94,18 @@ def validate_url(url: str, allowed_hosts: frozenset[str] = frozenset()) -> str:
 
 
 def detect_kind(url: str) -> str:
-    """Discord si la URL tiene pinta de webhook de Discord; si no, generic."""
+    """Deducir el formato del destino: discord, cef o generic.
+
+    Se aplica solo cuando no se pasa `--webhook-kind` (ni `M5W_WEBHOOK_KIND`):
+    la declaracion explicita manda.
+    """
     parsed = httpx.URL(url)
     if parsed.host.endswith("discord.com") and parsed.path.startswith("/api/webhooks/"):
         return "discord"
+    query = str(parsed.query).lower()
+    path = parsed.path.lower()
+    if "kind=cef" in query or "format=cef" in query or "cef" in path:
+        return "cef"
     return "generic"
 
 
@@ -217,15 +229,24 @@ def build_discord_payload(
     }
 
 
+def build_cef_payload(
+    event: str, session: Session, findings: list[Finding], catalog_version: int = 1
+) -> str:
+    """Texto CEF: una linea por hallazgo (vacío si no hay hallazgos)."""
+    return "\n".join(build_cef_events(event, session, findings, catalog_version))
+
+
 def build_payload(
     config: WebhookConfig,
     event: str,
     session: Session,
     findings: list[Finding],
     catalog_version: int = 1,
-) -> dict[str, Any]:
+) -> dict[str, Any] | str:
     if config.kind == "discord":
         return build_discord_payload(event, session, findings, catalog_version)
+    if config.kind == "cef":
+        return build_cef_payload(event, session, findings, catalog_version)
     return build_generic_payload(event, session, findings, catalog_version)
 
 
@@ -241,14 +262,22 @@ class WebhookNotifier:
         if event not in self.config.events:
             return {"ok": False, "detail": f"evento no habilitado: {event}"}
         payload = build_payload(self.config, event, session, findings)
+        is_cef = isinstance(payload, str)
+        headers = {
+            "Content-Type": "text/plain; charset=utf-8" if is_cef else "application/json",
+            "User-Agent": "m5wireless",
+        }
         last: dict[str, Any] = {"ok": False, "detail": "sin intentos"}
         for attempt in range(self.config.retries + 1):
             try:
-                response = self._client.post(
-                    self.config.url,
-                    json=payload,
-                    headers={"Content-Type": "application/json", "User-Agent": "m5wireless"},
-                )
+                if isinstance(payload, str):
+                    response = self._client.post(
+                        self.config.url,
+                        content=payload.encode("utf-8"),
+                        headers=headers,
+                    )
+                else:
+                    response = self._client.post(self.config.url, json=payload, headers=headers)
                 last = {
                     "ok": response.status_code < 300,
                     "status": response.status_code,

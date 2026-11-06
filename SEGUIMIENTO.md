@@ -76,6 +76,34 @@ sale a stdout con exit 0 y 5 objetos con las 12 claves; el endpoint devuelve 200
 537 passed y 2 skipped; `ruff check src tests` exit 0; `mypy --strict src/m5wireless`
 exit 0 (68 source files).
 
+Cierre (2026-11-06, G1.2): webhook CEF para SIEM, sin tocar la UI. Nuevo fichero
+`src/m5wireless/exporter/cefformatter.py`: `finding_to_cef`, `build_cef_events`,
+`parse_cef` (parser de referencia), `severity_to_cef`, `escape_cef`/`unescape_cef`
+y constantes `DEVICE_VENDOR = "Spectra"`, `DEVICE_PRODUCT = "wifi-assessment"`,
+`CEF_SEVERITY = {"info": 1, "baja": 4, "media": 6, "alta": 8, "critica": 10}`.
+Una linea CEF por hallazgo: `deviceVendor=Spectra`, `deviceProduct=wifi-assessment`,
+`deviceVersion` = version de la app (el demo manda `4.0.0 catalog1`; se sanea sin
+`|` ni saltos), `signatureId` = `rule_id`, `name` = titulo, `severity` 0-10,
+`deviceExternalId` = BSSID del activo (si no lo hay, el id de la sesion) y la
+extension lleva `event`, `rule_version`, `severity_label`, `status`, `finding_id`,
+`ssid`, `client_mac`, `canal`, `evidence` (JSON ordenado) y `message` con la
+recomendacion. Escapes CEF en los valores (`\=`, `\\`, `\n`, `\r`, `\t`); el parser
+cierra un valor en el espacio seguido de otra clave, así que "Activar WPA3 = on
+(canal 6)" sobrevive al round trip.
+`webhook.py`: `KINDS = ("generic", "discord", "cef")`, `detect_kind` reconoce `/cef`
+o `?kind=cef`/`?format=cef` (la declaracion explicita manda) y el notifier envia CEF
+como `text/plain; charset=utf-8` (los JSON siguen con `application/json`). CLI:
+`--webhook-kind cef` aceptada en `close` y en `demo`. Evidencia comprobada el
+2026-11-06: `pytest tests/test_webhook.py -q` 22 passed (9 nuevos: mapeo de
+severidad, encabezado, escape y round trip, orden por severidad, caida a
+`session_id` sin BSSID, deteccion de kind y un listener real con `http.server` en
+127.0.0.1 con puerto efimero que recibe 2 lineas CEF con severity 8 y 1);
+`pytest -q` 545 passed y 2 skipped; `ruff check src tests` exit 0;
+`mypy --strict src/m5wireless` exit 0 (69 source files); el demo con
+`--webhook http://127.0.0.1:23518/cef --webhook-kind cef` sale exit 0, imprime
+`webhook: enviado (ok)` y el listener recibe 2847 bytes con 5 eventos CEF
+parseables (severidades observadas 1 y 8).
+
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
 literal `20261024-auditoria-oficina-b` mientras la API lo genera con la fecha
