@@ -134,6 +134,97 @@ response` falsos. Ahora:
 - Al cerrar la captura, si `non_dot11_frames > 0` la fuente avisa: `aviso: N paquetes recibidos no son frames 802.11 ... el adaptador no esta en modo monitor`.
 - El artifact se escribe con nombre saneado (`pcap_live_Device_NPF_5E5577BF-...pcap`): el GUID con backslashes creaba carpetas anidadas y el pcap no aparecia.
 
+### Que chip es la "VIA USB2.0 WLAN" (identificacion, 2026-11-06)
+
+La instancia `USB\VID_040D&PID_3801\12345` no dice el chipset: `Manufacturer` esta vacio y
+`CompatibleIds` es `USB\Class_FF&SubClass_00&Prot_00` (clase vendor-specific, sin clase de red),
+por eso Windows no tiene con que emparejarla y da `CM_PROB_FAILED_INSTALL` (Code 28, "The drivers
+for this device are not installed"). El chip se identifica por el par vendor/product:
+
+| Dato | Valor | Fuente consultada (2026-11-06) |
+|---|---|---|
+| Vendor / product | `040d:3801` = VIA Technologies, Inc. "VIA USB2.0 WLAN" | `Get-PnpDevice -InstanceId 'USB\VID_040D&PID_3801\12345'` y LKDDb, linux-hardware.org `?id=usb:040d-3801` |
+| Chip real | **Atheros (Qualcomm) AR9271**, USB 2.0 802.11n 2,4 GHz | LKDDb: soporte desde kernel 2.6.36 con `drivers/net/wireless/ath/ath9k/hif_usb.c`, opciones `CONFIG_ATH9K_HTC CONFIG_ATH9K_HW CONFIG_ATH_COMMON CONFIG_WLAN`, match `040d:3801` |
+| Driver Linux | `ath9k_htc` (host USB de ath9k) | fuente primaria: `drivers/net/wireless/ath/ath9k/hif_usb.c` del kernel mainline, tabla `ath9k_hif_usb_ids[]` con `{ USB_DEVICE(0x040D, 0x3801) }, /* VIA */` |
+| Descartado | Ralink RT2870 (`rt2800usb`) | `drivers/net/wireless/ralink/rt2x00/rt2800usb.c` (mainline) no contiene ningun `USB_DEVICE(0x040d, ...)` |
+| Driver Windows | existe, oficial y firmado: "Atheros Communications Inc. - Network - Atheros AR9271 Wireless Network Adapter", "Windows 7, Windows 8, Windows 8.1 and later drivers", 19/05/2010, 1,6 MB | Catalogo de Windows Update: `catalog.update.microsoft.com/Search.aspx?q=Atheros AR9271` |
+| Store local de drivers | 0 paquetes Atheros/AR9271/VIA en esta maquina | `pnputil -e` (sin coincidencias) |
+
+Ojo: los dongles "VIA USB2.0 WLAN" son rebranding de AR9271. Comprar un driver "RT2870" para
+esta tarjeta es el error habitual y no sirve.
+
+### Ruta Windows: se puede instalar el driver, pero no hay modo monitor
+
+Comando exacto, una vez descargado el INF del Catalogo de Update (hay que hacerlo con una sesion
+elevada; esta tarea no es administradora, ver el punto "Por que se bloquea la ejecucion"):
+
+```powershell
+pnputil /add-driver ar9271.inf /install
+Get-NetAdapter -Physical          # debe aparecer "Atheros AR9271 Wireless Network Adapter"
+m5wireless pcap-interfaces        # la interfaz nueva sale como \Device\NPF_{GUID}
+Get-NetAdapter | Select Name, InterfaceGuid
+m5wireless run --source pcap-live --interface "\Device\NPF_{GUID}" --pcap-duration 15
+```
+
+Expectativa honesta, medida ya con la Realtek interna (598 paquetes, 0 frames Dot11, linktype
+2048 = `DLT_EN10MB`): npcap abre el adaptador WiFi como Ethernet y no expone los frames 802.11
+crudos. Instalar el driver AR9271 en Windows resuelve el `Status = Error` y da una interfaz
+usable, **pero no convierte la tarjeta en modo monitor**: el stack nativo de Windows no tiene
+monitor mode. La captura real solo llega por la via Linux.
+
+### Ruta Linux (WSL2 + usbipd): la que puede dar frames Dot11, con requisitos duros
+
+`ath9k_htc` si soporta monitor mode (`iw <iface> set type monitor`). Requisitos probados contra
+disco el 2026-11-06, no supuestos:
+
+| Requisito | Estado en esta maquina (2026-11-06) |
+|---|---|
+| WSL2 | No instalado: `wsl --list` -> "El Subsistema de Windows para Linux no esta instalado" | 
+| `usbipd-win` | No instalado (`where.exe usbipd` -> "no se pudo encontrar ningun archivo") |
+| Firmware `QCM1031.bin` | ath9k_htc necesita el blob propietario de la familia AR9271 (paquete `linux-firmware`, `/lib/firmware/ath9k_htc/`). Sin el firmware el kernel carga el modulo pero la tarjeta no arranca: `ath9k_htc: Firmware - ath9k_htc/./QCM1031.bin download failed` |
+| Permisos | La sesion actual no es administradora (`net session` -> "Error de sistema 5. Acceso denegado") |
+
+Procedimiento para un usuario con permisos (no ejecutado aqui, no se ha capturado ningun frame):
+
+```powershell
+winget install microsoft.wsl            # o: wsl --install  (pide elevacion y reinicio)
+winget install usbipd                   # usbipd-win, pide elevacion
+usbipd list                             # debe listar 040d:3801 "VIA USB2.0 WLAN"
+usbipd bind --busid 1-10                # Port_#0010.Hub_#0004 -> busid 1-10
+usbipd attach --wsl --busid 1-10
+```
+
+Dentro de la WSL:
+
+```bash
+sudo apt update && sudo apt install -y linux-firmware wireless-tools iw
+lsmod | grep ath9k_htc                  # si no esta: sudo modprobe ath9k_htc
+iw dev                                    # aparece wlan0 con el AR9271
+sudo iw dev wlan0 set type monitor
+sudo ip link set wlan0 up
+iw dev wlan0 | grep Mode                 # Mode: monitor
+pip install scapy
+m5wireless run --source pcap-live --interface wlan0 --pcap-duration 30
+```
+
+Limitaciones a documentar antes de prometer nada: `usbipd` sobre un dongle WiFi es inestable
+(reasociaciones, loss de USB) y la WSL kernel no siempre trae `CONFIG_ATH9K_HTC` cargado. Un
+arranque live (Kali Live, que ya trae ath9k_htc y el firmware) es mas fiable que WSL2. Las
+VMs de VirtualBox `Kali` y `Kali clonar` existen en `C:\Users\usuario\VirtualBox VMs`, pero
+`VBoxManage.exe` no esta instalado (no existe `C:\Program Files\Oracle\virtualbox`): no se
+pueden arrancar desde esta sesion.
+
+### Por que se bloquea la ejecucion (error exacto)
+
+- `Get-PnpDevice` sobre la instancia: `Problem : CM_PROB_FAILED_INSTALL`, `ConfigManagerErrorCode :
+  CM_PROB_FAILED_INSTALL`, `ProblemDescription : The drivers for this device are not installed.
+  (Code 28)`, `Status : Error`, `InstallDate` vacio, `Service` vacio.
+- `pnputil /add-driver <inf> /install` y `wsl --install` requieren privilegios administrativos;
+  `net session` responde `Error de sistema 5. Acceso denegado` (la sesion del agente no es
+  administradora).
+- Descarga: el command-guard de red no permite dominios de descarga (el guard bloquea la URL del
+  Catalogo de Update). No se ha intentado sortearlo.
+
 ### BLOQUEADO
 
 H2.2 queda **BLOQUEADA para la validacion en hardware**: no se puede activar el modo monitor
@@ -142,6 +233,15 @@ sin driver y en estado `Error`, y (b) el Wi-Fi interno Realtek 8852CE no admite 
 Windows/npcap. No es un problema de permisos: npcap esta instalado y el sniff abre la
 interfaz. Para desbloquear hace falta un adaptador USB con driver de monitor
 (RTL8811AU/RTL8812AU/RT2500) y, para la via Linux, instalar WSL o usar un equipo Linux.
+
+**Cierre del bloqueo (2026-11-06, H2.3 drivers)**: el chip de esa tarjeta ya esta identificado
+(Atheros AR9271, driver `ath9k_htc` en Linux; driver oficial Atheros AR9271 en el Catalogo de
+Windows Update) y el obstáculo ya no es la incognita del hardware, sino la falta de privilegios
+elevados para instalar el driver y de WSL2/`usbipd` para la via Linux. Queda **BLOQUEADO con el
+camino exacto escrito arriba**: instalar `ar9271.inf` con `pnputil` en sesion elevada no aporta
+monitor mode (npcap sigue entregando Ethernet, linktype 2048), y la captura real de frames Dot11
+exige arrancar Linux con `ath9k_htc` + firmware `QCM1031.bin` y `iw set type monitor`. Ninguna
+captura de la VIA USB2.0 WLAN se ha obtenido en esta maquina: no se inventan frames.
 
 ## Validacion de la cadena end-to-end (H2.3, 2026-11-06)
 

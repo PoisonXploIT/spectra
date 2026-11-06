@@ -305,6 +305,29 @@ fixtures (regla dura del repo): SSID `Red-Test-A`, BSSID `12:34:56:78:9a:bc` y M
 `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues
 (80 ficheros). Pendiente: `data/bruce_HS_E051630EB6EA_MiFibra-B6E8.pcap` (nombre y
 contenido con SSID de terceros) y `data/ejemplo-sessions*` no se han tocado.
+H2.3-drivers cerrada con BLOQUEO (2026-11-06, chip y driver de la VIA USB2.0 WLAN): la
+instancia `USB\VID_040D&PID_3801\12345` da `CM_PROB_FAILED_INSTALL` (Code 28, "The drivers for
+this device are not installed"), `Status = Error`, `Manufacturer` vacio y `CompatibleIds`
+`USB\Class_FF&SubClass_00&Prot_00` (clase vendor-specific: Windows no tiene con que emparejarla).
+Chip identificado con fuente primaria: **Atheros AR9271** — la tabla `ath9k_hif_usb_ids[]` de
+`drivers/net/wireless/ath/ath9k/hif_usb.c` del kernel mainline contiene
+`{ USB_DEVICE(0x040D, 0x3801) }, /* VIA */`; LKDDb (linux-hardware.org `?id=usb:040d-3801`)
+confirma soporte desde 2.6.36 con `CONFIG_ATH9K_HTC`. Descartado Ralink: `rt2800usb.c`
+(mainline) no lista ningun `0x040d`. Driver Windows oficial en el Catalogo de Update
+("Atheros Communications Inc. - Network - Atheros AR9271 Wireless Network Adapter", "Windows 7,
+Windows 8, Windows 8.1 and later drivers", 19/05/2010, 1,6 MB); `pnputil -e` no tiene ningun
+paquete Atheros/VIA en el store local. La sesion del agente **no es administradora**
+(`net session` -> "Error de sistema 5. Acceso denegado"), no hay WSL (`wsl --list`), no hay
+`usbipd` ni `docker`, y `VBoxManage.exe` no esta instalado pese a las VMs Kali en
+`C:\Users\usuario\VirtualBox VMs`: no se puede instalar el driver ni arrancar Linux. Verificado
+el 2026-11-06 que `m5wireless pcap-interfaces` sigue listando 10 interfaces y ninguna
+corresponde a la tarjeta USB. Nuevas secciones en `docs/pcap-live.md`: `### Que chip es la
+"VIA USB2.0 WLAN"`, `### Ruta Windows: se puede instalar el driver, pero no hay modo monitor`,
+`### Ruta Linux (WSL2 + usbipd)`, `### Por que se bloquea la ejecucion (error exacto)` y el
+`### BLOQUEADO` cerrado con la causa real (privilegios + WSL/usbipd, no incognita del hardware).
+Test nuevo `test_e2e_usb_card_chip_and_driver_are_documented` en `tests/test_pcap_live_e2e.py`
+(exige AR9271, `ath9k_htc`, `pnputil`, `usbipd` y `QCM1031` en la doc). **No se ha capturado
+ningun frame 802.11 de esta tarjeta**: no se inventan capturas.
 H3.1 cerrada (2026-11-06, bump a 4.1.1 y documentacion de release): `pyproject.toml` pasa de
 `4.1.0` a `4.1.1`; la metadata del editable se refresca renombrando
 `.venv\Lib\site-packages\m5stick_wireless_viewer-4.1.0.dist-info` a

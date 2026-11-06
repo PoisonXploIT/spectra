@@ -297,6 +297,21 @@ def test_e2e_monitor_block_is_documented() -> None:
     assert re.search(r"pcap-live", docs)
 
 
+def test_e2e_usb_card_chip_and_driver_are_documented() -> None:
+    """La VIA USB2.0 WLAN (040d:3801) debe tener chip, driver y ruta de captura escritos.
+
+    La tarjeta esta pinchada sin driver; la documentacion no puede prometer una captura
+    que no se ha hecho, pero si decir que chip es y que driver la soporta.
+    """
+    docs = (REPO_ROOT / "docs" / "pcap-live.md").read_text(encoding="utf-8")
+    assert "040D" in docs or "040d" in docs, "no se cita el vendor/product de la tarjeta"
+    assert "AR9271" in docs, "no esta identificado el chip (Atheros AR9271)"
+    assert "ath9k_htc" in docs, "no se nombra el driver Linux que soporta el chip"
+    assert "pnputil" in docs, "no esta escrito el comando de instalacion en Windows"
+    assert "usbipd" in docs, "no esta escrita la via Linux (WSL2 + usbipd)"
+    assert "QCM1031" in docs, "no se documenta el firmware que exige ath9k_htc"
+
+
 def test_e2e_requirements_contract_without_hardware() -> None:
     """Sin hardware la fuente explica que falta en lugar de prometer capturas."""
     status = availability()
