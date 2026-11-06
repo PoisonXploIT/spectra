@@ -13,7 +13,8 @@ ya estaban cerradas en `main`.
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
 items 2 (Marauder WebUI) y 3 (IQ HackRF), ambos gated por
-hardware/muestra real.
+hardware/muestra real. El gate y la evidencia de G3.3 estan en
+`docs/roadmap-hardware.md` (2026-11-06).
 Repo renombrado a `PoisonXploIT/m5wireless` (2026-09-10); la URL vieja
 redirige con 301. El paquete de PyPI sigue siendo `m5stick-wireless-viewer`
 deliberadamente (ver changelog).
@@ -2005,7 +2006,13 @@ Item 1 COMPLETO en main (ver changelog 'v3.3.0-dev': `SdCardSource` +
 2. **Adapter WebUI de Marauder** reutilizando `BruceWebClient` (login cookie,
    listado, download): exige un Marauder real para reconocer endpoints y
    fixtures; sin dispositivo no se escribe parser (regla: no inventar
-   parsers sin fixture real).
+   parsers sin fixture real). Cierre (2026-11-06, G3.3): se cierra por la via
+   de documentacion, NO se escribe codigo. Evidencia de la comprobacion en
+   `docs/roadmap-hardware.md`: `arp -a` da 7 hosts de la red local; sockets TCP
+   a esos hosts en 80/443/8080/8000 solo responden `192.168.1.1` (ZTE web server,
+   router) y `192.0.2.14` (Microsoft-HTTPAPI); `marauder.local`, `esp32.local`,
+   `bruce.local` y variantes no resuelven; en serie solo hay un USB serial en COM14
+   (canal serial, no WebUI). No hay Marauder con WebUI en la red: gate no levantado.
 3. **Parser IQ de HackRF**: separado de `PcapParser` (denominador comun
    distinto: ficheros IQ, no pcap); exige una muestra IQ real como fixture.
 
