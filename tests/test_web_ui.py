@@ -577,3 +577,68 @@ def test_panels_share_the_blue_gradient(client: TestClient) -> None:
     text = root.split("--text:")[1].split(";")[0].strip()
     assert _contrast(text, start) >= 4.5, "el texto sobre el arranque del degradado baja de 4.5:1"
     assert _contrast(text, "#10151f") >= 4.5, "el texto sobre el cierre del degradado baja de 4.5:1"
+
+
+def _prop(css: str, selector: str, prop: str) -> str:
+    """Valor de `prop` en la primera regla exacta de `selector` (vacio si no hay)."""
+    body = _rule(css, selector)
+    for line in body.splitlines():
+        line = line.strip()
+        if line.startswith(prop + ":"):
+            return line.split(":", 1)[1].strip().rstrip(";")
+    return ""
+
+
+def test_chrome_inside_gradient_panels_stays_legible(client: TestClient) -> None:
+    """H1.2 (2026-11-06): bordes, sombras y estados dentro de paneles degradados.
+
+    El arranque del degradado es azul profundo: un badge translucido o un texto
+    tenue sentado encima baja del umbral 4.5:1 (medido con CDP: 2.65:1 para
+    --text-dim y 1.9:1 para el rojo sobre la banda). Los elementos de cabecera
+    deben llevar una superficie solida de la escala y las tablas seguir con
+    fondo transparente o --panel sutil.
+    """
+    css = "\n".join(client.get(_CSS).text.splitlines())
+    root = _rule(css, ":root")
+    gradient = root.split("--panel-gradient:")[1].split(";")[0]
+    start = _resolve(css, "var(--panel-gradient-start)")
+    assert "var(--panel) 70%" in gradient, "el degradado no cierra al 70% de la altura"
+
+    surfaces = ("var(--panel)", "var(--panel-2)", "var(--panel-3)")
+    for selector in (".badge", ".chip", ".btn-ghost", ".new-wifi-item", ".new-wifi-pos"):
+        background = _prop(css, selector, "background")
+        assert background in surfaces, f"{selector} sento su texto sobre el degradado ({background})"
+        color = _resolve(css, _prop(css, selector, "color") or "var(--text)")
+        surface = _resolve(css, background)
+        assert _contrast(color, surface) >= 4.5, f"{selector} baja de 4.5:1 sobre {surface}"
+
+    # los estados de RSSI del badge conservan el matiz en el texto y el borde
+    panel_2 = _resolve(css, "var(--panel-2)")
+    for variant in ("rssi-good", "rssi-mid", "rssi-bad"):
+        color = _resolve(css, _prop(css, f".badge.{variant}", "color"))
+        assert _contrast(color, panel_2) >= 4.5, f"badge.{variant} baja de 4.5:1"
+        assert "border-color" in _rule(css, f".badge.{variant}"), f"badge.{variant} sin borde"
+
+    # etiquetas y iconos de contador: en la banda alta solo --text supera el umbral
+    for selector in (".stat-label", ".stat-icon", ".panel-head h2"):
+        color = _resolve(css, _prop(css, selector, "color") or "var(--text)")
+        assert _contrast(color, start) >= 4.5, f"{selector} baja de 4.5:1 sobre la banda azul"
+
+    # notas y separadores dentro del panel: el tenue se cambia por el tono de banda
+    band = _resolve(css, "var(--text-on-band)")
+    assert _contrast(band, start) >= 4.5, "el tono de banda baja de 4.5:1 sobre el arranque"
+    for selector in (".stat-sep", ".stat-sub", ".new-wifi-empty", ".new-wifi .mini"):
+        color = _resolve(css, _prop(css, selector, "color"))
+        assert _contrast(color, start) >= 4.5, f"{selector} baja de 4.5:1 sobre la banda azul"
+
+    # degradados apilados: los contadores del panel tecnico usan superficie solida
+    nested = _rule(css, ".tech-panel .stat")
+    assert "background: var(--panel-2)" in nested, "los contadores internos repiten el degradado"
+    assert "panel-gradient" not in nested
+
+    # tablas: celdas con --panel sutil, sin degradado propio (no compiten con el
+    # panel que las envuelve)
+    for anchor in ("#networks-table th,", "#clients-table th,", "#history-table thead th"):
+        block = css.split(anchor, 1)[1][:400]
+        assert "background: var(--panel" in block, f"{anchor} deja las celdas sobre el degradado"
+        assert "panel-gradient" not in block, f"{anchor} aplica el degradado a las celdas"

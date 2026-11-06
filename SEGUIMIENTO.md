@@ -183,6 +183,34 @@ contraste incluida: `.tech-panel summary` pasa de `--text-dim` a `--text` porque
 banda alta del degradado `--text-dim` bajar a 2.65:1 sobre `#214ea7` (medido con el helper
 de contraste de `tests/test_web_ui.py`). Queda para H1.2 auditar badges, chips y textos
 dim dentro de la banda alta.
+H1.2 cerrada (2026-11-06, coherencia de bordes, sombras y estados en paneles degradados):
+el medidor propio de contraste con fondo efectivo (CDP, mostrando el degradado muestreado
+en la posicion del elemento; `scripts/contrast_check.js` y axe no lo capturan porque usan
+el color solido del ancestro) dio en `/` un minimo de **3,24:1** antes del cambio. Ajustes
+en `src/m5wireless/web/static/css/style.css`:
+- `--panel-gradient` cierra en `--panel` al **70%** de la altura (`linear-gradient(180deg,
+  var(--panel-gradient-start) 0%, var(--panel) 70%)`): la banda azul se concentra en la
+  cabecera y el cuerpo queda en la superficie oscura.
+- nueva variable `--text-on-band: #c9d1d9` (5,21:1 sobre el arranque del degradado) para
+  etiquetas, separadores y notas dentro del degradado: `.stat-label` y `.stat-icon` (a
+  `--text`), `.stat-sep`, `.stat-sub`, `.new-wifi-empty`, `.new-wifi .mini`,
+  `.field label`, `.metadata-hint`, `.session-meta`, `.integrity` y `.finding-filters label`
+  (antes `--text-dim`/`--text-faint`, 2,4-4,1:1 sobre la banda).
+- `.badge` y `.new-wifi-pos`: superficie solida (`--panel-2`/`--panel-3`) con `box-shadow:
+  var(--shadow-sm)`; el matiz de severidad queda en el texto y el borde (los fondos
+  translucidos mezclaban con el azul: 2,96:1 el amber y 1,87:1 el rojo).
+- `.btn-ghost`: superficie `--panel-2` y borde `--border` (antes transparente, 2,65:1).
+- `.new-wifi-item`: superficie solida y el matiz de marca en el borde
+  (`rgba(76,141,255,0.35)`).
+- `.tech-panel .stat`: `--panel-2` solido, evita degradado encima de degradado.
+- `#clients-table`/`#history-table`: celdas con `background: var(--panel)` y cabecera
+  `--panel-2`, igual que `#networks-table`; las tablas siguen sin degradado propio.
+Evidencia (2026-11-06): test nuevo `test_chrome_inside_gradient_panels_stays_legible` en
+`tests/test_web_ui.py`; re-measure con el medidor de degradado: `/` minimo **4,88:1** y 0
+offenders (179 elementos), `/evaluacion` minimo **4,70:1** y 0 offenders (58 elementos),
+tambien a 390 px. Suite **750 passed, 2 skipped**; `ruff check src tests` All checks passed;
+`mypy --strict src/m5wireless` sin issues (80 ficheros); `scripts/a11y_gate.py --width 390`
+0 violaciones serious/critical y 0 desbordamiento (scrollWidth 375).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

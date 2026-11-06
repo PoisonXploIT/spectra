@@ -44,7 +44,10 @@
      Fondo viejo (rollback): linear-gradient(180deg, var(--panel-2), var(--panel)).
      --panel y --panel-2 siguen disponibles para las variantes claras. */
   --panel-gradient-start: #214ea7;
-  --panel-gradient: linear-gradient(180deg, var(--panel-gradient-start), var(--panel));
+  /* H1.2 (2026-11-06): el degradado cierra en --panel al 70% de la altura, asi
+     la banda azul se concentra en la cabecera y el cuerpo del panel queda en la
+     superficie oscura (badges, chips y texto tenue siguen legibles). */
+  --panel-gradient: linear-gradient(180deg, var(--panel-gradient-start) 0%, var(--panel) 70%);
   --border: #212b3b;
   --border-strong: #2e3a50;
   --text: #e9eef6;
@@ -52,6 +55,10 @@
   /* U2: el antiguo #626f83 daba 3.4-3.6:1 sobre las superficies oscuras
      (axe: color-contrast serious). #8490a0 sube a >= 4.8:1 en todas. */
   --text-faint: #8490a0;
+  /* H1.2 (2026-11-06): el tenue y el faint caen a 2.4-3.7:1 sobre la banda azul
+     del degradado. Este tono (el mismo de la consola) sube a 5.2:1 sobre el
+     arranque del degradado y a 8.8:1 sobre el cuerpo oscuro. */
+  --text-on-band: #c9d1d9;
   --accent: #4c8dff;
   --accent-soft: rgba(76, 141, 255, 0.12);
   /* U2: #4c8dff con texto blanco da 3.2:1 (axe color-contrast). Esta variante
@@ -327,7 +334,9 @@ body {
 
 .stat-icon {
   display: inline-flex;
-  color: var(--text-dim);
+  /* H1.2: el icono vive en la banda azul de la tarjeta; el tenue baja a 2.65:1
+     sobre el color de arranque del degradado y se pierde. Con --text son 6.65:1. */
+  color: var(--text);
   flex: none;
 }
 
@@ -373,7 +382,9 @@ body {
 }
 
 .stat-label {
-  color: var(--text-dim);
+  /* H1.2: mismo blindaje que .stat-icon: --text-dim sobre el arranque del
+     degradado da 2.65:1 (axe/CDP). --text da 6.65:1. */
+  color: var(--text);
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -737,34 +748,36 @@ td.time {
   background: var(--rssi-bad);
 }
 
-/* badges (canal, rssi) */
+/* badges (canal, rssi). H1.2 (2026-11-06): dentro de un panel degradado el
+   fondo translucido mezcla con el azul de la cabecera (2.9:1 para el amber,
+   1.9:1 para el rojo). Los badges llevan ahora una superficie solida de la
+   escala (--panel-2) y el color se expresa en el borde y el texto. */
 .badge {
   display: inline-block;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(139, 152, 171, 0.12);
-  border: 1px solid rgba(139, 152, 171, 0.18);
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-dim);
   font-size: 0.78rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-sm);
 }
 
 .badge.rssi-good {
   color: var(--rssi-good);
-  background: rgba(63, 185, 80, 0.12);
-  border-color: rgba(63, 185, 80, 0.3);
+  border-color: rgba(52, 192, 124, 0.45);
 }
 
 .badge.rssi-mid {
   color: var(--rssi-mid);
-  background: rgba(210, 153, 34, 0.12);
-  border-color: rgba(210, 153, 34, 0.3);
+  border-color: rgba(217, 160, 33, 0.45);
 }
 
 .badge.rssi-bad {
   color: var(--rssi-bad);
-  background: rgba(248, 81, 73, 0.12);
-  border-color: rgba(248, 81, 73, 0.3);
+  border-color: rgba(229, 83, 75, 0.45);
 }
 
 /* clases semanticas de RSSI (compat con JS existente) */
@@ -837,9 +850,11 @@ td.time {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid var(--border);
+  /* H1.2: superficie solida para que el meta tenue (--text-dim) no se mezcle
+     con el degradado; el matiz de marca queda en el borde. */
+  border: 1px solid rgba(76, 141, 255, 0.35);
   border-radius: var(--radius-sm);
-  background: rgba(76, 141, 255, 0.08);
+  background: var(--panel-2);
   min-width: 0;
   max-width: 100%;
 }
@@ -865,26 +880,27 @@ td.time {
 }
 
 .new-wifi-pos {
-  /* G4.3 wardriving: mini badge de coordenada cuando la red tiene posicion. */
+  /* G4.3 wardriving: mini badge de coordenada cuando la red tiene posicion.
+     H1.2: misma base solida que .badge para no competir con el degradado. */
   font-size: 0.68rem;
   color: var(--text-dim);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 2px 8px;
-  background: rgba(76, 141, 255, 0.14);
+  background: var(--panel-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .new-wifi-empty {
-  color: var(--text-dim);
+  color: var(--text-on-band);
   font-size: 0.8rem;
 }
 
 .new-wifi .mini {
   margin: 10px 0 0;
   font-size: 0.72rem;
-  color: var(--text-dim);
+  color: var(--text-on-band);
 }
 
 .btn-sm {
@@ -1215,16 +1231,18 @@ mark.hl {
   opacity: 1;
 }
 
-/* accion secundaria: solo contorno y texto tenue */
+/* accion secundaria: H1.2 (2026-11-06) -- dentro de un panel degradado el fondo
+   transparente deja el texto tenue sobre la banda azul (2.65:1). La jerarquia
+   sigue siendo menos que un btn: superficie de la escala y borde discreto. */
 .btn-ghost {
-  background: transparent;
-  border-color: transparent;
+  background: var(--panel-2);
+  border-color: var(--border);
   color: var(--text-dim);
 }
 
 .btn-ghost:hover {
-  background: var(--panel-2);
-  border-color: var(--border);
+  background: var(--panel-3);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -1460,10 +1478,14 @@ mark.hl {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  /* H1.2: celdas con --panel sutil, igual que la tabla de redes, para que la
+     tabla no compita con el degradado del panel que la envuelve. */
+  background: var(--panel);
 }
 
 #clients-table thead th,
 #history-table thead th {
+  background: var(--panel-2);
   color: var(--text-dim);
   font-weight: 600;
   font-size: 0.74rem;
@@ -1494,7 +1516,7 @@ mark.hl {
 }
 
 .stat-sep {
-  color: var(--text-faint);
+  color: var(--text-on-band);
 }
 
 .stat-errors-warn {
@@ -1504,7 +1526,7 @@ mark.hl {
 .stat-sub {
   display: block;
   margin-top: 2px;
-  color: var(--text-faint);
+  color: var(--text-on-band);
   font-size: 0.72rem;
 }
 
@@ -1959,7 +1981,8 @@ tr.skeleton-row td {
 
 .field label {
   font-size: 0.75rem;
-  color: var(--text-dim);
+  /* H1.2: las etiquetas del formulario viven en la banda azul del panel. */
+  color: var(--text-on-band);
 }
 
 .field input,
@@ -1984,7 +2007,7 @@ tr.skeleton-row td {
 .metadata-hint {
   grid-column: 1 / -1;
   font-size: 0.75rem;
-  color: var(--text-dim);
+  color: var(--text-on-band);
   margin: 0;
 }
 
@@ -2020,7 +2043,7 @@ tr.skeleton-row td {
 
 .session-meta {
   font-size: 0.78rem;
-  color: var(--text-dim);
+  color: var(--text-on-band);
 }
 
 .counters {
@@ -2084,7 +2107,7 @@ tr.skeleton-row td {
 
 .finding-filters label {
   font-size: 0.72rem;
-  color: var(--text-dim);
+  color: var(--text-on-band);
 }
 
 .finding-filters select {
@@ -2200,7 +2223,7 @@ tr.skeleton-row td {
 .integrity {
   margin: 10px 0 0;
   font-size: 0.85rem;
-  color: var(--text-dim);
+  color: var(--text-on-band);
 }
 
 .integrity-ok {
@@ -2448,6 +2471,13 @@ tr.skeleton-row td {
    ocupar la cabecera del dashboard y se consultan bajo demanda. */
 .tech-panel {
   background: var(--panel-gradient);
+}
+
+/* H1.2: los contadores del panel tecnico no repiten el degradado (un degradado
+   encima de otro compite con la cabecera). Usan la superficie de elevacion. */
+.tech-panel .stat {
+  background: var(--panel-2);
+  box-shadow: var(--shadow-sm);
 }
 
 .tech-panel summary {
