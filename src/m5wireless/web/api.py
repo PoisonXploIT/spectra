@@ -20,7 +20,7 @@ import threading
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
@@ -716,13 +716,14 @@ def serial_send(body: SerialSendRequest, request: Request) -> SerialSendResponse
     supports = getattr(getattr(collector, "source", None), "supports_commands", None)
     # Un stub de tests puede no declarar la capacidad: si tiene send_line, vale.
     interactive = (
-        supports() if callable(supports) else hasattr(getattr(collector, "source", None), "send_line")
+        supports()
+        if callable(supports)
+        else hasattr(getattr(collector, "source", None), "send_line")
     )
     if not isinstance(collector, Collector) or not interactive:
         raise HTTPException(
             409,
-            "la consola serial solo esta disponible con fuente serial "
-            "o con la antena wifi del PC",
+            "la consola serial solo esta disponible con fuente serial o con la antena wifi del PC",
         )
     text = _sanitize_command(body.text)
     if not text:
@@ -757,12 +758,55 @@ def list_sessions(
     store: AbstractStore = Depends(get_store),
     root: Path = Depends(get_sessions_root),
     estado: str | None = Query(None, description="abierta | cerrada"),
+    cliente: str | None = Query(None, description="substring de cliente, sin mayusculas"),
+    alcance: str | None = Query(None, description="substring de alcance, sin mayusculas"),
 ) -> SessionListResponse:
+    """Listar sesiones y sus conteos por severidad (panel Historial, G2.3).
+
+    Los filtros `cliente` y `alcance` son substring case-insensitive: el historial
+    necesita las sesiones cerradas del mismo alcance o del mismo cliente, y el store
+    solo sabe filtrar por estado.
+    """
     live = get_live_session(store, root=root, version_app=__version__)
+    sessions = store.list_sessions(estado=estado)
+    if cliente:
+        needle = cliente.strip().lower()
+        sessions = [s for s in sessions if needle in (s.cliente or "").strip().lower()]
+    if alcance:
+        needle = alcance.strip().lower()
+        sessions = [s for s in sessions if needle in (s.alcance or "").strip().lower()]
+    by_session: dict[str, dict[str, int]] = {}
+    for finding in store.list_findings():
+        bucket = by_session.setdefault(finding.session_id, {})
+        bucket[finding.severidad] = bucket.get(finding.severidad, 0) + 1
     return SessionListResponse(
-        sessions=[session_read(s) for s in store.list_sessions(estado=estado)],
+        sessions=[session_read(s) for s in sessions],
         live=session_read(live),
+        severidad_counts={s.id: by_session.get(s.id, {}) for s in sessions},
     )
+
+
+@router.get("/api/sessions/diff", response_model=dict[str, Any])
+def sessions_diff(
+    session_a: str = Query(..., description="id de la sesion base (antes)"),
+    session_b: str = Query(..., description="id de la sesion comparada (despues)"),
+    root: Path = Depends(get_sessions_root),
+) -> dict[str, Any]:
+    """Comparar dos sesiones cerradas: lo mismo que `m5wireless diff`.
+
+    Ruta declarada ANTES de `/api/sessions/{session_id}` para que `diff` no se
+    interprete como un id de sesion. La instantanea se lee de la evidencia que
+    deja cada cierre (`<root>/<id>/evidence.json`), igual que la CLI (G2.1).
+    """
+    from ..comparison import compare_sessions, diff_to_dict
+
+    try:
+        diff = compare_sessions(root, session_a, session_b)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    payload = diff_to_dict(diff)
+    payload["command"] = f"m5wireless diff --session-a {session_a} --session-b {session_b}"
+    return payload
 
 
 @router.post("/api/sessions", response_model=SessionRead, status_code=201)
@@ -934,7 +978,9 @@ def session_stix_bundle(
     """
     session = _get_session_or_404(store, session_id)
     findings = store.list_findings(session_id=session_id, severidad=severidad, estado=estado)
-    payload = stix_bundle(session, findings, networks=store.get_networks(), clients=store.get_clients())
+    payload = stix_bundle(
+        session, findings, networks=store.get_networks(), clients=store.get_clients()
+    )
     return Response(
         content=payload,
         media_type="application/json",

@@ -163,6 +163,7 @@ class SessionUpdate(BaseModel):
 class SessionListResponse(BaseModel):
     sessions: list[SessionRead]
     live: SessionRead | None = None
+    severidad_counts: dict[str, dict[str, int]] = Field(default_factory=dict)
 
 
 class FindingRead(BaseModel):

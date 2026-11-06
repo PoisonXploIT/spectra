@@ -14,6 +14,9 @@ const state = {
   findings: [],
   catalogVersion: 0,
   integrity: null,
+  closedSessions: [],
+  severidadCounts: {},
+  tab: "evaluacion",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -172,6 +175,225 @@ async function selectSession(sessionId) {
     await refreshEvidence();
   } catch (error) {
     toast(`No se pudo cargar la sesion: ${error.message}`, "warn");
+  }
+}
+
+/* ---------- historial y diff (G2.3) ---------- */
+
+function setTab(tab) {
+  state.tab = tab;
+  const active = tab === "historial";
+  const evaluacion = $("tab-evaluacion");
+  const historial = $("tab-historial");
+  evaluacion.classList.toggle("is-active", !active);
+  historial.classList.toggle("is-active", active);
+  evaluacion.setAttribute("aria-selected", String(!active));
+  historial.setAttribute("aria-selected", String(active));
+  evaluacion.setAttribute("tabindex", active ? "-1" : "0");
+  historial.setAttribute("tabindex", active ? "0" : "-1");
+  $("panel-evaluacion").hidden = active;
+  $("panel-historial").hidden = !active;
+  if (active) loadHistory();
+}
+
+function seedHistoryFilters() {
+  const session = state.session;
+  const alcance = $("history-alcance");
+  const cliente = $("history-cliente");
+  if (session && session.alcance && !alcance.value) alcance.value = session.alcance;
+  if (session && session.cliente && !cliente.value) cliente.value = session.cliente;
+}
+
+async function loadHistory() {
+  seedHistoryFilters();
+  const alcance = $("history-alcance").value.trim();
+  const cliente = $("history-cliente").value.trim();
+  const query = new URLSearchParams({ estado: "cerrada" });
+  if (alcance) query.set("alcance", alcance);
+  if (cliente) query.set("cliente", cliente);
+  try {
+    const data = await api(`/api/sessions?${query.toString()}`);
+    state.closedSessions = data.sessions || [];
+    state.severidadCounts = data.severidad_counts || {};
+    renderHistory(alcance, cliente);
+    populateDiffSelects(state.closedSessions);
+  } catch (error) {
+    toast(`No se pudo leer el historial: ${error.message}`, "warn");
+  }
+}
+
+function renderHistory(alcance, cliente) {
+  const body = $("closed-sessions-body");
+  body.textContent = "";
+  $("history-scope").textContent = alcance || cliente
+    ? [alcance ? `alcance: ${alcance}` : "", cliente ? `cliente: ${cliente}` : ""]
+        .filter(Boolean)
+        .join(" - ")
+    : "historial completo (sin filtro de alcance ni cliente)";
+  state.closedSessions.forEach((session) => {
+    const counts = state.severidadCounts[session.id] || {};
+    const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    const row = document.createElement("tr");
+    const idCell = document.createElement("td");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn btn-sm";
+    open.textContent = session.id;
+    open.setAttribute("aria-label", `Abrir la sesion ${session.id} en la evaluacion`);
+    open.addEventListener("click", () => selectSession(session.id).then(() => setTab("evaluacion")));
+    idCell.appendChild(open);
+    row.appendChild(idCell);
+    [session.cliente || "sin cliente", session.alcance || "sin alcance", formatDateTime(session.fin)].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+    SEVERITY_ORDER.forEach((severity) => {
+      const cell = document.createElement("td");
+      cell.className = `num sev-${severity}`;
+      cell.textContent = String(counts[severity] || 0);
+      row.appendChild(cell);
+    });
+    const totalCell = document.createElement("td");
+    totalCell.className = "num";
+    totalCell.textContent = String(total);
+    row.appendChild(totalCell);
+    body.appendChild(row);
+  });
+  $("history-empty").hidden = state.closedSessions.length > 0;
+}
+
+function populateDiffSelects(sessions) {
+  ["diff-a", "diff-b"].forEach((id) => {
+    const select = $(id);
+    select.textContent = "";
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "ninguna";
+    select.appendChild(none);
+    sessions.forEach((session) => {
+      const option = document.createElement("option");
+      option.value = session.id;
+      option.textContent = `${session.id} (${session.alcance || "sin alcance"})`;
+      select.appendChild(option);
+    });
+  });
+  const ids = sessions.map((session) => session.id);
+  if (ids.length >= 2) {
+    $("diff-a").value = ids[ids.length - 1];
+    $("diff-b").value = ids[0];
+  }
+}
+
+function diffRows(diff) {
+  const rows = [];
+  const describe = (network) =>
+    `canal ${network.channel ?? "-"} - ${network.security || "sin dato"} - ${network.n_clients} clientes`;
+  (diff.new_networks || []).forEach((network) =>
+    rows.push({
+      change: "red nueva",
+      red: network.ssid || "(sin SSID)",
+      bssid: network.bssid,
+      before: "-",
+      after: describe(network),
+    })
+  );
+  (diff.removed_networks || []).forEach((network) =>
+    rows.push({
+      change: "red desaparecida",
+      red: network.ssid || "(sin SSID)",
+      bssid: network.bssid,
+      before: describe(network),
+      after: "-",
+    })
+  );
+  (diff.security_changes || []).forEach((change) =>
+    rows.push({
+      change: "seguridad",
+      red: change.ssid || "(sin SSID)",
+      bssid: change.bssid,
+      before: change.before,
+      after: change.after,
+    })
+  );
+  (diff.channel_changes || []).forEach((change) =>
+    rows.push({
+      change: "canal",
+      red: change.ssid || "(sin SSID)",
+      bssid: change.bssid,
+      before: String(change.before),
+      after: String(change.after),
+    })
+  );
+  (diff.client_changes || []).forEach((change) =>
+    rows.push({
+      change: `clientes (${change.delta > 0 ? "+" : ""}${change.delta})`,
+      red: change.ssid || "(sin SSID)",
+      bssid: change.bssid,
+      before: String(change.before),
+      after: String(change.after),
+    })
+  );
+  (diff.ssid_changes || []).forEach((change) =>
+    rows.push({
+      change: "SSID",
+      red: change.after || "(sin SSID)",
+      bssid: change.bssid,
+      before: change.before,
+      after: change.after,
+    })
+  );
+  return rows;
+}
+
+function renderDiff(diff) {
+  const body = $("diff-body");
+  body.textContent = "";
+  const rows = diffRows(diff);
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+    const change = document.createElement("td");
+    change.className = "diff-change";
+    change.textContent = row.change;
+    tr.appendChild(change);
+    [row.red, row.bssid, row.before, row.after].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value === null || value === undefined ? "-" : String(value);
+      tr.appendChild(cell);
+    });
+    body.appendChild(tr);
+  });
+  const summary = [
+    diff.command || `diff ${diff.session_a} - ${diff.session_b}`,
+    `${diff.total_changes} cambios`,
+    `nuevas ${diff.new_networks.length}`,
+    `desaparecidas ${diff.removed_networks.length}`,
+    `seguridad ${diff.security_changes.length}`,
+    `canal ${diff.channel_changes.length}`,
+    `clientes ${diff.client_changes.length}`,
+  ];
+  if (!diff.same_scope) summary.push("aviso: alcances distintos");
+  $("diff-summary").textContent = summary.join(" - ");
+  $("diff-empty").hidden = rows.length > 0;
+}
+
+async function runDiff() {
+  const a = $("diff-a").value;
+  const b = $("diff-b").value;
+  if (!a || !b) {
+    toast("Selecciona las dos sesiones a comparar", "warn");
+    return;
+  }
+  if (a === b) {
+    toast("Las dos sesiones son la misma", "warn");
+    return;
+  }
+  try {
+    const diff = await api(`/api/sessions/diff?session_a=${encodeURIComponent(a)}&session_b=${encodeURIComponent(b)}`);
+    renderDiff(diff);
+    toast(`Comparacion ${a} - ${b}: ${diff.total_changes} cambios`, diff.total_changes ? "ok" : "info");
+  } catch (error) {
+    toast(`No se pudo comparar las sesiones: ${error.message}`, "warn");
   }
 }
 
@@ -355,6 +577,12 @@ $("session-select").addEventListener("change", (event) => selectSession(event.ta
 $("report-generate").addEventListener("click", generateReport);
 $("filter-severidad").addEventListener("change", refreshFindings);
 $("filter-estado").addEventListener("change", refreshFindings);
+$("tab-evaluacion").addEventListener("click", () => setTab("evaluacion"));
+$("tab-historial").addEventListener("click", () => setTab("historial"));
+$("history-refresh").addEventListener("click", loadHistory);
+$("history-alcance").addEventListener("change", loadHistory);
+$("history-cliente").addEventListener("change", loadHistory);
+$("diff-run").addEventListener("click", runDiff);
 
 loadSessions()
   .then(refreshFindings)

@@ -33,6 +33,16 @@
     </header>
 
     <main class="assessment">
+      <div class="tabs" role="tablist" aria-label="Vistas de la evaluacion">
+        <button type="button" class="tab is-active" id="tab-evaluacion" role="tab" aria-selected="true" aria-controls="panel-evaluacion">
+          Evaluacion
+        </button>
+        <button type="button" class="tab" id="tab-historial" role="tab" aria-selected="false" aria-controls="panel-historial" tabindex="-1">
+          Historial
+        </button>
+      </div>
+
+      <div id="panel-evaluacion" role="tabpanel" aria-labelledby="tab-evaluacion">
       <section class="panel session-panel" aria-label="Sesion de trabajo">
         <div class="panel-head">
           <h2>Sesion</h2>
@@ -159,6 +169,85 @@
           </table>
         </div>
       </section>
+      </div>
+
+      <div id="panel-historial" role="tabpanel" aria-labelledby="tab-historial" hidden>
+        <section class="panel history-panel" aria-label="Historial de sesiones cerradas">
+          <div class="panel-head">
+            <h2>Historial</h2>
+            <span id="history-scope" class="mono session-meta" role="status">sin sesion seleccionada</span>
+          </div>
+          <div class="history-filters" role="group" aria-label="Filtros del historial">
+            <label for="history-alcance">Alcance</label>
+            <input id="history-alcance" type="text" placeholder="alcance de la sesion actual" />
+            <label for="history-cliente">Cliente</label>
+            <input id="history-cliente" type="text" placeholder="cliente" />
+            <button type="button" id="history-refresh" class="btn btn-sm">Actualizar</button>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de sesiones cerradas">
+            <table id="closed-sessions-table">
+              <thead>
+                <tr>
+                  <th scope="col">Sesion</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Alcance</th>
+                  <th scope="col">Cierre</th>
+                  <th scope="col">Critica</th>
+                  <th scope="col">Alta</th>
+                  <th scope="col">Media</th>
+                  <th scope="col">Baja</th>
+                  <th scope="col">Info</th>
+                  <th scope="col">Total</th>
+                </tr>
+              </thead>
+              <tbody id="closed-sessions-body"></tbody>
+            </table>
+          </div>
+          <p id="history-empty" class="empty" hidden>
+            No hay sesiones cerradas en ese alcance o cliente. Cierra una sesion para
+            que entre en el historial.
+          </p>
+        </section>
+
+        <section class="panel diff-panel" aria-label="Comparacion de sesiones cerradas">
+          <div class="panel-head">
+            <h2>Comparar dos sesiones</h2>
+            <span id="diff-summary" class="mono session-meta" role="status">sin comparacion</span>
+          </div>
+          <div class="diff-controls">
+            <div class="field">
+              <label for="diff-a">Sesion base (antes)</label>
+              <select id="diff-a">
+                <option value="">ninguna</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="diff-b">Sesion comparada (despues)</label>
+              <select id="diff-b">
+                <option value="">ninguna</option>
+              </select>
+            </div>
+            <button type="button" id="diff-run" class="btn btn-primary">Comparar (diff)</button>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de cambios entre sesiones">
+            <table id="diff-table">
+              <thead>
+                <tr>
+                  <th scope="col">Cambio</th>
+                  <th scope="col">Red</th>
+                  <th scope="col">BSSID</th>
+                  <th scope="col">Antes</th>
+                  <th scope="col">Ahora</th>
+                </tr>
+              </thead>
+              <tbody id="diff-body"></tbody>
+            </table>
+          </div>
+          <p id="diff-empty" class="empty" hidden>
+            Sin cambios entre ambas sesiones: misma seguridad, mismos canales y mismos clientes.
+          </p>
+        </section>
+      </div>
     </main>
 
     <footer class="footer">

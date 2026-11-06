@@ -4,9 +4,10 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1 y G2.2 cerradas (JSON normalizado,
-webhook CEF, export STIX 2.1, servidor MCP, `diff` entre sesiones y regla
-`WIFI-CONFIG-DRIFT` de sesion anterior a sesion actual); fases T-F1 a T-F5
+Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2 y G2.3 cerradas (JSON normalizado,
+webhook CEF, export STIX 2.1, servidor MCP, `diff` entre sesiones, regla
+`WIFI-CONFIG-DRIFT` de sesion anterior a sesion actual y pestana **Historial** en
+`/evaluacion` con la comparacion entre sesiones en la UI); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
@@ -41,8 +42,12 @@ Continúa Spectra (repo github.com/PoisonXploIT/m5wireless; el comando y el
 modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
-394 tests passed + 2 skipped; ruff + mypy --strict limpios). Lee SEGUIMIENTO.md (changelog
-v3.4.0). Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
+394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
+602 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2 y G2.3). Lee SEGUIMIENTO.md (changelog
+v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
+cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
+llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
+Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
 dispositivo o fixture NO se escriben parsers (regla del proyecto).
@@ -209,6 +214,49 @@ Evidencia de calidad: `pytest tests/test_findings_config_drift.py -q` 9 passed;
 `pytest -q` 595 passed y 2 skipped; `ruff check src tests` All checks passed;
 `mypy --strict src/m5wireless` sin issues en 75 source files. `docs/reglas.md`
 actualiza la fila de la regla a severidad alta.
+
+Cierre (2026-11-06, G2.3 panel de tendencias en /evaluacion): la consola gana una
+pestana **Historial** junto a la de Evaluacion (`<div class="tabs" role="tablist">`
+con `#tab-evaluacion` y `#tab-historial`, paneles `#panel-evaluacion` y
+`#panel-historial`, con `aria-selected`/`aria-controls` y `tabindex` gestionado por
+`setTab()` en `static/js/assessment.js`). El panel lista sesiones **cerradas**
+filtrando por alcance o cliente (`#history-alcance`, `#history-cliente`,
+`#history-refresh`) con sus conteos por severidad (critica, alta, media, baja,
+info, total) en `#closed-sessions-table`; cada fila trae un boton que abre esa
+sesion en la vista de Evaluacion. La comparacion usa `#diff-a`, `#diff-b` y
+`#diff-run`, y renderiza `#diff-table` (Cambio, Red, BSSID, Antes, Ahora).
+API (`src/m5wireless/web/api.py`): `GET /api/sessions` acepta ahora `cliente` y
+`alcance` (substring, sin mayusculas) ademas de `estado`, y devuelve
+`severidad_counts` (mapa `session_id -> {severidad: conteo}`); nuevo
+`GET /api/sessions/diff?session_a=<id1>&session_b=<id2>`, registrado **antes** de
+`/api/sessions/{session_id}` para que `diff` no se tome como un id, que reusa
+`compare_sessions`/`diff_to_dict` de G2.1 (no se lanza la CLI desde la web) y
+anade la clave `command` con la invocacion exacta
+`m5wireless diff --session-a <id1> --session-b <id2>`; 404 si la carpeta de la
+sesion no existe. En `schemas.py`, `SessionListResponse` gana
+`severidad_counts: dict[str, dict[str, int]]`.
+CSS: `.tabs`/`.tab`/`.tab.is-active`, `#closed-sessions-table` y `#diff-table`
+(cebra, `td.num` a la derecha, colores `--sev-*`) y `#panel-evaluacion,
+#panel-historial { min-width: 0 }`: sin esa linea la tabla de 10 columnas estiraba
+la grid de `.assessment` y desbordaba a 390 px.
+Tests nuevos en `tests/test_sessions_history.py` (7): filtros de alcance/cliente,
+conteos por severidad, diff con los fixtures `demo1`/`demo2` (5 cambios y
+`command` exacta), 404 sin evidencia y presencia de pestanas/tablas/JS/CSS.
+Evidencia real (2026-11-06): servidor de smoke en el puerto libre **8091** con
+SQLite y sesiones en `C:\Users\usuario\AppData\Local\Temp\bt\_t03f2fb92_g23` (no se
+tocan las sesiones del usuario), dos sesiones cerradas del mismo alcance
+`oficina-norte` y cliente `Acme`: `20261106-demo` y `20261106-demo2`. Chrome
+headless + CDP (`_t03f2fb92_smoke_g23.py`): `tabs: 2`, `history_rows: 2`,
+`aria_selected: "true"`, panel visible, conteos `[[0,3,2,0,1,6],[0,2,2,0,3,7]]`,
+`diff_rows: 4` y resumen `m5wireless diff --session-a 20261106-demo --session-b
+20261106-demo2 - 4 cambios - nuevas 0 - desaparecidas 0 - seguridad 1 - canal 1 -
+clientes 2`, con **0 excepciones JS**; captura en
+`C:\Users\usuario\AppData\Local\Temp\bt\_t03f2fb92_g23\historial_8091.png`.
+`scripts/a11y_gate.py`: 0 violaciones serious/critical y 0 desbordamientos a 390 px
+en `/` y `/evaluacion`; comprobacion propia del Historial activo a 390 px
+(`_t03f2fb92_responsive_g23.py`): `scrollWidth 375`, 0 elementos desbordados.
+Gates: `pytest -q` 602 passed y 2 skipped; `ruff check src tests` All checks passed;
+`mypy --strict src/m5wireless` sin issues en 75 source files.
 
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
