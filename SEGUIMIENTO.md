@@ -54,6 +54,28 @@ requiere websocket-client en el venv). Nota venv: si `pip install -e .`
 falla con .exe bloqueado, es el servidor demo corriendo — matarlo antes.
 ```
 
+Cierre (2026-11-06, G1.1): exportacion JSON normalizada de hallazgos para SIEM/TIP
+sin tocar la UI. Nuevos ficheros: `src/m5wireless/export/__init__.py` y
+`src/m5wireless/export/findings_json.py` (`finding_to_dict`, `findings_json`,
+`write_findings_json`, contrato `FINDING_KEYS` y `SCHEMA_VERSION = "1.0"`).
+Claves por hallazgo, en este orden: `id`, `rule_id`, `rule_name`, `severity`,
+`title`, `active`, `evidence`, `recommendation`, `state`, `opened_at`, `closed_at`,
+`session_id`. Nada inventado: `rule_name` replica `rule_id` porque `Finding` no tiene
+nombre de regla, y `closed_at` es siempre `null` porque `Finding` no guarda fecha de
+cierre (el triaje solo cambia `estado`). Claves en ingles, valores (`severity` y
+`state`) en espanol como los genera el catalogo. Orden determinista (severidad,
+`rule_id`, `id`), igual que el informe.
+Endpoint: `GET /api/sessions/{session_id}/findings.json` en `src/m5wireless/web/api.py`
+(filtros `severidad` y `estado`, 404 si la sesion no existe, `Content-Type:
+application/json`). CLI: `m5wireless findings --session <id> --fmt json` (sin
+`--output` imprime a stdout; `--fmt csv` sigue igual y exige `--output`, ahora con
+codigo 2 y aviso en stderr). Evidencia comprobada el 2026-11-06:
+`findings --session 20261031-demo-de-evaluacion --fmt json --db data/demo.db`
+sale a stdout con exit 0 y 5 objetos con las 12 claves; el endpoint devuelve 200 con
+`application/json`; `pytest tests/test_export_json.py -q` 10 passed; `pytest -q`
+537 passed y 2 skipped; `ruff check src tests` exit 0; `mypy --strict src/m5wireless`
+exit 0 (68 source files).
+
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
 literal `20261024-auditoria-oficina-b` mientras la API lo genera con la fecha

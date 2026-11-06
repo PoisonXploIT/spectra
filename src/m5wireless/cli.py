@@ -428,15 +428,33 @@ def _cmd_close(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_findings(args: argparse.Namespace) -> int:
-    """Exportar los hallazgos de una sesion a CSV."""
-    from .report.findings_csv import write_findings_csv
+    """Exportar los hallazgos de una sesion a CSV o a JSON normalizado.
 
+    Sin `--output` el resultado se imprime a stdout, que permite redirigirlo a
+    un fichero o pipearlo a un SIEM sin tocar la UI.
+    """
     db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
     store = SQLiteStore(db)
     try:
-        findings = store.list_findings(session_id=args.session)
+        findings = store.list_findings(
+            session_id=args.session, severidad=args.severidad, estado=args.estado
+        )
     finally:
         store.close()
+    if args.fmt == "json":
+        from .export.findings_json import findings_json, write_findings_json
+
+        if args.output:
+            path = write_findings_json(args.output, findings)
+            print(f"{len(findings)} hallazgos -> {path}")
+        else:
+            print(findings_json(findings))
+        return 0
+    if not args.output:
+        print("la salida CSV exige --output; usa --fmt json para imprimir a stdout", file=sys.stderr)
+        return 2
+    from .report.findings_csv import write_findings_csv
+
     path = write_findings_csv(args.output, findings)
     print(f"{len(findings)} hallazgos -> {path}")
     return 0
@@ -1284,9 +1302,21 @@ def build_parser() -> argparse.ArgumentParser:
     _add_session_metadata_args(close_p)
     close_p.set_defaults(func=_cmd_close)
 
-    findings_p = subparsers.add_parser("findings", help="exportar hallazgos a CSV")
+    findings_p = subparsers.add_parser("findings", help="exportar hallazgos a CSV o JSON")
     findings_p.add_argument("--session", required=True)
-    findings_p.add_argument("--output", required=True)
+    findings_p.add_argument(
+        "--output",
+        default=None,
+        help="ruta de destino; sin --output y con --fmt json se imprime a stdout",
+    )
+    findings_p.add_argument(
+        "--fmt",
+        choices=("csv", "json"),
+        default="csv",
+        help="formato de salida (csv por defecto)",
+    )
+    findings_p.add_argument("--severidad", default=None, help="filtrar por severidad")
+    findings_p.add_argument("--estado", default=None, help="filtrar por estado de triaje")
     findings_p.add_argument("--db", default=None)
     findings_p.set_defaults(func=_cmd_export_findings)
 

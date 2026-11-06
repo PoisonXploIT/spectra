@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 
 from .. import __version__
+from ..export.findings_json import findings_json
 from ..findings.engine import context_from_store, evaluate_session
 from ..findings.registry import CATALOG_VERSION
 from ..models import (
@@ -898,6 +899,23 @@ def session_findings_csv(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="findings-{session_id}.csv"'},
     )
+
+
+@router.get("/api/sessions/{session_id}/findings.json")
+def session_findings_json(
+    session_id: str,
+    store: AbstractStore = Depends(get_store),
+    severidad: str | None = Query(None),
+    estado: str | None = Query(None),
+) -> Response:
+    """Hallazgos de la sesion en JSON normalizado (contrato G1.1).
+
+    Un objeto por hallazgo, con las claves de `FINDING_KEYS`. Pensado para un
+    SIEM o un TIP: no toca la UI ni el informe, solo vuelca el dato.
+    """
+    _get_session_or_404(store, session_id)
+    findings = store.list_findings(session_id=session_id, severidad=severidad, estado=estado)
+    return Response(content=findings_json(findings), media_type="application/json")
 
 
 @router.get("/api/findings", response_model=FindingListResponse)
