@@ -4,10 +4,11 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2 y G2.3 cerradas (JSON normalizado,
-webhook CEF, export STIX 2.1, servidor MCP, `diff` entre sesiones, regla
-`WIFI-CONFIG-DRIFT` de sesion anterior a sesion actual y pestana **Historial** en
-`/evaluacion` con la comparacion entre sesiones en la UI); fases T-F1 a T-F5
+Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2 y G4.1
+cerradas (JSON normalizado, webhook CEF, export STIX 2.1, servidor MCP, `diff`
+entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
+`/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
+de BSSID y consentimiento documentado de pruebas activas); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
@@ -44,8 +45,8 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-620 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1 y G3.2). Lee SEGUIMIENTO.md (changelog
-v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
+637 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2 y G4.1). Lee SEGUIMIENTO.md
+(changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
 G3.1 cerrada (2026-11-06): `/evaluacion` permite subir un pcap desde el panel
@@ -59,6 +60,13 @@ TTL configurable con `M5W_WLAN_TTL_SEC` (defecto 300 s), `--wifi-ttl` en `run` y
 `--ttl` en `wifi`. Evidencia: `tests/test_wlan_ttl.py` (5 tests: 2 BSSID -> 1 BSSID
 -> 0 BSSID; la red que no reaparece queda 'old' pero sigue en el store) y
 `m5wireless wifi` sigue funcionando.
+G4.1 cerrada (2026-11-06): consentimiento declarado para pruebas activas sin
+ejecutarlas. `Session` gana `active_scan_authorized: bool` y
+`active_scan_auth_id: str`; `create_session`/`get_live_session` los aceptan; CLI
+`demo`/`session`/`run`/`close` reciben `--active-scan-authorized` y
+`--active-scan-auth-id`; `/evaluacion` anade checkbox + input de ID; `report/markdown.py`
+y `report/html.py` muestran la autorizacion (ID, "Autorizada sin referencia documental"
+o "No declarada"). Tests en `tests/test_session_active_auth.py`.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
