@@ -3,6 +3,131 @@
 Formato por versiones: cada entrada describe lo que cambia y cómo se comprueba.
 El seguimiento detallado por fases está en `SEGUIMIENTO.md`.
 
+## 4.1.0 - 2026-11-06 (preparada, pendiente de publicar)
+
+Bump de version y preparacion de la release: `pyproject.toml` pasa de `4.0.0` a `4.1.0`.
+El tag `v4.1.0`, la release de GitHub y la publicacion en PyPI **no** se han ejecutado:
+requieren OK explicito del usuario (ASK_USER). Los comandos exactos y el orden de cierre
+estan en `docs/COMANDOS-RELEASE-v4.1.0.md`.
+
+Comprobacion del bump en disco (2026-11-06): `grep -n 'version = ' pyproject.toml` da
+`version = "4.1.0"` y `git tag -l` no contiene `v4.1.0` (el ultimo tag es `v4.0.0`, tampoco
+publicado en PyPI).
+
+Resumen del plan post-MVP (G1-G5, 17 tareas; plan en el vault
+`40-IA/PROYECTOS/m5wireless/PLAN-MEJORA-POST-MVP-2026-11-06.md`). El detalle redactado de
+G3.1, G3.2, G3.3, G4.1, G4.2, G4.3, G5.1 y G5.2 queda escrito bajo la seccion 4.0.0 porque
+ese bump nunca se publico: en 4.1.0 se agrupa todo lo que se entrega desde v3.5.0.
+
+### G1 - Integraciones con SIEM, TIP y MCP (salida de datos)
+
+- **Hallazgos a JSON normalizado** (`report/findings_json.py`):
+  `m5wireless findings --session <id> --fmt json` y
+  `GET /api/sessions/{id}/findings.json` con schema estable (id, rule_id, severity, activo,
+  evidencia, recomendacion, timestamps). Comprobacion: `tests/test_export_json.py`.
+- **Webhook CEF para SIEM** (`exporter/cefformatter.py`, `kind=cef`): linea CEF con
+  severity, `deviceExternalId` (BSSID) y accion sugerida. Comprobacion: listener local
+  127.0.0.1:8871 captura 5 lineas CEF (2847 bytes) y `tests/test_webhook.py`.
+- **Export STIX 2.1 para TIP** (`export/stix.py`): `m5wireless export --session <id>
+  --fmt stix [--output bundle.json]`; bundle validado con `stix2` (29 objetos, Indicator,
+  Observed-Data y Course-of-Action). `stix2` es extra opcional `[stix]`. Comprobacion:
+  `tests/test_export_stix.py` y `docs/siem.md`.
+- **Servidor MCP local** (`mcp/server.py`): `m5wireless mcp --db <ruta>` por stdio con
+  `spectra_sessions`, `spectra_findings`, `spectra_report` y `spectra_close_session`.
+  Comprobacion: `tests/test_mcp.py` y el e2e que levanta el servidor MCP sobre la misma
+  base de datos del flujo; `docs/mcp.md`.
+
+### G2 - Analisis multi-sesion
+
+- **`m5wireless diff --session-a <id> --session-b <id>`** y
+  `GET /api/sessions/diff`: BSSID nuevos, desaparecidos, cambio de seguridad/canal y de
+  clientes, en Markdown/HTML. Comprobacion: `tests/test_diff.py` (y e2e: red nueva y
+  `wpa2 -> open`, sin desapariciones inventadas).
+- **Regla `WIFI-CONFIG-DRIFT`** (`findings/rules/config_drift.py`): hallazgo de severidad
+  alta cuando cambian seguridad o canal respecto a la sesion anterior del mismo alcance.
+  Comprobacion: `tests/test_findings_config_drift.py`.
+- ** pestana Historial en `/evaluacion`**: sesiones cerradas del mismo alcance/cliente,
+  conteo por severidad y boton de diff. Comprobacion: `tests/test_sessions_history.py`
+  y smoke CDP.
+
+### G3 - Robustez e importadores
+
+- **Importar pcap desde `/evaluacion`** (`POST /api/sessions/{id}/import/pcap`, cuerpo raw
+  octet-stream): guarda el pcap como artefacto hasheado, alimenta el store, reevalua el
+  catalogo y regenera el informe; 409 si la sesion esta cerrada, 422 pcap invalido,
+  413 si supera 20 MiB. Comprobacion: `tests/test_web_import_pcap.py` (13 tests).
+- **Estabilizacion de `WlanSource`** ante fluctuacion de BSSID: baseline en memoria y TTL
+  por `last_seen` (`M5W_WLAN_TTL_SEC`, `--wifi-ttl`, `--ttl`); el store nunca borra una red
+  por no aparecer en un escaneo. Comprobacion: `tests/test_wlan_ttl.py` (5 tests).
+- **Fuente `pcap-live`** (tarjeta USB en modo promiscuo, Scapy, extra `[pcap-live]`):
+  captura 802.11 pasiva (solo beacon y probe response) y acumula un pcap linktype 105
+  reevaluable. CLI `run --source pcap-live --interface ...` y `pcap-interfaces`.
+  Comprobacion: `tests/test_pcap_live_source.py` (10 tests con mock). Sin hardware real
+  en modo monitor: no se afirma deteccion de campo, solo el comportamiento con mock.
+- **Adapter WebUI de Marauder (G3.3/G3.4)**: investigacion documentada en
+  `docs/roadmap-hardware.md`; no se escribe codigo sin fixture real (gate de hardware).
+
+### G4 - Operativa de campo
+
+- **Consentimiento de pruebas activas (G4.1)**: `active_scan_authorized` y
+  `active_scan_auth_id` en la sesion, flags CLI `--active-scan-authorized` /
+  `--active-scan-auth-id`, casilla en `/evaluacion` y declaracion en el informe.
+  No se ejecuta ninguna prueba activa. Comprobacion: `tests/test_session_active_auth.py`
+  (17 tests).
+- **Posicion GPS opcional (G4.2)**: `lat`/`lon`/`gps_source` en `Session` validadas en
+  rango WGS84; `location.py` con prioridad `--lat/--lon` > entorno > NMEA serie > API de
+  Windows (best effort); export `m5wireless export --session <id> --fmt geojson|kml` y
+  endpoints `/api/sessions/{id}/geojson` y `/kml`. Comprobacion: `tests/test_location.py`
+  (23) y `tests/test_export_geo.py` (26).
+- **Wardriving con coordenada por red (G4.3)**: `Network` y `NetworkSeen` llevan su
+  posicion, `position_provider` en el colector, badge de posicion en el panel **Nuevas
+  redes wifi** y GeoJSON/KML por red con degradacion al punto de la sesion.
+  Comprobacion real: `m5wireless run --source wlan --lat 40.0 --lon -3.0 --max-scans 1
+  --no-web --db-path data/wardriving-check.db` deja 1/1 redes con coordenada;
+  `tests/test_wardriving.py` (21 tests).
+
+### G5 - Documentacion y tests de integracion
+
+- **Docs de integraciones y guia de campo (G5.1)**: `docs/siem.md` (webhook generic/CEF,
+  CSV, Splunk HEC, STIX 2.1), `docs/wardriving.md` (fuentes, posicion, GeoJSON/KML,
+  protocolo de campo), `docs/integraciones.md` reescrito como hub, y `docs/mcp.md`,
+  `docs/instalacion.md`, `docs/uso.md` actualizados con `wifi`, `diff`, `mcp`,
+  `pcap-interfaces` y extras `[pcap-live]`/`[stix]`. README gana **Integraciones** y
+  **Modo de campo**. Comprobacion: `grep -rn 'Pendiente de redactar' docs/` vacio.
+- **Tests e2e de integraciones (G5.2)**: `tests/test_e2e_integrations.py` (17 tests)
+  encadena pcap-live -> sesion en SQLite -> import pcap por UI -> hallazgos -> export JSON
+  identico por CLI/API/MCP -> cierre con webhook CEF a listener local -> diff de dos
+  sesiones -> MCP stdio sobre esa misma BD. Refuerzo unitario:
+  `tests/test_findings_engine_edges.py` (9) y `tests/test_report_pdf_edges.py` (5, con
+  chromium stub). Cobertura: TOTAL 90%, `findings/` 98% (`engine.py` 100%), `report/` 99%
+  (`pdf.py` 100%), `mcp/server.py` 81%.
+
+### Como se comprueba (ejecutado el 2026-11-06)
+
+```bash
+.venv/Scripts/python.exe -m pytest -q                     # 748 passed, 2 skipped en 62,71 s
+.venv/Scripts/python.exe -m ruff check src tests          # exit 0, All checks passed
+.venv/Scripts/python.exe -m ruff format --check src tests # exit 0
+.venv/Scripts/python.exe -m mypy --strict src/m5wireless  # exit 0, 80 source files
+.venv/Scripts/python.exe -m m5wireless.cli --version      # 4.1.0
+git tag -l                                                # sin v4.1.0: no se ha tagueado
+```
+
+### Pendientes con razon concreta
+
+- **Tag y release de GitHub**: no ejecutados. La tarea esta marcada ASK_USER; el workflow
+  `release.yml` corre al hacer push de un tag `v*`. Hace falta OK explicito del usuario.
+- **PyPI**: sigue en 3.4.0. El job `pypi` de `.github/workflows/release.yml` esta
+  condicionado a la variable `PUBLISH_TO_PYPI=true` y, aunque se active, falla con
+  `invalid-publisher`: PyPI no tiene registrado un *trusted publisher* (OIDC) para el repo
+  `PoisonXploIT/spectra` sobre el paquete `m5stick-wireless-viewer`. Razon y pasos de
+  desbloqueo en `docs/COMANDOS-RELEASE-v4.1.0.md`. No se publica hasta registrar el
+  publisher en PyPI (Settings -> Publishing -> Add new publisher: owner `PoisonXploIT`,
+  repository `spectra`, tag pattern `v*`).
+- **Docker**: pendiente. No hay motor Docker en esta maquina (`docker` no esta en el PATH
+  y no existe `C:\Program Files\Docker`, comprobado el 2026-10-31), así que la imagen no
+  puede construirse ni levantarse aqui.
+
 ## 4.0.0 - 2026-10-31 (preparada, pendiente de publicar)
 
 Bump de version y preparación de la release. El tag `v4.0.0`, la release de GitHub y la

@@ -140,8 +140,9 @@ captura no contiene.
 
 - **PyPI: verificado (2026-10-31).** `pip index versions m5stick-wireless-viewer` devuelve
   `LATEST: 3.4.0` (disponibles 3.4.0, 3.3.0, 3.2.3, 3.2.2, 3.2.1, 3.2.0, 3.0.2, 3.0.1, 3.0.0).
-  El repo esta en **4.0.0** (bump local del 2026-10-31; el tag `v4.0.0` y su release estan pendientes
-  del OK del usuario). La ultima release publicada en GitHub es `v3.5.0` (con wheel y sdist) y en
+  El repo esta en **4.1.0** (bump local del 2026-11-06; el tag `v4.1.0` y su release estan pendientes
+  del OK del usuario; el bump anterior, 4.0.0 (2026-10-31), tampoco se publico. Orden de cierre
+  y bloque de PyPI en `docs/COMANDOS-RELEASE-v4.1.0.md`. La ultima release publicada en GitHub es `v3.5.0` (con wheel y sdist) y en
   PyPI **no** hay nada mas alla de la 3.4.0: el job de publicación falla con `invalid-publisher`
   (el publisher OIDC del repo no esta registrado en PyPI). Consecuencia practica:
   `pip install m5stick-wireless-viewer` instala la 3.4.0, que **no** incluye la consola de
@@ -431,6 +432,10 @@ referencia documental.
 
 ## Estado
 
+v4.1.0: G1-G5 cerradas (JSON/CEF/STIX/MCP, `diff` y `WIFI-CONFIG-DRIFT`, import pcap por UI,
+TTL de `WlanSource`, fuente `pcap-live`, consentimiento de pruebas activas, GPS y wardriving,
+docs de SIEM/MCP/wardriving y e2e de integraciones). Bump local y guia de release; tag,
+release GitHub y PyPI pendientes del OK del usuario.
 v4.0.0: preparacion de la release (bump, CHANGELOG, gates de cobertura y accesibilidad en CI,
 validacion del ciclo completo sobre una captura real propia). Tag y publicacion pendientes del
 OK del usuario.

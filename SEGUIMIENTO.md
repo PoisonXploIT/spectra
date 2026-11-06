@@ -5,15 +5,18 @@ lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión 
 tras overflow de contexto, sin necesidad de compactar.
 
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
-G3.3, G4.2, G4.3, G5.1 (documentacion de SIEM, MCP y wardriving) y G5.2 (tests e2e de
-integraciones) cerradas (JSON normalizado,
+G3.3, G4.2, G4.3, G5.1 (documentacion de SIEM, MCP y wardriving), G5.2 (tests e2e de
+integraciones) y G5.3 (bump a 4.1.0 y guia de release, sin tag ni publicacion) cerradas
+(JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
 de BSSID, consentimiento documentado de pruebas activas y captura 802.11 en vivo
 con Scapy/npcap); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
-Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
+Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. El repo esta
+en **4.1.0** (bump local del 2026-11-06; tag `v4.1.0` y release pendientes del OK del usuario,
+comandos en `docs/COMANDOS-RELEASE-v4.1.0.md`). Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
 items 2 (Marauder WebUI) y 3 (IQ HackRF), ambos gated por
@@ -152,6 +155,14 @@ en 71 s (re-contado el 2026-11-06 a las 18:34); cobertura TOTAL 90% (antes 89%);
 `report/` 99% (pdf.py 100%, antes 88%); `mcp/server.py` 81% (antes 51%);
 `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en
 80 source files. Sin `git push` ni release.
+G5.3 cerrada (2026-11-06, bump y release preparada): `pyproject.toml` pasa a
+`version = "4.1.0"`; CHANGELOG.md abre con la seccion `4.1.0 - 2026-11-06 (preparada,
+pendiente de publicar)` que resume G1-G5 con sus comandos de comprobacion; nueva ficha
+`docs/COMANDOS-RELEASE-v4.1.0.md` (orden de cierre, bloque de PyPI y Docker). NO se taguea,
+NO se hace push, NO se publica en PyPI: ASK_USER. Evidencia: `git tag -l` sigue sin `v4.1.0`
+(ultimo tag `v4.0.0`); suite 748 passed + 2 skipped; ruff y mypy --strict limpios; `m5wireless
+--version` responde 4.1.0 (hay que refrescar la metadata editable del venv tras el bump:
+`pip install -e .`, o sin red renombrar el `dist-info` a `...-4.1.0.dist-info`).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
