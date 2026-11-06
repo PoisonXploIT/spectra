@@ -14,11 +14,25 @@ from .findings_json import (
     findings_json,
     write_findings_json,
 )
+from .stix import (
+    STIX_VERSION,
+    build_bundle,
+    stix_bundle,
+    validate_bundle,
+    validate_with_stix2,
+    write_stix_bundle,
+)
 
 __all__ = [
     "FINDING_KEYS",
     "SCHEMA_VERSION",
+    "STIX_VERSION",
+    "build_bundle",
     "finding_to_dict",
     "findings_json",
+    "stix_bundle",
+    "validate_bundle",
+    "validate_with_stix2",
     "write_findings_json",
+    "write_stix_bundle",
 ]

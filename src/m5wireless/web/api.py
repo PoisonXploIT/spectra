@@ -27,6 +27,7 @@ from fastapi.responses import Response, StreamingResponse
 
 from .. import __version__
 from ..export.findings_json import findings_json
+from ..export.stix import stix_bundle
 from ..findings.engine import context_from_store, evaluate_session
 from ..findings.registry import CATALOG_VERSION
 from ..models import (
@@ -916,6 +917,29 @@ def session_findings_json(
     _get_session_or_404(store, session_id)
     findings = store.list_findings(session_id=session_id, severidad=severidad, estado=estado)
     return Response(content=findings_json(findings), media_type="application/json")
+
+
+@router.get("/api/sessions/{session_id}/stix")
+def session_stix_bundle(
+    session_id: str,
+    store: AbstractStore = Depends(get_store),
+    severidad: str | None = Query(None),
+    estado: str | None = Query(None),
+) -> Response:
+    """Bundle STIX 2.1 de la sesion (contrato G1.3).
+
+    Identity de Spectra, una observacion con los BSSID/clientes de la sesion, un
+    indicador por hallazgo y una accion por recomendacion. `stix2` no se necesita
+    para generarlo; solo se usa para validarlo si esta instalada.
+    """
+    session = _get_session_or_404(store, session_id)
+    findings = store.list_findings(session_id=session_id, severidad=severidad, estado=estado)
+    payload = stix_bundle(session, findings, networks=store.get_networks(), clients=store.get_clients())
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="stix-{session_id}.json"'},
+    )
 
 
 @router.get("/api/findings", response_model=FindingListResponse)

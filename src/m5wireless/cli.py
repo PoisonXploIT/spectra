@@ -460,6 +460,57 @@ def _cmd_export_findings(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_bundle(args: argparse.Namespace) -> int:
+    """Exportar una sesion a STIX 2.1: `m5wireless export --session <id> --fmt stix`.
+
+    Sin `--output` el bundle se imprime a stdout; con `--output` se escribe en el
+    fichero indicado. `stix2` no hace falta para generar el bundle: solo se usa
+    para validar la salida si esta instalada.
+    """
+    if not args.session:
+        print(
+            "export necesita un formato de log (csv|json) o --session con --fmt stix",
+            file=sys.stderr,
+        )
+        return 2
+    if args.fmt != "stix":
+        print("para una sesion el unico formato soportado es --fmt stix", file=sys.stderr)
+        return 2
+    db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
+    store = SQLiteStore(db)
+    try:
+        session = store.get_session(args.session)
+        if session is None:
+            print(f"error: no existe la sesion {args.session}", file=sys.stderr)
+            return 2
+        findings = store.list_findings(
+            session_id=args.session, severidad=args.severidad, estado=args.estado
+        )
+        networks = store.get_networks()
+        clients = store.get_clients()
+    finally:
+        store.close()
+
+    from .export.stix import stix_bundle, validate_bundle, validate_with_stix2, write_stix_bundle
+
+    if args.output:
+        path = write_stix_bundle(args.output, session, findings, networks=networks, clients=clients)
+        bundle = json.loads(path.read_text(encoding="utf-8"))
+        print(f"bundle STIX: {path}")
+    else:
+        bundle = json.loads(
+            stix_bundle(session, findings, networks=networks, clients=clients)
+        )
+        print(json.dumps(bundle, ensure_ascii=False, indent=2))
+    problems = validate_bundle(bundle)
+    if problems:
+        print("bundle STIX invalido: " + "; ".join(problems), file=sys.stderr)
+        return 1
+    ok, detail = validate_with_stix2(bundle)
+    print(f"validacion: {detail}", file=sys.stderr)
+    return 0 if ok else 1
+
+
 def _cmd_session(args: argparse.Namespace) -> int:
     """Crear una sesion abierta y anotar sus metadatos de defendibilidad.
 
@@ -1227,14 +1278,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ports_p.set_defaults(func=_cmd_ports)
 
-    export_p = subparsers.add_parser("export", help="conversión offline de un log")
-    export_sub = export_p.add_subparsers(dest="format", required=True)
+    export_p = subparsers.add_parser(
+        "export",
+        help="conversion offline de un log (csv/json) o export STIX 2.1 de una sesion",
+    )
+    export_sub = export_p.add_subparsers(dest="format", required=False)
     for fmt in ("csv", "json"):
         fmt_p = export_sub.add_parser(fmt, help=f"log -> {fmt.upper()}")
         fmt_p.add_argument("--input", required=True)
         fmt_p.add_argument("--firmware", default="auto")
         fmt_p.add_argument("--output", required=True)
         fmt_p.set_defaults(func=lambda a, f=fmt: _cmd_export(f, a))
+    # Export de sesion a STIX: `m5wireless export --session <id> --fmt stix`.
+    export_p.add_argument("--session", default=None, help="id de la sesion a exportar")
+    export_p.add_argument(
+        "--fmt", choices=("stix",), default=None, help="formato del export de sesion (stix)"
+    )
+    export_p.add_argument(
+        "--output", default=None, help="ruta del bundle (sin --output se imprime a stdout)"
+    )
+    export_p.add_argument("--severidad", default=None, help="filtrar hallazgos por severidad")
+    export_p.add_argument("--estado", default=None, help="filtrar hallazgos por estado de triaje")
+    export_p.add_argument("--db", default=None, help="SQLite (por defecto M5W_DB_PATH o m5wireless.db)")
+    export_p.set_defaults(func=_cmd_export_bundle)
 
     snap_p = subparsers.add_parser("snapshot", help="guardar el dashboard HTML periódicamente")
     snap_p.add_argument("--url", default="http://localhost:8000")

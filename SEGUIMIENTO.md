@@ -4,9 +4,8 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-10-31 — fases T-F1 a T-F5 cerradas en `main` (489 tests,
-ruff + mypy --strict limpios, gates de cobertura y accesibilidad en CI) y version
-`4.0.0` preparada (bump local; tag, release y PyPI pendientes del OK del usuario).
+Última actualización: 2026-11-06 — G1.1, G1.2 y G1.3 cerradas (JSON normalizado,
+webhook CEF y export STIX 2.1); fases T-F1 a T-F5 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
@@ -103,6 +102,37 @@ severidad, encabezado, escape y round trip, orden por severidad, caida a
 `--webhook http://127.0.0.1:23518/cef --webhook-kind cef` sale exit 0, imprime
 `webhook: enviado (ok)` y el listener recibe 2847 bytes con 5 eventos CEF
 parseables (severidades observadas 1 y 8).
+
+Cierre (2026-11-06, G1.3): export STIX 2.1 de una sesion, sin `stix2` obligatorio.
+Nuevo fichero `src/m5wireless/export/stix.py`: `build_bundle`, `build_observables`,
+`stix_bundle`, `write_stix_bundle`, `validate_bundle` (validacion estructural con la
+libreria estandar: ids `<tipo>--<UUID>`, `spec_version` por objeto, refs resueltos,
+MACs validas en los patrones) y `validate_with_stix2` (usa `stix2` si esta
+instalada; si no, informa de que se aplico la validacion propia). El bundle lleva:
+`identity` (marca Spectra via `brand_name()`/`brand_tagline()`), un `observed-data`
+por sesion con `object_refs` a los observables, un `indicator` por hallazgo, un
+`course-of-action` por recomendacion y `relationship` `based-on` entre indicador y
+observacion, y entre accion e indicador. Ids deterministas (UUIDv5 sobre el id de
+sesion/hallazgo): dos exportaciones del mismo dato dan el mismo JSON. Los BSSID y las
+MAC de cliente son observables `mac-addr`; el SSID, el canal y el rol van en la
+extension `ext-spectra-wifi-1` porque STIX 2.1 no tiene observable de red WiFi. Patron
+del indicador: `[mac-addr:value = '...']` cuando el activo tiene BSSID o MAC; si solo
+hay SSID, `[observed-data:extensions.'ext-spectra-wifi-1'.ssid = '...']` (gramatica
+aceptada por `stix2-patterns`, no todos los TIPs la evaluan); sin activo, el patron
+apunta a la observacion de la sesion. Limitacion documentada: el `observed-data` se
+emite con `object_refs` (lo que entiende el parser instalado) en lugar de `content`
+en linea, y el bundle declara `version: "2.1"`.
+CLI: `m5wireless export --session <id> --fmt stix [--output f] [--severidad] [--estado] [--db]`;
+`export csv|json` sobre un log sigue igual (los subparsers pasan a `required=False`).
+Endpoint opcional: `GET /api/sessions/{session_id}/stix` con `Content-Disposition`
+de descarga. Dependencia: `stix2>=2.1` como extra `[stix]` y dentro de `[dev]` para
+los tests. Evidencia comprobada el 2026-11-06:
+`export --session 20261031-demo-de-evaluacion --fmt stix --output ... --db data/demo.db`
+sale exit 0, `validacion: Bundle STIX 2.1 con 29 objetos` (1 identity, 1 observed-data,
+7 mac-addr, 5 indicator, 5 course-of-action, 10 relationship, patron de BSSID en cada
+indicador); `pip install stix2` instala stix2 3.0.2 + stix2-patterns 2.1.2;
+`pytest tests/test_export_stix.py -q` 15 passed; `pytest -q` 560 passed y 2 skipped;
+`ruff check src tests` exit 0; `mypy --strict src/m5wireless` exit 0 (70 source files).
 
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
