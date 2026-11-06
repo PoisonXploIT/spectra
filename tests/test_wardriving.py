@@ -164,7 +164,7 @@ def test_sqlite_guarda_y_recupera_la_coordenada(tmp_path: Path):
     store = SQLiteStore(db)
     network = Network(
         bssid="12:34:56:78:9a:bc",
-        ssid="Red-Test",
+        ssid="Red-Test-A",
         channel=48,
         rssi=-39,
         lat=40.0,

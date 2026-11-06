@@ -4,7 +4,7 @@ La fuente `PcapLiveSource` (G3.3) no entrega bytes crudos al colector: entrega
 **lineas de texto** con el resumen de cada frame de gestion utile (beacon o probe
 response), extraido con los mismos helpers que `parser/pcap.py`. Formato:
 
-    [pcap-live] beacon bssid=12:34:56:78:9a:bc ssid="Red-Test" canal=6 security=wpa2 wps=False
+    [pcap-live] beacon bssid=12:34:56:78:9a:bc ssid="Red-Test-A" canal=6 security=wpa2 wps=False
 
 Lineas de estado (no generan evento):
 

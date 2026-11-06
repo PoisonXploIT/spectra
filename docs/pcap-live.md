@@ -143,7 +143,65 @@ Windows/npcap. No es un problema de permisos: npcap esta instalado y el sniff ab
 interfaz. Para desbloquear hace falta un adaptador USB con driver de monitor
 (RTL8811AU/RTL8812AU/RT2500) y, para la via Linux, instalar WSL o usar un equipo Linux.
 
-## Requisitos
+## Validacion de la cadena end-to-end (H2.3, 2026-11-06)
+
+Objetivo de la tarea: comprobar que `run --source pcap-live --interface <nombre>` llega
+a la consola, que `/api/networks` devuelve redes y que `close_session` genera un informe
+con hallazgos (p. ej. `WIFI-OPEN`). Se ha ejecutado dos veces, con significados distintos:
+
+### 1. Ejecucion real contra la interfaz (hardware bloqueado)
+
+```bash
+m5wireless run --source pcap-live --interface "\Device\NPF_{5E5577BF-...}" --pcap-duration 25 \
+    --no-web --db <db temporal> --artifacts-dir <carpeta temporal>
+```
+
+Evidencia recogida el 2026-11-06 (valores de conteo; SSID, BSSID y MAC de la maquina NO se
+transcriben aqui, por la regla de no dejar datos reales en git):
+
+| Metrica | Valor real |
+|---|---|
+| Exit de la CLI | 0 (sin crash, sin traceback) |
+| Paquetes recibidos en 25 s | 396 |
+| Frames 802.11 (beacon + probe response) | 0 |
+| `non_dot11_frames` | 396 |
+| Redes en la sesion | 0 |
+| Artifact pcap | 24 bytes (solo la cabecera, 0 registros) |
+| `GET /api/networks` (servidor real en 127.0.0.1:8577, con token) | **200**, `{"networks":[]}` |
+
+La interfaz se abre y el trafico llega: el bloqueo no es de codigo ni de permisos, es que
+npcap entrega la interfaz WiFi como Ethernet (linktype 2048) porque el adaptador no admite
+modo monitor. `pcap-live` **no puede generar observaciones reales en esta maquina** hasta
+que se conecte un adaptador USB con soporte de monitor. Queda **BLOQUEADO (H2.3)** con la
+misma causa que H2.2.
+
+### 2. Cadena validada con frames 802.11 inyectados
+
+Para separar "el codigo funciona" de "el hardware no permite capturar", se ejecuto la misma
+ruta con una sniffer inyectada (frames 802.11 con SSID/BSSID inventados):
+
+```text
+5 frames de gestion  ->  4 eventos NetworkSeen  ->  3 redes en el store
+                       ->  6 hallazgos: WIFI-OPEN x2, WIFI-HIDDEN, WIFI-TRANSIENT x2, WIFI-WPS
+                       ->  informe md/html con WIFI-OPEN y evidencia hasheada
+```
+
+Resultado: la consola recibe las lineas `[pcap-live] beacon ...`, el colector las convierte
+en `NetworkSeen`, `/api/networks` las muestra y `close_session` escribe el informe con los
+hallazgos. El unico eslabon que falta es el aire.
+
+Test de regresión añadido el 2026-11-06: `test_pcap_live_chain_reaches_session_report_with_wifi_open`
+(`tests/test_pcap_live_source.py`), que encadena fuente -> colector -> SQLite -> sesion ->
+cierre -> informe y exige `WIFI-OPEN` en el `report.md`.
+
+### Saneado de datos reales en los fixtures (2026-11-06)
+
+Al validar la tarea se detecto que varios fixtures de tests y docstrings de
+`parser/pcap_live.py` y `parser/wlan_scan.py` contenian el SSID real de la red del operador
+y la MAC real del adaptador y del router de esta maquina. Sustituidos por valores inventados
+(`Red-Test-A`, `12:34:56:78:9a:bc`, `12:34:56:78:9a:bd`). Pendiente para una tarea futura:
+`data/bruce_HS_E051630EB6EA_MiFibra-B6E8.pcap` (nombre y contenido con SSID de terceros)
+y las sesiones `data/ejemplo-sessions*` no se han tocado en esta tarea.
 
 
 - **Scapy** (extra opcional): `pip install "m5wireless[pcap-live]"` o `pip install scapy`.
@@ -193,10 +251,10 @@ sin esperar a la duracion total. `--pcap-duration` y `--pcap-max-frames` limitan
 
 `tests/test_pcap_live_source.py` usa un mock de Scapy (frames 802.11 construidos a mano):
 beacons parseables, SSID oculto, radiotap con RSSI, round-trip del pcap acumulado por
-`PcapLiveSource` -> `PcapParser`, colector + store, y las salidas 0, 1 y 2 de la CLI con
-y sin Scapy (los tests de CLI no requieren Scapy real: monkeypatchean `availability` y
-`list_interfaces`). Suite del 2026-11-06: `pytest -q` 753 passed, 2 skipped;
-`ruff check src tests` y `mypy --strict src/m5wireless` limpios.
+`PcapLiveSource` -> `PcapParser`, colector + store, la cadena hasta el informe con `WIFI-OPEN`
+y las salidas 0, 1 y 2 de la CLI con y sin Scapy (los tests de CLI no requieren Scapy real:
+monkeypatchean `availability` y `list_interfaces`). Suite del 2026-11-06: `pytest -q` 766
+passed, 3 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` limpios.
 
 Nota honesta: no se ha probado con una tarjeta USB real en modo monitor en esta maquina
 (no hay hardware USB WiFi; ver Instalacion). La deteccion de interfaz delega en Scapy

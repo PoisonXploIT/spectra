@@ -6,6 +6,7 @@ El seguimiento detallado por fases está en `SEGUIMIENTO.md`.
 ## 4.1.0 - 2026-11-06 (preparada, pendiente de publicar)
 
 Bump de version y preparacion de la release: `pyproject.toml` pasa de `4.0.0` a `4.1.0`.
+(Evidencias actualizadas el 2026-11-06 con H2.2 y H2.3: suite 766 passed, 3 skipped.)
 El tag `v4.1.0`, la release de GitHub y la publicacion en PyPI **no** se han ejecutado:
 requieren OK explicito del usuario (ASK_USER). Los comandos exactos y el orden de cierre
 estan en `docs/COMANDOS-RELEASE-v4.1.0.md`.
@@ -120,11 +121,27 @@ ese bump nunca se publico: en 4.1.0 se agrupa todo lo que se entrega desde v3.5.
   3 skipped** el 2026-11-06, `ruff check src tests` y `mypy --strict src/m5wireless` limpios.
   Sin scapy el comando sigue sin reventar: salida 1 con mensaje instructivo (verificado
   simulando la ausencia de la libreria).
+- **H2.2 (modo monitor)**: seccion `## Modo monitor` en `docs/pcap-live.md` con evidencia
+  real y `### BLOQUEADO`; corregidos `--interface`/`--pcap-*` ignorados en la config de
+  `run`, `scapy.sniff(iface=...)` y la lectura de frames Ethernet como probe responses;
+  `artifact_name()` sanea el GUID npcap. 4 tests nuevos.
+- **H2.3 (captura real y cadena `pcap-live`)**: ejecutada el 2026-11-06 la captura real
+  `run --source pcap-live --interface "\Device\NPF_{5E5577BF-...}" --pcap-duration 25`
+  (exit 0, sin traceback): **396 paquetes**, **0** frames 802.11, `non_dot11_frames = 396`,
+  **0** redes y artifact de 24 bytes. Servidor real con esa fuente: `GET /api/networks`
+  responde 200 con `{"networks":[]}`. Bloqueo documentado (no hay adaptador con modo
+  monitor: Realtek 8852CE interno sin soporte y dongle USB VIA sin driver). La cadena
+  fuente -> consola -> `/api/networks` -> `close_session` -> informe se valida con frames
+  802.11 inyectados: 4 eventos `NetworkSeen`, 6 hallazgos y `WIFI-OPEN` en el `report.md`
+  (test nuevo `test_pcap_live_chain_reaches_session_report_with_wifi_open`). Saneado de
+  datos reales en fixtures y docstrings (SSID y MAC de esta maquina -> valores inventados)
+  en 6 ficheros. Nueva seccion `## Validacion de la cadena end-to-end (H2.3, 2026-11-06)`
+  en `docs/pcap-live.md`.
 
 ### Como se comprueba (ejecutado el 2026-11-06)
 
 ```bash
-.venv/Scripts/python.exe -m pytest -q                     # 759 passed, 3 skipped (2026-11-06, tras H2.1)
+.venv/Scripts/python.exe -m pytest -q                     # 766 passed, 3 skipped (2026-11-06, tras H2.3)
 .venv/Scripts/python.exe -m ruff check src tests          # exit 0, All checks passed
 .venv/Scripts/python.exe -m ruff format --check src tests # exit 0
 .venv/Scripts/python.exe -m mypy --strict src/m5wireless  # exit 0, 80 source files

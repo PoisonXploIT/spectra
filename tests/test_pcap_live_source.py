@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -481,6 +482,55 @@ def test_ethernet_frames_are_not_80211():
     assert _looks_like_80211(scapy.Ether(dst="12:34:56:78:9a:bd", src="12:34:56:78:9a:bc")) is False
     assert _looks_like_80211(b"\x50\x00\x00\x00") is True  # sniffer inyectado, frame crudo
     assert _looks_like_80211(scapy.Dot11(subtype=8)) is True
+
+
+def test_pcap_live_chain_reaches_session_report_with_wifi_open(tmp_path):
+    """H2.3 (2026-11-06): fuente pcap-live -> NetworkSeen -> store -> cierre -> informe.
+
+    La captura real esta bloqueada por hardware (ningun adaptador de esta maquina
+    admite modo monitor), de modo que la cadena se verifica con frames 802.11
+    inyectados y SSID/BSSID inventados: se comprueba el codigo, no el aire.
+    """
+    from m5wireless.findings.engine import evaluate_session, session_context
+    from m5wireless.report import build_context, write_report
+    from m5wireless.session import close_session, create_session, session_dir
+    from m5wireless.store.sqlite_store import SQLiteStore
+
+    packets = [
+        MockPacket(
+            beacon_frame("Red-Abierta-Test", 1, bssid="aa:bb:cc:dd:ee:01", rsn=False, privacy=False)
+        ),
+        MockPacket(beacon_frame("Oficina-Corp", 6)),
+    ]
+    source = PcapLiveSource(
+        interface="adaptador-inyectado",
+        sniffer=lambda *args: packets,
+        max_frames=2,
+        pcap_artifact=tmp_path / "captura.pcap",
+        clock=lambda: NOW,
+    )
+    root = tmp_path / "sessions"
+    store = SQLiteStore(str(tmp_path / "chain.db"))
+    try:
+        collector = Collector(source, get_parser("pcap_live"), store, source_type="pcap-live")
+        asyncio.run(collector.run())
+        session = create_session(
+            store,
+            "Captura pcap-live",
+            root=str(root),
+            source="pcap-live",
+            version_app="test",
+        )
+        evaluate_session(store, session_context(store, session.id, root=str(root)))
+        closed = close_session(store, session.id, root=str(root))
+        findings = store.list_findings(session_id=session.id)
+        written = write_report(session_dir(str(root), session.id), build_context(store, session.id), ("md",))
+        report = Path(written[0]).read_text(encoding="utf-8")
+    finally:
+        store.close()
+    assert closed.id == session.id
+    assert any(f.rule_id == "WIFI-OPEN" for f in findings)
+    assert "WIFI-OPEN" in report
 
 
 def test_capture_warns_when_the_interface_has_no_monitor_mode():

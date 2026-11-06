@@ -281,6 +281,26 @@ paquetes Ethernet de npcap se leian como subtipo 5 y fabricaban `probe response`
 `tests/test_pcap_live_source.py` (flags de CLI, firma de `sniff`, filtro Ethernet y
 nombre del artifact). Suite del cierre: **765 passed, 3 skipped**; `ruff check src tests`
 All checks passed; `mypy --strict src/m5wireless` sin issues (80 ficheros).
+H2.3 cerrada con BLOQUEO de hardware (2026-11-06, captura real `pcap-live`): se ejecuta
+`m5wireless run --source pcap-live --interface "\Device\NPF_{5E5577BF-...}"
+--pcap-duration 25 --no-web --artifacts-dir <temporal>` con exit **0** y sin traceback:
+**396 paquetes** recibidos, **0** frames 802.11, `non_dot11_frames = 396`, **0** redes y
+artifact de **24 bytes** (solo cabecera). Servidor real levantado con esa fuente en
+`127.0.0.1:8577`: `GET /api/networks` responde **200** con `{"networks":[]}`. Causa: el
+adaptador (Realtek 8852CE interno) no admite modo monitor bajo Windows/npcap y el dongle
+USB (VIA, VID_040D PID_3801) sigue sin driver; es el mismo bloqueo de H2.2. La **cadena**
+si esta validada con frames inyectados: 5 frames de gestion -> 4 eventos `NetworkSeen` ->
+3 redes en el store -> 6 hallazgos (`WIFI-OPEN` x2, `WIFI-HIDDEN`, `WIFI-TRANSIENT` x2,
+`WIFI-WPS`) -> `report.md` y `report.html` escritos con `WIFI-OPEN`. Test nuevo
+`test_pcap_live_chain_reaches_session_report_with_wifi_open`. Saneado de datos reales en
+fixtures (regla dura del repo): SSID `Red-Test-A`, BSSID `12:34:56:78:9a:bc` y MAC
+`12:34:56:78:9a:bd` de esta maquina sustituidos por valores inventados en
+`tests/test_pcap_live_source.py`, `tests/test_wardriving.py`, `tests/test_wlan_source.py`,
+`tests/test_e2e_integrations.py`, `src/m5wireless/parser/pcap_live.py` y
+`src/m5wireless/parser/wlan_scan.py`. Suite del cierre: **766 passed, 3 skipped**;
+`ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues
+(80 ficheros). Pendiente: `data/bruce_HS_E051630EB6EA_MiFibra-B6E8.pcap` (nombre y
+contenido con SSID de terceros) y `data/ejemplo-sessions*` no se han tocado.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
