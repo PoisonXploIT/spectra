@@ -134,6 +134,26 @@ indicador); `pip install stix2` instala stix2 3.0.2 + stix2-patterns 2.1.2;
 `pytest tests/test_export_stix.py -q` 15 passed; `pytest -q` 560 passed y 2 skipped;
 `ruff check src tests` exit 0; `mypy --strict src/m5wireless` exit 0 (70 source files).
 
+Cierre (2026-11-06, G1.4): servidor MCP local por stdio, sin red ni autenticacion.
+Nuevos ficheros: `src/m5wireless/mcp/__init__.py`, `src/m5wireless/mcp/tools.py`
+(`SpectraTools` con `sessions`, `findings`, `report` y `close`; `TOOLS` con el JSON
+Schema de las cuatro herramientas; `PROMPTS` con `spectra_triage`; validadores de
+`estado` y `severidad`) y `src/m5wireless/mcp/server.py` (JSON-RPC 2.0 por lineas:
+`initialize` con `protocolVersion` `2025-06-30` y `serverInfo` `spectra-mcp`, `ping`,
+`tools/list`, `tools/call`, `prompts/list`, `prompts/get`; las notificaciones no
+responden; metodos desconocidos -> error `-32601`; errores de herramienta ->
+`isError: true`). El SDK oficial `mcp` no esta en el venv, asi que la capa manual es
+la activa; `run_with_sdk()` usa `FastMCP` si el SDK aparece algun dia (`--manual`
+fuerza la manual). Herramientas: `spectra_sessions` (filtros estado/cliente/limit),
+`spectra_findings` (sesion, severidad, estado de triaje), `spectra_report` (ruta
+absoluta de report.md/html/pdf y `missing`, con `generate: true` para escribirlos),
+`spectra_close_session` (evalua reglas, cierra y escribe el informe). Se reusa el
+store existente (`SQLiteStore`, `MemoryStore`); no se toca la UI.
+CLI: `m5wireless mcp --db <sqlite> --root data/sessions [--manual]`, y tambien
+`python -m m5wireless.mcp.server`. Documentado en `docs/mcp.md` (arranque, tabla de
+herramientas, protocolo, config de cliente, limitaciones y tests).
+Evidencia comprobada el 2026-11-06: `printf '{initialize, tools/list, tools/call spectra_sessions, tools/call spectra_report}' | .venv/Scripts/python.exe -m m5wireless.cli mcp --db data/demo.db` responde con `protocolVersion 2025-06-30`, las 4 herramientas, `total: 3` sesiones y las rutas `report.md`, `report.html` y `report.pdf` de `20261031-demo-de-evaluacion`; `pytest tests/test_mcp.py -q` 15 passed (12 en proceso + 3 lanzando el servidor como subprocess del venv); `pytest -q` 575 passed y 2 skipped; `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en 73 source files.
+
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el
 literal `20261024-auditoria-oficina-b` mientras la API lo genera con la fecha

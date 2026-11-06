@@ -763,6 +763,24 @@ def _cmd_deliver(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    """Arrancar el servidor MCP local por stdio (G1.4).
+
+    El servidor lee el mismo store que la CLI y la API; no abre puertos ni
+    requiere autenticacion. Se conecta desde cualquier cliente MCP lanzando
+    `m5wireless mcp --db ... --root ...`.
+    """
+    from .mcp.server import main as mcp_main
+
+    argv: list[str] = []
+    if args.db:
+        argv.extend(["--db", args.db])
+    argv.extend(["--root", args.root])
+    if args.manual:
+        argv.append("--manual")
+    return mcp_main(argv)
+
+
 def _cmd_wifi(args: argparse.Namespace) -> int:
     """Escanear una vez la antena WiFi del PC y imprimir las redes detectadas.
 
@@ -1450,6 +1468,23 @@ def build_parser() -> argparse.ArgumentParser:
     wifi_p.add_argument("--interval", type=float, default=5.0, help="segundos entre escaneos (solo informativo en esta pasada)")
     wifi_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
     wifi_p.set_defaults(func=_cmd_wifi)
+
+    mcp_p = subparsers.add_parser(
+        "mcp",
+        help="servidor MCP local por stdio (sesiones, hallazgos, informe y cierre)",
+    )
+    mcp_p.add_argument(
+        "--db",
+        default=None,
+        help="SQLite (por defecto M5W_DB_PATH o m5wireless.db); ':memory:' para memoria",
+    )
+    mcp_p.add_argument("--root", default="data/sessions", help="carpeta de sesiones")
+    mcp_p.add_argument(
+        "--manual",
+        action="store_true",
+        help="forzar la implementacion JSON-RPC manual aunque el SDK mcp este instalado",
+    )
+    mcp_p.set_defaults(func=_cmd_mcp)
 
     return parser
 
