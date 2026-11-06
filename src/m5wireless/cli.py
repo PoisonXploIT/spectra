@@ -344,7 +344,7 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
 
 def _cmd_report(args: argparse.Namespace) -> int:
     """Evaluar las reglas de una sesion y escribir su informe."""
-    from .findings.engine import context_from_store, evaluate_session
+    from .findings.engine import evaluate_session, session_context
     from .report import ChromiumNotFoundError, build_context, verify_evidence, write_report
     from .session import session_dir
 
@@ -354,7 +354,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
         # Los metadatos declarados en el comando se escriben antes de informar:
         # si no se declaran, el informe lo dice en lugar de dejar un hueco.
         _declare_metadata(store, args.session, args, args.root)
-        evaluate_session(store, context_from_store(store, args.session))
+        evaluate_session(store, session_context(store, args.session, root=args.root))
         ctx = build_context(store, args.session)
     finally:
         store.close()
@@ -383,7 +383,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
 def _cmd_close(args: argparse.Namespace) -> int:
     """Cerrar una sesion: evaluar reglas, escribir informe y avisar al webhook."""
-    from .findings.engine import context_from_store, evaluate_session
+    from .findings.engine import evaluate_session, session_context
     from .report import build_context, verify_evidence, write_report
     from .session import close_session, session_dir
 
@@ -392,7 +392,7 @@ def _cmd_close(args: argparse.Namespace) -> int:
     store = SQLiteStore(db)
     try:
         _declare_metadata(store, args.session, args, root)
-        evaluate_session(store, context_from_store(store, args.session))
+        evaluate_session(store, session_context(store, args.session, root=root))
         session = close_session(store, args.session, root=root)
         findings = store.list_findings(session_id=args.session)
         directory = session_dir(root, args.session)

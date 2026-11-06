@@ -4,8 +4,9 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1 a G1.4 y G2.1 cerradas (JSON normalizado,
-webhook CEF, export STIX 2.1, servidor MCP y `diff` entre sesiones); fases T-F1 a T-F5
+Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1 y G2.2 cerradas (JSON normalizado,
+webhook CEF, export STIX 2.1, servidor MCP, `diff` entre sesiones y regla
+`WIFI-CONFIG-DRIFT` de sesion anterior a sesion actual); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
@@ -181,6 +182,33 @@ seguridad; `pytest tests/test_diff.py -q` 14 passed; `pytest -q` 589 passed y 2 
 `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en
 75 source files. Pendiente para G2.2: la regla `WIFI-CONFIG-DRIFT` puede reutilizar
 `compare_snapshots`.
+
+Cierre (2026-11-06, G2.2 regla WIFI-CONFIG-DRIFT entre sesiones): la regla vive en
+`src/m5wireless/findings/rules/config_drift.py` (`RULE_ID = WIFI-CONFIG-DRIFT`,
+`RULE_VERSION = 2`, severidad **alta**), registrada en `findings/registry.py`.
+`RuleContext` gana `previous_session_id` y `previous_networks`; en
+`findings/engine.py` se añaden `previous_closed_session` (sesion cerrada mas
+reciente del mismo alcance, iniciada antes que la actual; alcance normalizado,
+con tolerancia si alguno no esta declarado), `previous_network_facts` (lee la
+instantanea de esa sesion con `load_session_snapshot` de G2.1, es decir
+`<root>/<id>/evidence.json`, y convierte cada `NetworkSnapshot` en `NetworkFact`
+con `normalize_security`) y `session_context(store, id, root=...)`, que es lo que
+llaman `cli close`, `cli report` y `POST /api/sessions/{id}/close`. El hallazgo
+lleva en la evidencia `bssid`, `ssid`, `sesion_anterior` y `cambios` con
+`antes`/`ahora` para seguridad y canal. Ejecucion real con dos sesiones
+consecutivas (SQLite + carpeta de sesiones en `AppData\Local\Temp\bt`):
+sesion `20261105-sesion-a-base` (Oficina-A `wpa2`, canal 6, cerrada sin deriva)
+y `20261106-sesion-b-revalidacion` (misma red, `open`) cierra con exit 0 y
+`m5wireless findings --session 20261106-sesion-b-revalidacion --fmt json --severidad alta`
+devuelve `WIFI-CONFIG-DRIFT-07f20a99b07c`, severidad alta, con
+`"sesion_anterior": "20261105-sesion-a-base"` y
+`"cambios": {"seguridad": {"antes": "wpa2", "ahora": "open"}}`. Sin sesion anterior
+no se emite nada (test `test_first_session_has_no_previous_and_emits_nothing`) y una
+sesion de otro alcance no se usa como historial.
+Evidencia de calidad: `pytest tests/test_findings_config_drift.py -q` 9 passed;
+`pytest -q` 595 passed y 2 skipped; `ruff check src tests` All checks passed;
+`mypy --strict src/m5wireless` sin issues en 75 source files. `docs/reglas.md`
+actualiza la fila de la regla a severidad alta.
 
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el

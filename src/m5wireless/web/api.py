@@ -28,7 +28,7 @@ from fastapi.responses import Response, StreamingResponse
 from .. import __version__
 from ..export.findings_json import findings_json
 from ..export.stix import stix_bundle
-from ..findings.engine import context_from_store, evaluate_session
+from ..findings.engine import evaluate_session, session_context
 from ..findings.registry import CATALOG_VERSION
 from ..models import (
     Finding,
@@ -845,7 +845,7 @@ def close_session_endpoint(
     se registra como aviso.
     """
     _get_session_or_404(store, session_id)
-    evaluate_session(store, context_from_store(store, session_id))
+    evaluate_session(store, session_context(store, session_id, root=root))
     closed = close_session(store, session_id, root=root)
     write_report(root / session_id, build_context(store, session_id))
     # El webhook informa de TODOS los hallazgos de la sesion, no solo de los

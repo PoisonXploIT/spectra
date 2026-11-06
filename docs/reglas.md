@@ -21,7 +21,7 @@ No se infiere lo que el firmware no entrega.
 | WIFI-OUI-INFRA | media | Network + OUI | BSSID con OUI de movil/virtual en red de infraestructura | implementada |
 | WIFI-CHANNEL-CONGESTION | baja | Network | >= 6 redes en el mismo canal | implementada |
 | WIFI-TRANSIENT | info | historial | red vista una sola vez y no vuelve | implementada |
-| WIFI-CONFIG-DRIFT | media | 2 sesiones | mismo BSSID cambia seguridad o canal | implementada |
+| WIFI-CONFIG-DRIFT | alta | 2 sesiones del mismo alcance | mismo BSSID cambia seguridad o canal respecto a la sesion cerrada anterior | implementada |
 
 `rule_version` sube cuando cambia la logica de una regla; el `id` del hallazgo
 es `rule_id + hash(activo)` y se mantiene estable entre ejecuciones.

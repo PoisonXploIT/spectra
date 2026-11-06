@@ -57,8 +57,10 @@ class RuleContext:
     networks: tuple[NetworkFact, ...] = ()
     clients: tuple[ClientFact, ...] = ()
     observations: tuple[ObservationRow, ...] = ()
-    # Redes de sesiones anteriores (cerradas), para reglas de comparacion.
+    # Redes de la sesion anterior cerrada (mismo alcance), para reglas de comparacion.
     previous_networks: tuple[NetworkFact, ...] = ()
+    # Id de esa sesion anterior; None si no hay historial con que comparar.
+    previous_session_id: str | None = None
 
 
 @dataclass(frozen=True)

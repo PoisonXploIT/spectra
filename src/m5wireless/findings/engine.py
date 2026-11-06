@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from ..models import Active, Finding, make_finding_id
+from ..comparison import load_session_snapshot, normalize_security
+from ..models import Active, Finding, Session, make_finding_id
 from ..store import AbstractStore
 from ..store.base import ObservationRow
 from .base import ClientFact, FindingDraft, NetworkFact, RuleContext
@@ -91,11 +92,85 @@ def network_facts(store: AbstractStore) -> tuple[NetworkFact, ...]:
     )
 
 
+def _same_scope(a: str, b: str) -> bool:
+    """Alcances comparables: mismo texto normalizado, o alguno sin declarar.
+
+    Un alcance no declarado no se puede filtrar: en ese caso la comparacion se
+    apoya en el BSSID, que es lo que hace la regla de deriva.
+    """
+    na, nb = a.strip().lower(), b.strip().lower()
+    if not na or not nb:
+        return True
+    return na == nb
+
+
+def previous_closed_session(store: AbstractStore, session_id: str) -> Session | None:
+    """Sesion cerrada mas reciente del mismo alcance, iniciada antes que la actual.
+
+    La sesion actual nunca se compara consigo misma. Sin candidatas no hay
+    historial y las reglas de comparacion no disparan.
+    """
+    current = store.get_session(session_id)
+    if current is None:
+        return None
+    candidates = [
+        s
+        for s in store.list_sessions(estado="cerrada")
+        if s.id != session_id
+        and s.inicio < current.inicio
+        and _same_scope(s.alcance, current.alcance)
+    ]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda s: (s.inicio, s.fin or s.inicio))
+
+
+def previous_network_facts(
+    store: AbstractStore,
+    session_id: str,
+    root: str | Path,
+    *,
+    previous_session_id: str | None = None,
+) -> tuple[NetworkFact, ...]:
+    """Redes de la sesion anterior, leidas de su evidencia (`evidence.json`).
+
+    El store conserva el estado vivo (la ultima medida), no la fotografia de cada
+    sesion; la instantanea existe porque el cierre escribe la evidencia. Si no hay
+    sesion anterior o no hay evidencia, devuelve (): es preferible no afirmar a
+    comparar contra el dato de otra sesion.
+    """
+    previous = (
+        store.get_session(previous_session_id)
+        if previous_session_id
+        else previous_closed_session(store, session_id)
+    )
+    if previous is None:
+        return ()
+    try:
+        snapshot = load_session_snapshot(root, previous.id)
+    except FileNotFoundError:
+        return ()
+    captured = snapshot.captured_at
+    return tuple(
+        NetworkFact(
+            bssid=network.bssid,
+            ssid=network.ssid,
+            channel=network.channel,
+            rssi=None,
+            security=normalize_security(network.security),
+            first_seen=captured,
+            last_seen=captured,
+        )
+        for network in snapshot.networks
+    )
+
+
 def context_from_store(
     store: AbstractStore,
     session_id: str,
     *,
     previous_networks: tuple[NetworkFact, ...] = (),
+    previous_session_id: str | None = None,
 ) -> RuleContext:
     """Contexto a partir de lo que el store sabe (unica fuente de verdad).
 
@@ -116,6 +191,34 @@ def context_from_store(
         clients=clients,
         observations=observations,
         previous_networks=previous_networks,
+        previous_session_id=previous_session_id,
+    )
+
+
+def session_context(
+    store: AbstractStore,
+    session_id: str,
+    *,
+    root: str | Path | None = None,
+) -> RuleContext:
+    """Contexto de una sesion, con la instantanea de la anterior si la hay.
+
+    Es el punto de entrada para las reglas de comparacion (WIFI-CONFIG-DRIFT):
+    sin `root` no se puede leer la evidencia de la sesion previa y el contexto
+    queda sin historial, igual que antes de la G2.2.
+    """
+    if root is None:
+        return context_from_store(store, session_id)
+    previous = previous_closed_session(store, session_id)
+    if previous is None:
+        return context_from_store(store, session_id)
+    return context_from_store(
+        store,
+        session_id,
+        previous_networks=previous_network_facts(
+            store, session_id, root, previous_session_id=previous.id
+        ),
+        previous_session_id=previous.id,
     )
 
 
