@@ -345,6 +345,41 @@ Otros subcomandos: `m5wireless export csv|json --input scan.log --firmware marau
 (conversion offline sin servidor) y `m5wireless snapshot --url http://localhost:8000 --interval 60
 --dir snapshots` (guardar la interfaz HTML periodicamente, legacy `auto_save_html`).
 
+## Posicion de la evaluacion y export geoespacial (G4.2)
+
+La coordenada es **opcional**. Se puede fijar a mano o dejar que la CLI la detecte:
+
+```bash
+# Coordenadas fijadas por el operador (la via mas defendible)
+m5wireless run --source wlan --lat 40.4 --lon -3.7
+m5wireless demo --lat 40.4 --lon -3.7
+
+# Deteccion automatica: GPS serie NMEA y, si no, la API de localizacion de Windows
+m5wireless run --gps --gps-port COM3 --gps-baudrate 9600
+```
+
+Orden de prioridad: `--lat/--lon` > `M5W_LAT`/`M5W_LON` > GPS serie (pyserial, sentencias
+GGA/GLL/RMI) > API de localizacion de Windows (requiere `pywinrt`, no es dependencia). Si
+ninguna via funciona, la sesion se queda sin coordenadas y el export lo declara: no se escribe
+un `0,0` que fingiría una ubicación.
+
+Export de una sesion cerrada o abierta:
+
+```bash
+m5wireless export --session 20261106-demo-de-evaluacion --fmt geojson --output redes.geojson
+m5wireless export --session 20261106-demo-de-evaluacion --fmt kml --output redes.kml
+```
+
+GeoJSON (RFC 8223): un feature por BSSID observado, con `channel`, `rssi`, `security`,
+`wps`, `n_clients` y `first_seen`/`last_seen`, mas un feature con el punto de escaneo.
+Geometria en WGS84 y orden `[longitud, latitud]`. Sin coordenadas, `geometry: null` y
+`metadata.positioned: false`. KML 2.2: un `<Placemark>` por red, apto para Google Earth;
+sin coordenadas el placemark se lista pero no se dibuja. Endpoints equivalentes:
+`GET /api/sessions/{id}/geojson` y `GET /api/sessions/{id}/kml`.
+
+Nota de honestidad: la coordenada es **la de la sesion** (desde donde se escaneó), no la de
+cada router; el fichero lo dice en `position_note`.
+
 ## Firmwares soportados
 
 | Firmware | Estado |

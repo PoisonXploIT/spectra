@@ -137,6 +137,11 @@ class SessionRead(BaseModel):
     artifacts: list[ArtifactRead]
     active_scan_authorized: bool = False
     active_scan_auth_id: str = ""
+    # G4.2: posicion opcional de la evaluacion. `None` significa "no medida",
+    # nunca 0,0: un export sin coordenadas es legitimo y debe decirlo.
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str = ""
 
 
 class SessionCreate(BaseModel):
@@ -153,6 +158,14 @@ class SessionCreate(BaseModel):
     # ejecuta ninguna prueba; solo se declara y se refleja en el informe.
     active_scan_authorized: bool = False
     active_scan_auth_id: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str = ""
+
+    def model_post_init(self, _context: object) -> None:
+        from ..models import validate_coordinates
+
+        validate_coordinates(self.lat, self.lon)
 
 
 class SessionUpdate(BaseModel):
@@ -166,6 +179,9 @@ class SessionUpdate(BaseModel):
     dispositivo: str | None = None
     active_scan_authorized: bool | None = None
     active_scan_auth_id: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str | None = None
 
 
 class SessionListResponse(BaseModel):
@@ -225,6 +241,9 @@ def session_read(session: Session) -> SessionRead:
         ],
         active_scan_authorized=session.active_scan_authorized,
         active_scan_auth_id=session.active_scan_auth_id,
+        lat=session.lat,
+        lon=session.lon,
+        gps_source=session.gps_source,
     )
 
 

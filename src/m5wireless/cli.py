@@ -112,6 +112,9 @@ def _declare_metadata(
         artifacts=session.artifacts,
         active_scan_authorized=args.active_scan_authorized or session.active_scan_authorized,
         active_scan_auth_id=args.active_scan_auth_id or session.active_scan_auth_id,
+        lat=getattr(args, "lat", None) if getattr(args, "lat", None) is not None else session.lat,
+        lon=getattr(args, "lon", None) if getattr(args, "lon", None) is not None else session.lon,
+        gps_source=getattr(args, "gps_source", "") or session.gps_source,
     )
     store.save_session(merged)
     write_json_atomic(session_dir(root, session_id) / "session.json", _session_payload(merged))
@@ -525,20 +528,24 @@ def _cmd_diff(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_bundle(args: argparse.Namespace) -> int:
-    """Exportar una sesion a STIX 2.1: `m5wireless export --session <id> --fmt stix`.
+    """Exportar una sesion a STIX 2.1, GeoJSON o KML (G1.1 y G4.2).
 
-    Sin `--output` el bundle se imprime a stdout; con `--output` se escribe en el
-    fichero indicado. `stix2` no hace falta para generar el bundle: solo se usa
+    Sin `--output` el resultado se imprime a stdout; con `--output` se escribe en
+    el fichero indicado. `stix2` no hace falta para generar el bundle: solo se usa
     para validar la salida si esta instalada.
     """
     if not args.session:
         print(
-            "export necesita un formato de log (csv|json) o --session con --fmt stix",
+            "export necesita un formato de log (csv|json) o --session con "
+            "--fmt stix|geojson|kml",
             file=sys.stderr,
         )
         return 2
-    if args.fmt != "stix":
-        print("para una sesion el unico formato soportado es --fmt stix", file=sys.stderr)
+    if args.fmt not in ("stix", "geojson", "kml"):
+        print(
+            "para una sesion los formatos soportados son --fmt stix|geojson|kml",
+            file=sys.stderr,
+        )
         return 2
     db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
     store = SQLiteStore(db)
@@ -554,6 +561,9 @@ def _cmd_export_bundle(args: argparse.Namespace) -> int:
         clients = store.get_clients()
     finally:
         store.close()
+
+    if args.fmt in ("geojson", "kml"):
+        return _export_geo(session, networks, fmt=args.fmt, output=args.output)
 
     from .export.stix import stix_bundle, validate_bundle, validate_with_stix2, write_stix_bundle
 
@@ -575,6 +585,54 @@ def _cmd_export_bundle(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _export_geo(session: Session, networks: list[Network], *, fmt: str, output: str | None) -> int:
+    """Emitir GeoJSON o KML de una sesion (G4.2), con validacion basica.
+
+    El GeoJSON se auto-valida con `validate_geojson` (sin dependencias). El KML se
+    parsea con la libreria estandar: si no parsea, no es evidencia y el comando
+    sale con 1.
+    """
+    if fmt == "geojson":
+        from .export.geojson import geojson, validate_geojson, write_geojson
+
+        if output:
+            path = write_geojson(output, session, networks)
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            print(f"geojson: {path}")
+        else:
+            text = geojson(session, networks)
+            payload = json.loads(text)
+            print(text)
+        problems = validate_geojson(payload)
+        if problems:
+            print("geojson invalido: " + "; ".join(problems), file=sys.stderr)
+            return 1
+        print(
+            f"features: {len(payload['features'])} "
+            f"(posicion: {'si' if payload['metadata']['positioned'] else 'no declarada'})",
+            file=sys.stderr,
+        )
+        return 0
+
+    from xml.etree import ElementTree
+
+    from .export.kml import kml, placemark_count, write_kml
+
+    text = kml(session, networks)
+    if output:
+        path = write_kml(output, session, networks)
+        print(f"kml: {path}")
+    else:
+        print(text)
+    try:
+        ElementTree.fromstring(text)
+    except ElementTree.ParseError as exc:
+        print(f"kml invalido: {exc}", file=sys.stderr)
+        return 1
+    print(f"placemarks: {placemark_count(text)}", file=sys.stderr)
+    return 0
+
+
 def _cmd_session(args: argparse.Namespace) -> int:
     """Crear una sesion abierta y anotar sus metadatos de defendibilidad.
 
@@ -586,6 +644,7 @@ def _cmd_session(args: argparse.Namespace) -> int:
 
     db = args.db or os.environ.get("M5W_DB_PATH") or "m5wireless.db"
     store = SQLiteStore(db)
+    lat, lon, gps_source = _resolve_position(args)
     try:
         session = create_session(
             store,
@@ -600,6 +659,9 @@ def _cmd_session(args: argparse.Namespace) -> int:
             version_app=__version__,
             active_scan_authorized=args.active_scan_authorized,
             active_scan_auth_id=args.active_scan_auth_id,
+            lat=lat,
+            lon=lon,
+            gps_source=gps_source,
         )
     finally:
         store.close()
@@ -611,6 +673,8 @@ def _cmd_session(args: argparse.Namespace) -> int:
             f"dispositivo={session.dispositivo or 'no declarado'}, "
             f"autorizacion pruebas activas={session.active_scan_status()}"
         )
+    if session.lat is not None and session.lon is not None:
+        print(f"posicion: {session.lat}, {session.lon} (fuente: {session.gps_source or 'declarada'})")
     _warn_missing_metadata(session)
     return 0
 
@@ -656,6 +720,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     fixture = _Path(__file__).parent / "data" / "assessment_demo.json"
     db = args.db or os.environ.get("M5W_DB_PATH") or "data/demo.db"
     root = args.root or "data/sessions"
+    lat, lon, gps_source = _resolve_position(args)
     store = SQLiteStore(db)
     try:
         session = create_session(
@@ -671,6 +736,9 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             version_app=__version__,
             active_scan_authorized=args.active_scan_authorized,
             active_scan_auth_id=args.active_scan_auth_id,
+            lat=lat,
+            lon=lon,
+            gps_source=gps_source,
         )
         _warn_missing_metadata(session)
         # El fixture se parsea una sola vez; lo que se evalua y lo que se informa
@@ -1288,19 +1356,35 @@ def _cmd_run(args: argparse.Namespace) -> int:
     # G4.1: si la CLI declara la autorizacion de pruebas activas, se anota en la
     # sesion viva antes de arrancar el dashboard. Solo se registra: no se ejecuta
     # ninguna prueba activa (el pipeline sigue siendo pasivo).
-    if getattr(args, "active_scan_authorized", False) or getattr(args, "active_scan_auth_id", ""):
+    if (
+        getattr(args, "active_scan_authorized", False)
+        or getattr(args, "active_scan_auth_id", "")
+        or getattr(args, "lat", None) is not None
+        or getattr(args, "lon", None) is not None
+        or getattr(args, "gps", False)
+    ):
         from .session import get_live_session
 
+        lat, lon, gps_source = _resolve_position(args)
         live = get_live_session(
             store,
             version_app=__version__,
             active_scan_authorized=args.active_scan_authorized,
             active_scan_auth_id=args.active_scan_auth_id,
+            lat=lat,
+            lon=lon,
+            gps_source=gps_source,
         )
-        print(
-            f"m5wireless: autorizacion de pruebas activas registrada "
-            f"(sesion {live.id}: {live.active_scan_status()})"
-        )
+        if getattr(args, "active_scan_authorized", False) or getattr(args, "active_scan_auth_id", ""):
+            print(
+                f"m5wireless: autorizacion de pruebas activas registrada "
+                f"(sesion {live.id}: {live.active_scan_status()})"
+            )
+        if live.lat is not None and live.lon is not None:
+            print(
+                f"m5wireless: posicion registrada en la sesion viva {live.id} "
+                f"({live.lat}, {live.lon}, fuente {live.gps_source or 'manual'})"
+            )
     source_type: SourceType = (
         "serial"
         if cfg["source"] in ("serial", "bruce", "bruce-web")
@@ -1332,6 +1416,73 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
     uvicorn.run(app, host=host, port=port, log_level="info")
     return 0
+
+
+def _add_gps_args(parser: argparse.ArgumentParser) -> None:
+    """Anadir la posicion opcional (G4.2) a un subcomando.
+
+    `--lat/--lon` son la via defendible (el operador decide); `--gps` activa la
+    deteccion automatica (NMEA serie si se da `--gps-port`, y la API de
+    localizacion de Windows). Si ninguna funciona, la sesion se queda sin
+    coordenadas y el export geo/kml lo declara en lugar de inventarlas.
+    """
+    parser.add_argument("--lat", type=float, default=None, help="latitud WGS84 (p. ej. 40.4)")
+    parser.add_argument("--lon", type=float, default=None, help="longitud WGS84 (p. ej. -3.7)")
+    parser.add_argument(
+        "--gps",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "intentar la posicion desde el hardware: GPS serie NMEA (--gps-port) "
+            "o la API de localizacion de Windows"
+        ),
+    )
+    parser.add_argument(
+        "--gps-port",
+        default=None,
+        help="puerto serie del GPS NMEA (p. ej. COM3); implica lectura NMEA con --gps",
+    )
+    parser.add_argument(
+        "--gps-baudrate", type=int, default=9600, help="baudios del GPS serie (defecto 9600)"
+    )
+    parser.add_argument(
+        "--gps-source",
+        default="",
+        help="etiqueta de la fuente de la coordenada (manual, nmea, windows, environment)",
+    )
+
+
+def _resolve_position(args: argparse.Namespace) -> tuple[float | None, float | None, str]:
+    """Resolver (lat, lon, fuente) de los argumentos; None si no hay posicion.
+
+    Los intentos fallidos se imprimen en stderr: una sesion sin coordenadas debe
+    explicar por qué no las tiene, no dejar el hueco silencioso.
+    """
+    from .location import detect_position
+
+    position, notes = detect_position(
+        lat=getattr(args, "lat", None),
+        lon=getattr(args, "lon", None),
+        want_nmea=bool(getattr(args, "gps", False)) and bool(getattr(args, "gps_port", None)),
+        gps_port=str(getattr(args, "gps_port", "") or ""),
+        gps_baudrate=int(getattr(args, "gps_baudrate", 9600) or 9600),
+        want_windows=bool(getattr(args, "gps", False)),
+    )
+    for note in notes:
+        print(note, file=sys.stderr)
+    if position is None:
+        if getattr(args, "gps", False) or getattr(args, "lat", None) is not None:
+            print(
+                "aviso: la sesion queda sin coordenadas; el export geojson/kml lo declara explicitamente",
+                file=sys.stderr,
+            )
+        return None, None, str(getattr(args, "gps_source", "") or "")
+    source = str(getattr(args, "gps_source", "") or position.source)
+    print(
+        f"m5wireless: posicion {position.lat:.6f}, {position.lon:.6f} "
+        f"(fuente: {source})"
+    )
+    return position.lat, position.lon, source
 
 
 def _add_session_metadata_args(parser: argparse.ArgumentParser) -> None:
@@ -1375,6 +1526,7 @@ def _add_session_metadata_args(parser: argparse.ArgumentParser) -> None:
             "(--no-active-scan-authorized para retirarla)"
         ),
     )
+    _add_gps_args(parser)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1492,6 +1644,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_p.add_argument("--db-path", default=None, help="SQLite persistente; sin valor = memoria")
     run_p.add_argument("--config", default=None, help="fichero m5wireless.toml específico")
+    _add_gps_args(run_p)
     run_p.set_defaults(func=_cmd_run)
 
     bruce_p = subparsers.add_parser(
@@ -1528,7 +1681,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     export_p = subparsers.add_parser(
         "export",
-        help="conversion offline de un log (csv/json) o export STIX 2.1 de una sesion",
+        help="conversion offline de un log (csv/json) o export de una sesion (stix/geojson/kml)",
     )
     export_sub = export_p.add_subparsers(dest="format", required=False)
     for fmt in ("csv", "json"):
@@ -1537,10 +1690,13 @@ def build_parser() -> argparse.ArgumentParser:
         fmt_p.add_argument("--firmware", default="auto")
         fmt_p.add_argument("--output", required=True)
         fmt_p.set_defaults(func=lambda a, f=fmt: _cmd_export(f, a))
-    # Export de sesion a STIX: `m5wireless export --session <id> --fmt stix`.
+    # Export de sesion: `m5wireless export --session <id> --fmt stix|geojson|kml`.
     export_p.add_argument("--session", default=None, help="id de la sesion a exportar")
     export_p.add_argument(
-        "--fmt", choices=("stix",), default=None, help="formato del export de sesion (stix)"
+        "--fmt",
+        choices=("stix", "geojson", "kml"),
+        default=None,
+        help="formato del export de sesion (stix, geojson o kml)",
     )
     export_p.add_argument(
         "--output", default=None, help="ruta del bundle (sin --output se imprime a stdout)"

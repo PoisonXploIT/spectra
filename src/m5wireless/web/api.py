@@ -28,6 +28,8 @@ from fastapi.responses import Response, StreamingResponse
 
 from .. import __version__
 from ..export.findings_json import findings_json
+from ..export.geojson import geojson
+from ..export.kml import kml
 from ..export.stix import stix_bundle
 from ..findings.engine import evaluate_session, session_context
 from ..findings.registry import CATALOG_VERSION
@@ -835,6 +837,9 @@ def create_session_endpoint(
         version_app=__version__,
         active_scan_authorized=payload.active_scan_authorized,
         active_scan_auth_id=payload.active_scan_auth_id,
+        lat=payload.lat,
+        lon=payload.lon,
+        gps_source=payload.gps_source,
     )
     return session_read(session)
 
@@ -880,6 +885,9 @@ def update_session(
         artifacts=session.artifacts,
         active_scan_authorized=updates.get("active_scan_authorized", session.active_scan_authorized),
         active_scan_auth_id=updates.get("active_scan_auth_id", session.active_scan_auth_id),
+        lat=updates.get("lat", session.lat),
+        lon=updates.get("lon", session.lon),
+        gps_source=updates.get("gps_source", session.gps_source),
     )
     store.save_session(merged)
     return session_read(merged)
@@ -994,6 +1002,41 @@ def session_stix_bundle(
         content=payload,
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="stix-{session_id}.json"'},
+    )
+
+
+@router.get("/api/sessions/{session_id}/geojson")
+def session_geojson(
+    session_id: str,
+    store: AbstractStore = Depends(get_store),
+) -> Response:
+    """FeatureCollection GeoJSON (G4.2): un feature por BSSID observado.
+
+    La geometria es la posicion de la sesion (el punto desde el que se escaneo),
+    no una ubicacion de cada router. Sin coordenadas, el feature sale con
+    `geometry: null` y `positioned: false` en el metadato.
+    """
+    session = _get_session_or_404(store, session_id)
+    payload = geojson(session, store.get_networks())
+    return Response(
+        content=payload,
+        media_type="application/geo+json",
+        headers={"Content-Disposition": f'attachment; filename="{session_id}.geojson"'},
+    )
+
+
+@router.get("/api/sessions/{session_id}/kml")
+def session_kml(
+    session_id: str,
+    store: AbstractStore = Depends(get_store),
+) -> Response:
+    """KML 2.2 (G4.2): un placemark por BSSID, listo para Google Earth."""
+    session = _get_session_or_404(store, session_id)
+    payload = kml(session, store.get_networks())
+    return Response(
+        content=payload,
+        media_type="application/vnd.google-earth.kml+xml",
+        headers={"Content-Disposition": f'attachment; filename="{session_id}.kml"'},
     )
 
 

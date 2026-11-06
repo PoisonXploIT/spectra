@@ -4,8 +4,9 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1 y
-G3.3 (fuente `pcap-live`, tarjeta USB en modo promiscuo) cerradas (JSON normalizado,
+Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
+G3.3 y G4.2 (fuente `pcap-live`, tarjeta USB en modo promiscuo; posicion GPS opcional
+y export GeoJSON/KML) cerradas (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
@@ -47,8 +48,8 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-647 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1 y G3.3
-(`pcap-live`). Lee SEGUIMIENTO.md
+695 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+(`pcap-live`) y G4.2 (posicion GPS opcional + export GeoJSON/KML). Lee SEGUIMIENTO.md
 (changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
@@ -91,6 +92,21 @@ mensaje instructivo y estado `sin_dependencia`, sin traceback. Evidencia:
 `tests/test_pcap_live_source.py` (10 tests con mock). Sin tarjeta USB monitor real:
 la deteccion de interfaz se apoya en Scapy (`list_interfaces()`) y en la linea de
 estado; no se inventa RSSI ni canal cuando la fuente no los aporta.
+G4.2 cerrada (2026-11-06): posicion opcional de la sesion. `Session` tiene
+`lat`/`lon`/`gps_source` validados por `models.validate_coordinates` (rango WGS84,
+par obligatorio, `0.0` es coordenada real); SQLite migra con ALTER; `session.json`
+los escribe. `src/m5wireless/location.py`: `detect_position` con prioridad
+`--lat/--lon` > `M5W_LAT`/`M5W_LON` > NMEA serie (pyserial, GGA/GLL/RMI) > API de
+localizacion de Windows (pywinrt, best effort); sin lectura, None con aviso y sin
+inventar 0,0. CLI `--lat --lon --gps/--no-gps --gps-port --gps-baudrate --gps-source`
+en `run`, `session`, `report`, `close`, `demo`; `m5wireless export --session <id>
+--fmt geojson|kml [--output]`. `export/geojson.py` (FeatureCollection WGS84, orden
+[lon,lat], `geometry: null` sin coordenadas, `validate_geojson`) y `export/kml.py`
+(KML 2.2 escapado, `placemark_count`). Endpoints `/api/sessions/{id}/geojson` y
+`/kml`. Evidencia: `m5wireless demo --lat 40.4 --lon -3.7` (session.json con lat/lon,
+6 features geojson validos, 6 placemarks KML parseables); `tests/test_location.py`
+(23) y `tests/test_export_geo.py` (26). Sin hardware NMEA real ni pywinrt instalado:
+no se afirma que el GPS funcione, solo que la degradacion es limpia.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

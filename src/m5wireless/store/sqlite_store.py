@@ -96,7 +96,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     version_app TEXT NOT NULL DEFAULT '',
     artifacts TEXT NOT NULL DEFAULT '[]',
     active_scan_authorized INTEGER NOT NULL DEFAULT 0,
-    active_scan_auth_id TEXT NOT NULL DEFAULT ''
+    active_scan_auth_id TEXT NOT NULL DEFAULT '',
+    lat REAL,
+    lon REAL,
+    gps_source TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_estado ON sessions(estado);
 
@@ -148,6 +151,9 @@ def _row_to_session(row: sqlite3.Row) -> Session:
         artifacts=artifacts,
         active_scan_authorized=bool(row["active_scan_authorized"] or 0),
         active_scan_auth_id=row["active_scan_auth_id"] or "",
+        lat=row["lat"] if row["lat"] is not None else None,
+        lon=row["lon"] if row["lon"] is not None else None,
+        gps_source=row["gps_source"] or "",
     )
 
 
@@ -210,6 +216,12 @@ class SQLiteStore(AbstractStore):
             ("active_scan_authorized", "INTEGER NOT NULL DEFAULT 0"),
             ("active_scan_auth_id", "TEXT NOT NULL DEFAULT ''"),
         ):
+            if column not in sessions_cols:
+                self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
+        # G4.2: las sesiones de una BD anterior no tienen posicion; sin el ALTER,
+        # `save_session` fallaria con 'no column'. lat/lon son NULLables por diseño
+        # (una sesion sin GPS es legitima, no un error).
+        for column, ddl in (("lat", "REAL"), ("lon", "REAL"), ("gps_source", "TEXT NOT NULL DEFAULT ''")):
             if column not in sessions_cols:
                 self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
 
@@ -455,8 +467,9 @@ class SQLiteStore(AbstractStore):
             """
             INSERT INTO sessions (id, nombre, cliente, operador, lugar, alcance, dispositivo,
                                   source, inicio, fin, estado, version_app, artifacts,
-                                  active_scan_authorized, active_scan_auth_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  active_scan_authorized, active_scan_auth_id,
+                                  lat, lon, gps_source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 nombre = excluded.nombre,
                 cliente = excluded.cliente,
@@ -471,7 +484,10 @@ class SQLiteStore(AbstractStore):
                 version_app = excluded.version_app,
                 artifacts = excluded.artifacts,
                 active_scan_authorized = excluded.active_scan_authorized,
-                active_scan_auth_id = excluded.active_scan_auth_id
+                active_scan_auth_id = excluded.active_scan_auth_id,
+                lat = excluded.lat,
+                lon = excluded.lon,
+                gps_source = excluded.gps_source
             """,
             (
                 session.id,
@@ -489,6 +505,9 @@ class SQLiteStore(AbstractStore):
                 json.dumps([asdict(a) for a in session.artifacts], ensure_ascii=False),
                 int(session.active_scan_authorized),
                 session.active_scan_auth_id,
+                session.lat,
+                session.lon,
+                session.gps_source,
             ),
         )
 

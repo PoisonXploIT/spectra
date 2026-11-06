@@ -51,6 +51,30 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   metodo, y adaptan la limitación (si hay autorización, remite a ella; si no, avisa de que no la
   hay). No se ejecuta ninguna prueba activa: solo se registra la declaración. Comprobación:
   `tests/test_session_active_auth.py` (17 tests, incluidos demo CLI con y sin flag y BD antigua).
+- **Posicion GPS opcional y export GeoJSON/KML (G4.2, 2026-11-06)**: `Session` gana
+  `lat: float | None`, `lon: float | None` y `gps_source: str`, validadas con
+  `models.validate_coordinates` (rango WGS84; el par debe venir junto; `0.0` es una
+  coordenada real, no un hueco). SQLite añade `lat REAL`, `lon REAL` y `gps_source TEXT`
+  con `ALTER` para BD anteriores. Nuevo modulo `src/m5wireless/location.py`: prioridad
+  `--lat/--lon` > `M5W_LAT`/`M5W_LON` > GPS serie NMEA (pyserial, sentencias GGA/GLL/RMI)
+  > API de localizacion de Windows (pywinrt, best effort); si nada funciona, la sesion
+  queda sin coordenadas y se avisa (no se inventa un 0,0). CLI: `--lat`, `--lon`,
+  `--gps/--no-gps`, `--gps-port`, `--gps-baudrate`, `--gps-source` en `run`, `session`,
+  `report`, `close` y `demo`; `m5wireless export --session <id> --fmt geojson|kml
+  [--output ficha]`. Nuevos `export/geojson.py` (FeatureCollection WGS84, orden `[lon, lat]`,
+  `geometry: null` y `positioned: false` sin coordenadas, auto-validacion
+  `validate_geojson`) y `export/kml.py` (KML 2.2 con `<Placemark>` por BSSID, SSID escapado,
+  sin `<Point>` si no hay posicion) con `placemark_count`. Endpoints
+  `GET /api/sessions/{id}/geojson` (`application/geo+json`) y
+  `GET /api/sessions/{id}/kml` (`application/vnd.google-earth.kml+xml`). La coordenada es la
+  de la sesion (el punto de escaneo), no la de cada router: se dice en `position_note`.
+  Comprobacion: `m5wireless demo --lat 40.4 --lon -3.7` deja `session.json` con lat/lon; el
+  export geojson devuelve 6 features validos y el kml 6 placemarks parseables.
+  `tests/test_location.py` (23 tests: NMEA real, puerto inexistente, prioridad de fuentes)
+  y `tests/test_export_geo.py` (26 tests: geometria, escape XML, CLI y endpoints). Suite:
+  695 passed, 2 skipped; ruff y `mypy --strict` limpios. No se probó con hardware GPS real
+  (no hay receptor NMEA en esta maquina): la via Windows requiere `pywinrt`, que no es
+  dependencia del paquete.
 - **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`
   (`src/m5wireless/source/pcap_live_source.py`) que captura 802.11 en vivo con Scapy
   (extra opcional `[pcap-live]`, npcap en Windows) y extrae solo **beacon** y

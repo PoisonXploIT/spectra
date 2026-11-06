@@ -99,6 +99,9 @@ def create_session(
     session_id: str | None = None,
     active_scan_authorized: bool = False,
     active_scan_auth_id: str = "",
+    lat: float | None = None,
+    lon: float | None = None,
+    gps_source: str = "",
 ) -> Session:
     """Crear una sesion abierta: fila en el store + `session.json` en disco.
 
@@ -123,6 +126,9 @@ def create_session(
         version_app=version_app or __version__,
         active_scan_authorized=active_scan_authorized,
         active_scan_auth_id=active_scan_auth_id,
+        lat=lat,
+        lon=lon,
+        gps_source=gps_source,
     )
     store.save_session(session)
     directory = session_dir(root, session.id)
@@ -168,6 +174,9 @@ def close_session(
         artifacts=artifacts,
         active_scan_authorized=session.active_scan_authorized,
         active_scan_auth_id=session.active_scan_auth_id,
+        lat=session.lat,
+        lon=session.lon,
+        gps_source=session.gps_source,
     )
     store.save_session(closed)
     for finding in findings:
@@ -199,6 +208,9 @@ def get_live_session(
     version_app: str = "",
     active_scan_authorized: bool = False,
     active_scan_auth_id: str = "",
+    lat: float | None = None,
+    lon: float | None = None,
+    gps_source: str = "",
 ) -> Session:
     """Sesion viva implicita: la que usa quien no crea una explicita.
 
@@ -227,6 +239,9 @@ def get_live_session(
             artifacts=existing.artifacts,
             active_scan_authorized=active_scan_authorized or existing.active_scan_authorized,
             active_scan_auth_id=active_scan_auth_id or existing.active_scan_auth_id,
+            lat=lat if lat is not None else existing.lat,
+            lon=lon if lon is not None else existing.lon,
+            gps_source=gps_source or existing.gps_source,
         )
         store.save_session(merged)
         write_json_atomic(session_dir(root, merged.id) / "session.json", _session_payload(merged))
@@ -240,6 +255,9 @@ def get_live_session(
         session_id=session_id,
         active_scan_authorized=active_scan_authorized,
         active_scan_auth_id=active_scan_auth_id,
+        lat=lat,
+        lon=lon,
+        gps_source=gps_source,
     )
 
 
@@ -260,6 +278,9 @@ def _session_payload(session: Session) -> dict[str, Any]:
         "artifacts": [asdict(a) for a in session.artifacts],
         "active_scan_authorized": session.active_scan_authorized,
         "active_scan_auth_id": session.active_scan_auth_id,
+        "lat": session.lat,
+        "lon": session.lon,
+        "gps_source": session.gps_source,
     }
 
 

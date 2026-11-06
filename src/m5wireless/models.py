@@ -150,6 +150,26 @@ def _require_aware(dt: datetime, field_name: str) -> None:
         raise ValueError(f"{field_name} debe ser un datetime aware (UTC): {dt!r}")
 
 
+def validate_coordinates(lat: float | None, lon: float | None) -> None:
+    """Validar un par de coordenadas WGS84.
+
+    Regla dura: la coordenada es opcional, pero una coordenada `0.0` es una
+    coordenada (el golfo de Guinea, 'Null Island'), no un hueco: no se confunde
+    'no medida' con 'medida en el cero'. `lat` y `lon` deben venir juntas: una
+    posicion no existe con una sola de las dos.
+    """
+    if lat is None and lon is None:
+        return
+    if lat is None or lon is None:
+        raise ValueError("lat y lon deben venir juntas: falta una coordenada")
+    if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+        raise TypeError(f"lat/lon deben ser numericos: {lat!r}, {lon!r}")
+    if not (-90.0 <= float(lat) <= 90.0):
+        raise ValueError(f"lat fuera de rango [-90, 90]: {lat!r}")
+    if not (-180.0 <= float(lon) <= 180.0):
+        raise ValueError(f"lon fuera de rango [-180, 180]: {lon!r}")
+
+
 def make_session_id(nombre: str, inicio: datetime) -> str:
     """Slug de sesion: `YYYYMMDD-lugar` a partir del nombre y la fecha.
 
@@ -192,6 +212,13 @@ class Session:
     # pero sin respaldo localizable, y el informe lo dice tal cual.
     active_scan_authorized: bool = False
     active_scan_auth_id: str = ""
+    # Posicion de la evaluacion (G4.2). Son opcionales: una sesion puede cerrarse
+    # sin coordenadas y el export geo/kml lo dice explícitamente en lugar de
+    # inventar un punto. `gps_source` documenta de donde viene el dato
+    # (manual, nmea, windows, environment) para que la evidencia sea auditable.
+    lat: float | None = None
+    lon: float | None = None
+    gps_source: str = ""
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -215,6 +242,7 @@ class Session:
             raise TypeError(
                 f"active_scan_auth_id debe ser una cadena: {self.active_scan_auth_id!r}"
             )
+        validate_coordinates(self.lat, self.lon)
 
     def active_scan_status(self) -> str:
         """Estado de la autorizacion de pruebas activas, para el informe.
