@@ -6,7 +6,9 @@ tras overflow de contexto, sin necesidad de compactar.
 
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
 G3.3, G4.2, G4.3, G5.1 (documentacion de SIEM, MCP y wardriving), G5.2 (tests e2e de
-integraciones) y G5.3 (bump a 4.1.0 y guia de release, sin tag ni publicacion) cerradas
+integraciones), G5.3 (bump a 4.1.0 y guia de release, sin tag ni publicacion), H1.1-H1.3,
+H2.1 y H2.2 (modo monitor: seccion nueva en `docs/pcap-live.md`, bloqueada por hardware y
+con tres defectos corregidos en `pcap-live`) cerradas
 (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
@@ -257,6 +259,28 @@ honestidad de `explain_requirements`, deteccion de npcap con fake scapy y su cas
 defensivo). Suite del 2026-11-06: **759 passed, 3 skipped** (762 total; el skipped nuevo
 es el test de "sin scapy", que salta porque scapy ya esta instalado); `ruff check src
 tests` All checks passed; `mypy --strict src/m5wireless` sin issues (80 ficheros).
+H2.2 cerrada con BLOQUEO de hardware (2026-11-06, modo monitor): SO Windows 11 Education
+build 26300; la unica tarjeta USB WiFi pinchada es una **VIA USB2.0 WLAN**
+(`USB\VID_040D&PID_3801\12345`) **sin driver** y en `Status = Error`, y no aparece en
+`Get-NetAdapter` ni en `netsh wlan show interfaces`; el Wi-Fi utilisable es el interno
+Realtek 8852CE WiFi 6E PCI-E (oem48.inf 6001.16.172.0), que no admite monitor en Windows.
+npcap instalado y en ejecucion; scapy 2.8.0. Prueba real de 15 s sobre
+`\Device\NPF_{5E5577BF-...}`: **598 paquetes, 0 con capa Dot11**, linktype 2048 (Ethernet):
+npcap no entrega frames 802.11 crudos. WSL no instalado, asi que la via Linux
+(`iw <iface> set type monitor`) queda documentada pero **no ejecutada**. Nuevas secciones
+`## Modo monitor` (Windows probado, Linux referencial, `### BLOQUEADO`) en
+`docs/pcap-live.md`. Tres defectos corregidos con evidencia: (1) `cli_keys` de
+`_resolve_run_config` no aplicaba `--interface`, `--pcap-batch`, `--pcap-duration` ni
+`--pcap-max-frames` (la CLI decia "necesita --interface" aunque se pasara); (2)
+`scapy.sniff(interface=...)` peta con `TypeError: L2pcapListenSocket.__init__() got an
+unexpected keyword argument 'interface'` en Scapy 2.8.0, corregido a `iface=`; (3) los
+paquetes Ethernet de npcap se leian como subtipo 5 y fabricaban `probe response` falsos
+(70 registros en 12 s): ahora `_looks_like_80211()` los descarta, `status()` informa de
+`non_dot11_frames` y la linea de cierre avisa que el adaptador no esta en modo monitor;
+`artifact_name()` sanea el GUID (el pcap caia en carpetas anidadas). Tests: 4 nuevos en
+`tests/test_pcap_live_source.py` (flags de CLI, firma de `sniff`, filtro Ethernet y
+nombre del artifact). Suite del cierre: **765 passed, 3 skipped**; `ruff check src tests`
+All checks passed; `mypy --strict src/m5wireless` sin issues (80 ficheros).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import logging
+import re
 import sys
 import threading
 from collections.abc import Callable
@@ -59,6 +60,18 @@ _SUBTYPE_NAMES = {8: "beacon", 5: "probe-response"}
 DEFAULT_BATCH_TIMEOUT = 2.0
 
 Sniffer = Callable[[str, float, int], list[Any]]
+
+
+def artifact_name(interface: str) -> str:
+    """Nombre de fichero seguro para el pcap acumulado.
+
+    Las interfaces npcap de Windows llevan backslashes (`\\Device\\NPF_{GUID}`)
+    que `Path` interpreta como separadores: sin sanitizar, el artifact cae en
+    carpetas anidadas y el pcap nunca aparece (detectado el 2026-11-06, H2.2).
+    """
+    slug = re.sub(r"[^0-9A-Za-z._-]+", "_", str(interface)).strip("_")
+    slug = re.sub(r"_+", "_", slug)
+    return slug or "interfaz"
 
 
 class PcapLiveError(RuntimeError):
@@ -184,8 +197,10 @@ def _scapy_sniff(interface: str, timeout: float, count: int) -> list[Any]:
     """Abrir la interfaz con Scapy y devolver los frames de ese lote."""
     scapy = _load_scapy()
     try:
-        packets = scapy.sniff(interface=interface, timeout=timeout, count=count)
-    except (OSError, PermissionError, ValueError) as exc:
+        # Scapy llama al parámetro `iface`, no `interface`: con Scapy 2.8.0 el
+        # nombre equivocado peta con TypeError (detectado el 2026-11-06 en H2.2).
+        packets = scapy.sniff(iface=interface, timeout=timeout, count=count)
+    except (OSError, PermissionError, ValueError, TypeError) as exc:
         raise PcapLiveError(
             f"no se pudo abrir la interfaz {interface!r}: {exc}. "
             "Comprueba que existe (m5wireless pcap-interfaces), que esta en modo "
@@ -201,6 +216,31 @@ def _raw_frame(packet: Any) -> bytes:
         return bytes(packet)
     except (TypeError, ValueError):  # paquete exotico o corrupto
         return b""
+
+
+def _looks_like_80211(packet: Any) -> bool:
+    """Descartar lo que llega encapsulado en Ethernet: no es un frame 802.11.
+
+    En Windows npcap abre la interfaz WiFi como Ethernet (DLT_EN10MB): los
+    paquetes vienen con capa Ether/IP y el primer byte del frame Ethernet
+    (`0x50`, la MAC destino) se leeria como subtipo 5, un falso 'probe response'.
+    Comprobado el 2026-11-06 (H2.2) con la Realtek 8852CE interna: 70 registros
+    falsos en 12 s de captura. Sin modo monitor real no hay frames 802.11 que
+    procesar, asi que se descartan y se cuentan.
+    """
+    getlayer = getattr(packet, "getlayer", None)
+    if getlayer is None:
+        return True  # sniffer inyectado con frames crudos (tests)
+    try:
+        scapy = _load_scapy()
+    except PcapLiveError:
+        return True
+    try:
+        if getlayer(scapy.Dot11) is not None:
+            return True
+        return getlayer(scapy.Ether) is None
+    except (AttributeError, TypeError):  # Scapy raro: no se descarta nada
+        return True
 
 
 def _packet_rssi(packet: Any) -> int | None:
@@ -258,6 +298,7 @@ class PcapLiveSource(AbstractSource):
         self._management_frames = 0
         self._beacons = 0
         self._probe_responses = 0
+        self._non_dot11_frames = 0
         self._bssids: set[str] = set()
         self._pcap_chunks: list[bytes] = [pcap_stream_header()]
         self._started_at: datetime | None = None
@@ -271,6 +312,7 @@ class PcapLiveSource(AbstractSource):
             "management_frames": self._management_frames,
             "beacons": self._beacons,
             "probe_responses": self._probe_responses,
+            "non_dot11_frames": self._non_dot11_frames,
             "networks": len(self._bssids),
             "batch_timeout": self._batch_timeout,
             "max_seconds": self._max_seconds,
@@ -352,6 +394,9 @@ class PcapLiveSource(AbstractSource):
                     if not self._running:
                         break
                     self._frames += 1
+                    if not _looks_like_80211(packet):
+                        self._non_dot11_frames += 1
+                        continue
                     # Scapy puede entregar el frame con cabecera radiotap
                     # (linktype 127); se quita antes de mirar el subtipo.
                     frame = strip_radiotap(_raw_frame(packet))
@@ -404,4 +449,13 @@ class PcapLiveSource(AbstractSource):
                 f"({self._beacons} beacon, {self._probe_responses} probe response), "
                 f"{len(self._bssids)} redes distintas ({self._interface})",
             )
+            if self._non_dot11_frames:
+                loop.call_soon_threadsafe(
+                    queue.put_nowait,
+                    f"[pcap-live] aviso: {self._non_dot11_frames} paquetes recibidos no son "
+                    f"frames 802.11 (la interfaz {self._interface} entrega trafico "
+                    "encapsulado en Ethernet): el adaptador no esta en modo monitor. "
+                    "En Linux: sudo iw <iface> set type monitor. En Windows hace falta "
+                    "un adaptador USB con driver que soporte monitor (Alfa, RTL8811AU/AW).",
+                )
             loop.call_soon_threadsafe(queue.put_nowait, _SENTINEL)

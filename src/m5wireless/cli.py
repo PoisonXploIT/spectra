@@ -252,6 +252,10 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
         "wifi_interval",
         "wifi_interface",
         "wifi_ttl_sec",
+        "pcap_interface",
+        "pcap_batch_timeout",
+        "pcap_duration",
+        "pcap_max_frames",
     )
     for key in cli_keys:
         value = getattr(args, key)
@@ -1296,6 +1300,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         from .source.bruce_source import artifacts_dir as _ensure_dir
         from .source.pcap_live_source import (
             PcapLiveSource,
+            artifact_name,
             availability,
             explain_requirements,
         )
@@ -1314,7 +1319,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             return 2
         raw_artifacts = getattr(args, "artifacts_dir", None)
         out_dir = _ensure_dir(raw_artifacts) if raw_artifacts else None
-        artifact = (out_dir / f"pcap_live_{interface}.pcap") if out_dir else None
+        artifact = (out_dir / f"pcap_live_{artifact_name(interface)}.pcap") if out_dir else None
         batch = float(cfg["pcap_batch_timeout"] or DEFAULT_PCAP_BATCH_TIMEOUT)
         source = PcapLiveSource(
             interface=str(interface),

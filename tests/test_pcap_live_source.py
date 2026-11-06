@@ -22,6 +22,8 @@ from m5wireless.source.pcap_live_source import (
     PcapLiveError,
     PcapLiveSource,
     _npcap_detected,
+    _scapy_sniff,
+    artifact_name,
     availability,
     explain_requirements,
     list_interfaces,
@@ -389,3 +391,109 @@ def test_npcap_detected_is_defensive():
     from types import SimpleNamespace
 
     assert _npcap_detected(SimpleNamespace()) is None
+
+
+# ---- H2.2: flags de la CLI y firma real de scapy.sniff (2026-11-06) ----
+
+
+def test_cli_pcap_flags_reach_run_config():
+    """`--interface`, `--pcap-batch`, `--pcap-duration` y `--pcap-max-frames` deben
+    llegar a la config de `run`. Bug detectado el 2026-11-06: `cli_keys` no
+    incluia las claves pcap y la CLI respondia 'necesita --interface'."""
+    args = cli.build_parser().parse_args(
+        [
+            "run",
+            "--source",
+            "pcap-live",
+            "--interface",
+            "\\Device\\NPF_{5E5577BF-F47C-4D66-8D0D-AF37DE0FE70C}",
+            "--pcap-batch",
+            "3",
+            "--pcap-duration",
+            "20",
+            "--pcap-max-frames",
+            "150",
+        ]
+    )
+    cfg = cli._resolve_run_config(args)
+    assert cfg["pcap_interface"] == r"\Device\NPF_{5E5577BF-F47C-4D66-8D0D-AF37DE0FE70C}"
+    assert cfg["pcap_batch_timeout"] == 3.0
+    assert cfg["pcap_duration"] == 20.0
+    assert cfg["pcap_max_frames"] == 150
+
+
+def test_scapy_sniff_uses_iface_kwarg(monkeypatch):
+    """Scapy llama al argumento `iface`; con `interface` peta TypeError (Scapy 2.8.0).
+
+    Se comprueba con un Scapy falso que registra los argumentos recibidos.
+    """
+    from m5wireless.source import pcap_live_source
+
+    captured: dict[str, object] = {}
+
+    class FakeScapy:
+        def sniff(self, **kwargs):
+            captured.update(kwargs)
+            return [b"frame1", b"frame2"]
+
+    monkeypatch.setattr(pcap_live_source, "_load_scapy", lambda: FakeScapy())
+    packets = _scapy_sniff("Wi-Fi USB", 2.0, 10)
+    assert len(packets) == 2
+    assert captured["iface"] == "Wi-Fi USB"
+    assert "interface" not in captured
+
+
+def test_scapy_sniff_bad_signature_raises_instructive_error(monkeypatch):
+    """Un Scapy que no acepta el argumento se traduce en PcapLiveError, no en TypeError."""
+    from m5wireless.source import pcap_live_source
+
+    class FakeScapyOld:  # firma al estilo de la correccion antigua
+        def sniff(self, interface=None, timeout=None, count=None):
+            raise TypeError("L2pcapListenSocket.__init__() got an unexpected keyword argument 'iface'")
+
+    monkeypatch.setattr(pcap_live_source, "_load_scapy", lambda: FakeScapyOld())
+    with pytest.raises(PcapLiveError) as exc:
+        _scapy_sniff("Wi-Fi USB", 2.0, 10)
+    assert "interfaz" in str(exc.value).lower()
+    assert "modo monitor" in str(exc.value).lower()
+
+
+def test_artifact_name_sanitizes_npcap_guid():
+    """El GUID npcap con backslashes no puede convertirse en una ruta anidada.
+
+    Bug detectado el 2026-11-06 (H2.2): la ruta del artifact acababa
+    anidando carpetas (`pcap_live_` + Device + NPF...) y el pcap no aparecia."""
+    name = artifact_name(r"\Device\NPF_{5E5577BF-F47C-4D66-8D0D-AF37DE0FE70C}")
+    assert "\\" not in name and "/" not in name
+    assert name == "Device_NPF_5E5577BF-F47C-4D66-8D0D-AF37DE0FE70C"
+    assert artifact_name("Wi-Fi USB") == "Wi-Fi_USB"
+    assert artifact_name("") == "interfaz"
+
+
+def test_ethernet_frames_are_not_80211():
+    """Un paquete Ether/IP de Scapy no es un frame 802.11 (H2.2, 2026-11-06).
+
+    Sin esta comprobacion, el primer byte de la MAC destino (`0x50`) se leia
+    como subtipo 5 y la fuente fabricaba 'probe responses'."""
+    scapy = pytest.importorskip("scapy.all")
+    from m5wireless.source.pcap_live_source import _looks_like_80211
+
+    assert _looks_like_80211(scapy.Ether(dst="12:34:56:78:9a:bd", src="12:34:56:78:9a:bc")) is False
+    assert _looks_like_80211(b"\x50\x00\x00\x00") is True  # sniffer inyectado, frame crudo
+    assert _looks_like_80211(scapy.Dot11(subtype=8)) is True
+
+
+def test_capture_warns_when_the_interface_has_no_monitor_mode():
+    """Si la interfaz entrega Ethernet, la fuente lo dice en lugar de inventar redes."""
+    scapy = pytest.importorskip("scapy.all")
+    packets = [
+        scapy.Ether(dst="12:34:56:78:9a:bd", src="12:34:56:78:9a:bc") for _ in range(3)
+    ]
+    source = PcapLiveSource(interface="Wi-Fi", sniffer=lambda *args: packets, max_frames=3)
+    lines = run_source(source)
+    status = source.status()
+    assert status["frames"] == 3
+    assert status["management_frames"] == 0
+    assert status["non_dot11_frames"] == 3
+    assert status["networks"] == 0
+    assert any("no esta en modo monitor" in line for line in lines)

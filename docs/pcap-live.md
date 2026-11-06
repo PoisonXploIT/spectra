@@ -50,15 +50,101 @@ Paso a paso, comprobado en esta maquina el 2026-11-06:
    Bluetooth). El nombre util es el GUID de npcap, no "Wi-Fi": para elegir la tarjeta hay
    que cruzar el GUID con `Get-NetAdapter` (`InterfaceGuid`).
 
-5. **Bloqueo documentado (2026-11-06, verificado con `Get-NetAdapter`)**: no hay ninguna
-   tarjeta WiFi USB pinchada en esta maquina. Los adaptadores son Realtek 8852CE WiFi 6E
+5. **Bloqueo documentado (2026-11-06, verificado con `Get-NetAdapter`)**: el unico adaptador
+   WiFi util es el interno. Corrección (2026-11-06, H2.2): si existe un dongle USB pinchado
+   (VIA USB2.0 WLAN, `USB\VID_040D&PID_3801`) pero esta **sin driver** y en estado `Error`,
+   y no aparece como interfaz de red. Los adaptadores funcionales son Realtek 8852CE WiFi 6E
    PCI-E NIC (Wi-Fi interno), Realtek PCIe Ethernet, Npcap Loopback, dos VMware, Tailscale
    y Bluetooth PAN. El comando lista interfaces (criterio 1 de la tarea: al menos una
    interfaz), pero no se puede validar la captura real contra una USB en modo monitor
    hasta que se conecte un adaptador externo con soporte de monitor (Alfa AW/AC,
-   RTL8811AU/AW, RT2500...). Ver H2.2 en `SEGUIMIENTO.md`.
+   RTL8811AU/AW, RT2500...). Ver H2.2 en la seccion **Modo monitor** y en `SEGUIMIENTO.md`.
+
+## Modo monitor
+
+Probado en esta maquina el 2026-11-06 (tarea H2.2). Objetivo del modo monitor: que la
+interfaz entregue los frames 802.11 crudos (beacon y probe response) en lugar del trafico
+ya encapsulado. Si no se activa, `pcap-live` solo ve Ethernet y no hay redes que parsear.
+
+### SO y hardware detectados (evidencia, no suposicion)
+
+| Dato | Valor | Comando que lo da |
+|---|---|---|
+| SO | Windows 11 Education, build 26300 (10.0.26300) | `Get-ComputerInfo` |
+| Wi-Fi interno | Realtek 8852CE WiFi 6E PCI-E NIC, driver `oem48.inf` v6001.16.172.0 | `Get-NetAdapter -Physical`, `pnputil /enum-devices /class Net`, `netsh wlan show drivers` |
+| Tarjeta USB pinchada | **VIA USB2.0 WLAN**, instancia `USB\VID_040D&PID_3801\12345` | `Get-CimInstance Win32_PnPEntity` |
+| Estado de esa tarjeta | `Status = Error`, **sin driver** (DriverName e InfPath vacios en `Win32_PnPSignedDriver`) | `Get-CimInstance Win32_PnPSignedDriver` |
+| npcap | Instalado (`C:\Program Files\Npcap`: npcap.sys, npcap.cat, NPFInstall.exe) y servicio `npcap` en ejecucion | `Get-Service npcap`, `dir 'C:\Program Files\Npcap'` |
+| Scapy | 2.8.0 en el venv del repo | `python -c "import scapy; print(scapy.__version__)"` |
+| Linux | **No hay**: WSL no instalado (`wsl --status` -> "El Subsistema de Windows para Linux no esta instalado") | `wsl --list` |
+
+La tarjeta USB **no aparece** como interfaz de red: `Get-NetAdapter` y `netsh wlan show
+interfaces` listan una sola interfaz WiFi (la interna Realtek). Es decir, el dongle esta
+conectado fisicamente pero el sistema no tiene driver para el chipset, con lo que no se
+puede poner en modo monitor ni abrir con npcap.
+
+### Windows (metodo probado) y resultado real
+
+```powershell
+# 1. npcap instalado y servicio activo (esta maquina lo cumple)
+Get-Service npcap
+# 2. ver las interfaces que Scapy puede abrir
+m5wireless pcap-interfaces          # sale 0, 10 interfaces \Device\NPF_...
+# 3. cruzar el GUID con el adaptador real
+Get-NetAdapter | Select Name, InterfaceGuid
+# 4. capturar 15 s en la interfaz WiFi
+m5wireless run --source pcap-live --interface "\Device\NPF_{5E5577BF-F47C-4D66-8D0D-AF37DE0FE70C}" --pcap-duration 15 --artifacts-dir data/artifacts
+```
+
+Resultado medido el 2026-11-06 con la Realtek interna:
+
+- `sniff` abre la interfaz y devuelve **598 paquetes en 15 s**, pero **0 llevan capa Dot11**.
+- El linktype de la captura es **2048 (DLT_EN10MB, Ethernet)**, no 105 (802.11) ni 127 (Radiotap).
+- Los 70 primeros registros del pcap acumulado empiezan por `12 34 56 78 9a bd 12 34 56 78 9a bc 08 00`: MAC propia, MAC del router y ethertype IPv4. Trafico de red normal, no frames de gestion WiFi.
+
+Conclusión: **npcap no proporciona modo monitor 802.11 en Windows**. Abre la interfaz WiFi
+como si fuera Ethernet, solo ve el trafico dirigido a la propia MAC y nunca los beacons de
+otros AP. Sin una segunda tarjeta con driver que soporte monitor, `--source pcap-live` en
+Windows no puede usarse para capturar redes cercanas.
+
+### Linux (metodo documentado, NO ejecutado aqui)
+
+No hay Linux ni WSL en esta maquina, así que estos comandos **no se han probado en esta
+tarjeta**; se mantienen como referencia para cuando haya un equipo con `RTL8811AU`,
+`RTL8812AU`, `RT2500` o similar:
+
+```bash
+sudo iw <iface> set type monitor      # o: sudo iwconfig <iface> mode monitor
+sudo ip link set <iface> up
+iw <iface>                            # confirma: Mode: monitor
+pip install scapy                     # usa libpcap, no npcap
+m5wireless run --source pcap-live --interface wlan0
+```
+
+Si el driver no acepta monitor, `iw` responde `Error: Could not set interface ... mode: Operation not permitted` o `Invalid argument`; en ese caso no hay forma de monitorizar y la fuente informa de `0 frames de gestion`.
+
+### Lo que hace la app cuando no hay monitor (comportamiento real)
+
+Corregido el 2026-11-06 tras la prueba: sin modo monitor la interfaz entrega Ethernet y el
+primer byte de la MAC destino (`0x50`) se interpretaba como subtipo 5, fabricando `probe
+response` falsos. Ahora:
+
+- `_looks_like_80211()` descarta los paquetes con capa `Ether` que no tengan capa `Dot11`.
+- `status()` añade `non_dot11_frames` (paquetes recibidos que no son 802.11).
+- Al cerrar la captura, si `non_dot11_frames > 0` la fuente avisa: `aviso: N paquetes recibidos no son frames 802.11 ... el adaptador no esta en modo monitor`.
+- El artifact se escribe con nombre saneado (`pcap_live_Device_NPF_5E5577BF-...pcap`): el GUID con backslashes creaba carpetas anidadas y el pcap no aparecia.
+
+### BLOQUEADO
+
+H2.2 queda **BLOQUEADA para la validacion en hardware**: no se puede activar el modo monitor
+porque (a) la unica tarjeta USB WiFi pinchada (VIA USB2.0 WLAN, `USB\VID_040D&PID_3801`) esta
+sin driver y en estado `Error`, y (b) el Wi-Fi interno Realtek 8852CE no admite monitor bajo
+Windows/npcap. No es un problema de permisos: npcap esta instalado y el sniff abre la
+interfaz. Para desbloquear hace falta un adaptador USB con driver de monitor
+(RTL8811AU/RTL8812AU/RT2500) y, para la via Linux, instalar WSL o usar un equipo Linux.
 
 ## Requisitos
+
 
 - **Scapy** (extra opcional): `pip install "m5wireless[pcap-live]"` o `pip install scapy`.
   Sin Scapy la app sigue funcionando con `--source wlan` (netsh) o importando pcaps.
