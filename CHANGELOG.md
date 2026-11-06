@@ -30,6 +30,16 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   informe md/html. Sesion cerrada: **409**. Comprobacion:
   `tests/test_web_import_pcap.py` (13 tests, pcap sintetico construido en el test) y smoke en
   vivo en 8093 (200, 2 eventos, 3 -> 4 redes, `WIFI-OPEN` disparado; 409 tras cerrar).
+- **Estabilización de la fuente `wlan` ante fluctuación de BSSID (G3.2, 2026-11-06)**:
+  `WlanSource` guarda un baseline en memoria de los BSSID vistos (`baseline_bssids()`,
+  `visible_bssids()`) y la línea de cierre informa del baseline y del TTL. El store
+  nunca elimina una red por no aparecer en un escaneo: `AbstractStore` añade
+  `ttl_sec()`, `is_stale()`, `get_active_networks()` y `get_stale_networks()` basadas en
+  `last_seen`. TTL configurable con `M5W_WLAN_TTL_SEC` (defecto 300 s), `--wifi-ttl` en
+  `run` y `--ttl` en `wifi`. Comprobación: `tests/test_wlan_ttl.py` (5 tests: 2 BSSID ->
+  1 BSSID -> 0 BSSID; con el TTL defecto ambas siguen presentes tras el segundo escaneo
+  y la que no reaparece queda marcada como antigua sin borrarse) y
+  `python -m m5wireless.cli wifi` sigue saliendo 0.
 - **Fuente `wlan` (antena WiFi del propio PC, 2026-11-04)**: `WlanSource` sondea
   `netsh wlan show networks mode=bssid` en un hilo con reintentos y backoff; parser
   `wlan_scan` (stateful, etiquetas en español e inglés) extrae SSID, BSSID, canal, banda,

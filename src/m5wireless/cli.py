@@ -147,6 +147,9 @@ DEFAULTS: dict[str, Any] = {
     # Fuente wlan: la antena WiFi del propio PC (netsh), sin hardware externo.
     "wifi_interval": 5.0,
     "wifi_interface": None,
+    # G3.2: segundos que una red sigue considerandose 'visible' sin reaparecer.
+    # None = defecto 300 (M5W_WLAN_TTL_SEC). Las redes nunca se borran.
+    "wifi_ttl_sec": None,
 }
 
 _ENV_MAP: dict[str, str] = {
@@ -163,6 +166,7 @@ _ENV_MAP: dict[str, str] = {
     "sdcard_dir": "M5W_SDCARD_DIR",
     "wifi_interval": "M5W_WIFI_INTERVAL",
     "wifi_interface": "M5W_WIFI_INTERFACE",
+    "wifi_ttl_sec": "M5W_WLAN_TTL_SEC",
     "splunk_url": "M5W_SPLUNK_HEC_URL",
     "splunk_token": "M5W_SPLUNK_HEC_TOKEN",
     "splunk_verify_ssl": "M5W_SPLUNK_VERIFY_SSL",
@@ -231,6 +235,7 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
         "sdcard_dir",
         "wifi_interval",
         "wifi_interface",
+        "wifi_ttl_sec",
     )
     for key in cli_keys:
         value = getattr(args, key)
@@ -250,6 +255,15 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
     config["baudrate"] = int(config["baudrate"])
     config["web_port"] = int(config["web_port"])
     config["wifi_interval"] = float(config["wifi_interval"])
+    ttl_raw = config["wifi_ttl_sec"]
+    if ttl_raw is None or ttl_raw == "":
+        config["wifi_ttl_sec"] = None
+    else:
+        try:
+            config["wifi_ttl_sec"] = int(float(ttl_raw))
+        except (TypeError, ValueError):
+            print("aviso: M5W_WLAN_TTL_SEC no es un numero; se usa el defecto 300", file=sys.stderr)
+            config["wifi_ttl_sec"] = None
     verify = config["splunk_verify_ssl"]
     if isinstance(verify, str):
         config["splunk_verify_ssl"] = verify.strip().lower() in ("1", "true", "yes", "on")
@@ -828,7 +842,11 @@ def _cmd_wifi(args: argparse.Namespace) -> int:
     from .parser.wlan_scan import WlanScanParser
     from .source.wlan_source import WlanSource
 
-    source = WlanSource(interval=args.interval, interface=args.interface)
+    source = WlanSource(
+        interval=args.interval,
+        interface=args.interface,
+        ttl_sec=getattr(args, "ttl_sec", None),
+    )
     try:
         output = source.scan_text()
     except (OSError, RuntimeError, ValueError) as exc:
@@ -1123,10 +1141,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
         source = WlanSource(
             interval=float(cfg["wifi_interval"]),
             interface=cfg["wifi_interface"],
+            ttl_sec=cfg["wifi_ttl_sec"],
         )
         print(
             f"m5wireless: antena wifi del PC, escaneo cada {cfg['wifi_interval']}s "
-            f"(interfaz: {cfg['wifi_interface'] or 'todas'})"
+            f"(interfaz: {cfg['wifi_interface'] or 'todas'}, "
+            f"TTL de red {cfg['wifi_ttl_sec'] or 300}s)"
         )
     elif cfg["source"] == "serial":
         from .source.serial_source import list_ports, pick_port
@@ -1297,6 +1317,14 @@ def build_parser() -> argparse.ArgumentParser:
         dest="wifi_interface",
         default=None,
         help="nombre de la interfaz wifi (source=wlan; defecto: todas)",
+    )
+    run_p.add_argument(
+        "--wifi-ttl",
+        dest="wifi_ttl_sec",
+        type=int,
+        default=None,
+        help="segundos que una red sigue considerandose visible sin reaparecer "
+        "(source=wlan; defecto 300, o M5W_WLAN_TTL_SEC). Las redes nunca se borran",
     )
     run_p.add_argument(
         "--artifacts-dir",
@@ -1520,6 +1548,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wifi_p.add_argument("--interface", default=None, help="nombre de la interfaz wifi (defecto: todas)")
     wifi_p.add_argument("--interval", type=float, default=5.0, help="segundos entre escaneos (solo informativo en esta pasada)")
+    wifi_p.add_argument(
+        "--ttl",
+        dest="ttl_sec",
+        type=int,
+        default=None,
+        help="segundos de TTL de visibilidad de una red (defecto 300, o M5W_WLAN_TTL_SEC)",
+    )
     wifi_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
     wifi_p.set_defaults(func=_cmd_wifi)
 

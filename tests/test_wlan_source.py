@@ -128,7 +128,8 @@ def test_fuente_entrega_lineas_y_status():
     lines: list[str] = []
     asyncio.run(source.start(lines.append))
     assert any(line.startswith("SSID 1") for line in lines)
-    assert lines[-1] == "[wlan] fin de escaneo: 2 redes visibles"
+    assert lines[-1].startswith("[wlan] fin de escaneo: 2 redes visibles")
+    assert "baseline" in lines[-1] and "TTL" in lines[-1]
     status = source.status()
     assert status["state"] == "conectado"
     assert status["networks"] == 2

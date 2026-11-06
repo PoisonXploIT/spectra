@@ -20,19 +20,27 @@ Diseño:
   exponencial y deja el estado en `sin_antena`: no derriba la app.
 - `send_line` admite los comandos locales `scan` (escaneo inmediato) y `status`,
   así la consola de la UI sigue siendo útil con esta fuente.
+- **Baseline de BSSIDs (G3.2)**: la fuente guarda en memoria los BSSID vistos y
+  su último instante. netsh fluctúa (un escaneo puede traer menos redes que el
+  anterior), así que una red no se considera desaparecida hasta que pasa el TTL
+  (`M5W_WLAN_TTL_SEC`, defecto 300 s) sin reaparecer. El cierre de escaneo informa
+  del baseline y del TTL para que la consola no interprete una baja puntual como
+  una pérdida de red.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import subprocess
 import threading
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..models import utc_now
+from ..store.base import resolve_wlan_ttl_sec
 from .base import AbstractSource, LineCallback
 
 logger = logging.getLogger(__name__)
@@ -44,6 +52,12 @@ _SENTINEL: object = object()
 NETSH_ARGV: tuple[str, ...] = ("netsh", "wlan", "show", "networks", "mode=bssid")
 
 DEFAULT_INTERVAL = 5.0
+
+# Mismo patron que el parser: permite construir el baseline de BSSIDs vistos sin
+# depender del parser (la fuente observa lineas, no las interpreta).
+_SOURCE_BSSID_RE = re.compile(
+    r"bssid\s*\d*\s*[:=]\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})", re.IGNORECASE
+)
 
 
 def _run_netsh(argv: list[str]) -> str:
@@ -79,6 +93,8 @@ class WlanSource(AbstractSource):
         max_scans: int | None = None,
         base_backoff: float = 1.0,
         max_backoff: float = 30.0,
+        ttl_sec: int | None = None,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._interval = max(1.0, float(interval))
         self._interface = interface
@@ -94,9 +110,17 @@ class WlanSource(AbstractSource):
         self._networks = 0
         self._last_scan: datetime | None = None
         self._scan_requested = threading.Event()
+        # Baseline en memoria (G3.2): BSSID -> ultimo instante visto. Un escaneo
+        # corto no hace desaparecer una red: solo la saca de 'visible' y, si dura
+        # mas de `ttl_sec` sin reaparecer, queda como 'antigua'.
+        self._ttl_sec = resolve_wlan_ttl_sec(ttl_sec)
+        self._clock: Callable[[], datetime] = clock if clock is not None else utc_now
+        self._baseline: dict[str, datetime] = {}
 
     # ---- API publica ----
     def status(self) -> dict[str, object]:
+        now = self._clock()
+        visible = self.visible_bssids(now)
         return {
             "state": self._state,
             "interface": self._interface or "todas",
@@ -104,7 +128,25 @@ class WlanSource(AbstractSource):
             "interval": self._interval,
             "last_scan": self._last_scan.isoformat() if self._last_scan else None,
             "display": "antena wifi del PC",
+            "ttl_sec": self._ttl_sec,
+            "baseline_total": len(self._baseline),
+            "baseline_active": len(visible),
+            "baseline_old": len(self._baseline) - len(visible),
         }
+
+    def ttl_sec(self) -> int:
+        """Segundos de TTL de visibilidad de una red (G3.2)."""
+        return self._ttl_sec
+
+    def baseline_bssids(self) -> list[str]:
+        """Todos los BSSID vistos desde que arranco la fuente (histórico en memoria)."""
+        return sorted(self._baseline)
+
+    def visible_bssids(self, reference: datetime | None = None) -> list[str]:
+        """BSSID del baseline dentro del TTL: redes que no han desaparecido de verdad."""
+        ref = self._clock() if reference is None else reference
+        cutoff = ref - timedelta(seconds=self._ttl_sec)
+        return sorted(bssid for bssid, seen in self._baseline.items() if seen >= cutoff)
 
     def supports_commands(self) -> bool:
         return True
@@ -188,13 +230,19 @@ class WlanSource(AbstractSource):
                 scans += 1
                 lines = [line for line in output.splitlines()]
                 visible = sum(1 for line in lines if line.strip().upper().startswith("SSID"))
+                seen_at = self._clock()
+                seen_bssids = {m.group(1).lower() for line in lines for m in [_SOURCE_BSSID_RE.search(line)] if m}
+                for bssid in seen_bssids:
+                    self._baseline[bssid] = seen_at
                 self._networks = visible
-                self._last_scan = utc_now()
+                self._last_scan = seen_at
                 self._state = "conectado"
                 for line in lines:
                     loop.call_soon_threadsafe(queue.put_nowait, line)
                 loop.call_soon_threadsafe(
-                    queue.put_nowait, f"[wlan] fin de escaneo: {visible} redes visibles"
+                    queue.put_nowait,
+                    f"[wlan] fin de escaneo: {visible} redes visibles "
+                    f"(baseline {len(self._baseline)}, TTL {self._ttl_sec}s)",
                 )
                 if self._max_scans is not None and scans >= self._max_scans:
                     self._completed = True
@@ -221,4 +269,7 @@ class WlanSource(AbstractSource):
         parser y el parser decide el evento; crear aqui un evento romperia la
         separacion fuente/parser.
         """
-        return f"[wlan] {self._networks} redes visibles ({self._state})"
+        return (
+            f"[wlan] {self._networks} redes visibles "
+            f"(baseline {len(self._baseline)}, TTL {self._ttl_sec}s, {self._state})"
+        )

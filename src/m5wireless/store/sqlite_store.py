@@ -40,7 +40,12 @@ from ..models import (
     Session,
     utc_now,
 )
-from .base import AbstractStore, ObservationRow, event_to_observation_row
+from .base import (
+    AbstractStore,
+    ObservationRow,
+    event_to_observation_row,
+    resolve_wlan_ttl_sec,
+)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS networks (
@@ -164,9 +169,15 @@ def _row_to_finding(row: sqlite3.Row) -> Finding:
 
 
 class SQLiteStore(AbstractStore):
-    """Persistencia local en SQLite (stdlib, sin dependencias extra)."""
+    """Persistencia local en SQLite (stdlib, sin dependencias extra).
 
-    def __init__(self, path: str | Path) -> None:
+    `ttl_sec` (defecto `M5W_WLAN_TTL_SEC`, 300 s) define cuando una red pasa a
+    'antigua'. Una red nunca se elimina de `networks` por no aparecer en un
+    escaneo: solo se filtra por `last_seen` al consultar.
+    """
+
+    def __init__(self, path: str | Path, *, ttl_sec: int | None = None) -> None:
+        self._ttl_sec = resolve_wlan_ttl_sec(ttl_sec)
         self._path = str(path)
         # `check_same_thread=False`: FastAPI ejecuta las rutas sincronas en un
         # threadpool, asi que la conexion creada al construir el store se usa

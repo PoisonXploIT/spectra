@@ -19,10 +19,11 @@ sistema, lo que mantiene los tests deterministas.
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..models import (
     Client,
@@ -35,7 +36,39 @@ from ..models import (
     Session,
     SourceType,
     StatusEvent,
+    utc_now,
 )
+
+# ---------------------------------------------------------------------------
+# TTL de visibilidad (G3.2): una red NO se borra por no aparecer en un escaneo.
+# netsh es intermitente (fluctuacion de BSSID, antena, redes ocultas), asi que
+# el store conserva la red y solo la marca como 'stale' (antigua) cuando pasa
+# mas de `M5W_WLAN_TTL_SEC` segundos sin volver a verse. Los escaneos cortos
+# nunca eliminan una red: solo actualizan `last_seen`.
+# ---------------------------------------------------------------------------
+DEFAULT_WLAN_TTL_SEC: int = 300
+ENV_WLAN_TTL: str = "M5W_WLAN_TTL_SEC"
+
+
+def resolve_wlan_ttl_sec(value: int | str | None = None) -> int:
+    """TTL de una red, en segundos: valor explicito > M5W_WLAN_TTL_SEC > 300.
+
+    Un valor no numerable o <= 0 no derriba la app: cae al defecto.
+    """
+    candidates: list[int | str | None] = []
+    if value is not None:
+        candidates.append(value)
+    candidates.append(os.environ.get(ENV_WLAN_TTL))
+    for candidate in candidates:
+        if candidate is None or candidate == "":
+            continue
+        try:
+            seconds = int(float(candidate))
+        except (TypeError, ValueError):
+            continue
+        if seconds > 0:
+            return seconds
+    return DEFAULT_WLAN_TTL_SEC
 
 
 def event_to_observation_row(event: ObservationEvent) -> ObservationRow:
@@ -114,6 +147,36 @@ class AbstractStore(ABC):
     def get_networks(
         self, *, since: datetime | None = None, until: datetime | None = None
     ) -> list[Network]: ...
+
+    # ---- TTL / fluctuacion de escaneos (G3.2) ----
+    def ttl_sec(self) -> int:
+        """Segundos de visibilidad antes de considerar una red 'antigua'."""
+        return getattr(self, "_ttl_sec", DEFAULT_WLAN_TTL_SEC)
+
+    def _ttl_cutoff(self, reference: datetime | None, ttl_sec: int | None) -> datetime:
+        ttl = self.ttl_sec() if ttl_sec is None else int(ttl_sec)
+        ref = utc_now() if reference is None else reference
+        return ref - timedelta(seconds=ttl)
+
+    def is_stale(
+        self, network: Network, *, reference: datetime | None = None, ttl_sec: int | None = None
+    ) -> bool:
+        """True si la red no se ha visto en el ultimo TTL (sigue estando guardada)."""
+        return network.last_seen < self._ttl_cutoff(reference, ttl_sec)
+
+    def get_active_networks(
+        self, *, reference: datetime | None = None, ttl_sec: int | None = None
+    ) -> list[Network]:
+        """Redes vistas dentro del TTL: las que la UI muestra como 'visibles'."""
+        cutoff = self._ttl_cutoff(reference, ttl_sec)
+        return [n for n in self.get_networks() if n.last_seen >= cutoff]
+
+    def get_stale_networks(
+        self, *, reference: datetime | None = None, ttl_sec: int | None = None
+    ) -> list[Network]:
+        """Redes conocidas pero fuera del TTL: siguen en el store, marcadas 'old'."""
+        cutoff = self._ttl_cutoff(reference, ttl_sec)
+        return [n for n in self.get_networks() if n.last_seen < cutoff]
 
     @abstractmethod
     def get_clients(self, *, associated_to: str | None = None) -> list[Client]: ...

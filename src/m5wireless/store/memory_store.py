@@ -14,13 +14,23 @@ from ..models import (
     Session,
     utc_now,
 )
-from .base import AbstractStore, ObservationRow, event_to_observation_row
+from .base import (
+    AbstractStore,
+    ObservationRow,
+    event_to_observation_row,
+    resolve_wlan_ttl_sec,
+)
 
 
 class MemoryStore(AbstractStore):
-    """Estado actual en dicts + historico append-only en una lista."""
+    """Estado actual en dicts + historico append-only en una lista.
 
-    def __init__(self) -> None:
+    `ttl_sec` (defecto `M5W_WLAN_TTL_SEC`, 300 s) es el tiempo de visibilidad de
+    una red: fuera de ese tiempo se considera 'antigua', pero nunca se borra.
+    """
+
+    def __init__(self, *, ttl_sec: int | None = None) -> None:
+        self._ttl_sec = resolve_wlan_ttl_sec(ttl_sec)
         self._networks: dict[str, Network] = {}
         self._clients: dict[str, Client] = {}
         self._observations: list[ObservationRow] = []
@@ -55,6 +65,8 @@ class MemoryStore(AbstractStore):
                 existing.security = network.security
             if network.wps:
                 existing.wps = True
+            # Reaparecer dentro del TTL reactiva la red: jamas se elimina una red
+            # por no salir en un escaneo corto (G3.2).
             existing.last_seen = at
 
     def upsert_client(self, client: Client, *, at: datetime) -> None:

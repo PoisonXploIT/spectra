@@ -43,13 +43,21 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-615 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3 y G3.1). Lee SEGUIMIENTO.md (changelog
+620 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1 y G3.2). Lee SEGUIMIENTO.md (changelog
 v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
 G3.1 cerrada (2026-11-06): `/evaluacion` permite subir un pcap desde el panel
 **Importar pcap** (`POST /api/sessions/{id}/import/pcap`, cuerpo raw octet-stream,
 sin python-multipart); la sesion cerrada responde 409.
+G3.2 cerrada (2026-11-06): la fluctuacion de escaneos de netsh no elimina redes.
+`WlanSource` mantiene un baseline en memoria de BSSIDs vistos (`baseline_bssids()`,
+`visible_bssids()`) y el store calcula la antiguedad con `last_seen`: `ttl_sec()`,
+`is_stale()`, `get_active_networks()`, `get_stale_networks()` en `AbstractStore`;
+TTL configurable con `M5W_WLAN_TTL_SEC` (defecto 300 s), `--wifi-ttl` en `run` y
+`--ttl` en `wifi`. Evidencia: `tests/test_wlan_ttl.py` (5 tests: 2 BSSID -> 1 BSSID
+-> 0 BSSID; la red que no reaparece queda 'old' pero sigue en el store) y
+`m5wireless wifi` sigue funcionando.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
