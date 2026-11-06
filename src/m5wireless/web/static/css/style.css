@@ -832,17 +832,27 @@ td.time {
   border-radius: var(--radius-sm);
   background: rgba(76, 141, 255, 0.08);
   min-width: 0;
+  max-width: 100%;
 }
 
 .new-wifi-ssid {
   font-weight: 600;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 260px;
 }
 
 .new-wifi-meta {
   font-size: 0.72rem;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .new-wifi-empty {
