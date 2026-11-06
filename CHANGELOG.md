@@ -51,6 +51,26 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   metodo, y adaptan la limitación (si hay autorización, remite a ella; si no, avisa de que no la
   hay). No se ejecuta ninguna prueba activa: solo se registra la declaración. Comprobación:
   `tests/test_session_active_auth.py` (17 tests, incluidos demo CLI con y sin flag y BD antigua).
+- **Tarjeta USB en modo promiscuo (G3.3, 2026-11-06)**: nueva fuente `pcap-live`
+  (`src/m5wireless/source/pcap_live_source.py`) que captura 802.11 en vivo con Scapy
+  (extra opcional `[pcap-live]`, npcap en Windows) y extrae solo **beacon** y
+  **probe response** de la interfaz indicada. Las lineas emitidas
+  (`[pcap-live] beacon bssid=... ssid="..." canal=... security=... wps=...`) las
+  interpreta el parser `pcap_live` (`src/m5wireless/parser/pcap_live.py`), y los helpers
+  publicos `frame_to_network()`, `strip_radiotap()`, `pcap_stream_header()` y
+  `pcap_record()` de `parser/pcap.py` son los mismos que leen un pcap de fichero: la
+  captura en vivo se acumula ademas en un pcap linktype 105 reevaluable por `PcapParser`
+  (y se salva como artifact con `--artifacts-dir`). CLI: `run --source pcap-live
+  --interface "Wi-Fi USB" [--pcap-batch 2] [--pcap-duration 60] [--pcap-max-frames 5000]`,
+  subcomando `pcap-interfaces`, env `M5W_PCAP_INTERFACE`, y opcion `pcap-live` en el
+  selector de fuente de `/evaluacion`. Sin Scapy/npcap/permisos: **exit 1** con mensaje
+  instructivo y sin traceback; sin interfaz: exit 2. No se inyecta trafico (pasiva).
+  Comprobacion: `tests/test_pcap_live_source.py` (10 tests con mock de Scapy: beacons
+  parseables, SSID oculto, radiotap con RSSI, round-trip del pcap acumulado por
+  `PcapParser`, colector + store, salida 1/2 de la CLI). Suite: 647 passed, 2 skipped;
+  ruff y `mypy --strict` limpios. Hardware real en modo monitor NO probado aqui (no hay
+  tarjeta USB monitor en esta maquina): la deteccion de interfaz se apoya en Scapy y en
+  la linea de estado que informa de frames y redes.
 - **Fuente `wlan` (antena WiFi del propio PC, 2026-11-04)**: `WlanSource` sondea
   `netsh wlan show networks mode=bssid` en un hilo con reintentos y backoff; parser
   `wlan_scan` (stateful, etiquetas en español e inglés) extrae SSID, BSSID, canal, banda,

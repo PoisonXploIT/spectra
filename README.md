@@ -219,6 +219,27 @@ m5wireless run --source sdcard --sdcard-dir E:/ --artifacts-dir data/artifacts
 El directorio tambien se puede fijar con `M5W_SDCARD_DIR` o `m5wireless.toml` (`[run] sdcard_dir`).
 Los eventos se etiquetan como `sdcard` en la interfaz y en los exportes.
 
+### Tarjeta USB WiFi en modo promiscuo (monitor) sin dispositivo
+
+Si no hay ESP32 y se quiere capturar el aire directamente, una tarjeta USB WiFi externa
+(Alfa, RTL8811AU/AW, RT2500...) puesta en modo monitor alimenta la fuente `pcap-live`.
+Scapy es un **extra opcional** (`pip install m5wireless[pcap-live]`) y en Windows exige
+npcap y permisos de administrador:
+
+```bash
+m5wireless pcap-interfaces                                  # que interfaces puede abrir Scapy
+m5wireless run --source pcap-live --interface "Wi-Fi USB"  # captura en vivo
+m5wireless run --source pcap-live --interface "Wi-Fi USB" --pcap-duration 60 --pcap-max-frames 5000 \
+    --artifacts-dir data/artifacts
+```
+
+Linux: `sudo iw <iface> set type monitor` antes de arrancar. Solo se procesan **beacon** y
+**probe response** (frames de gestion): la fuente es pasiva, no inyecta ningun paquete ni
+ejecuta pruebas activas. Cada frame se acumula ademas en un pcap (linktype 105) en
+`data/artifacts/pcap_live_<interface>.pcap`, reevaluable con el parser de pcaps.
+Sin Scapy, sin npcap o sin permisos, el comando sale con **exit 1** y un mensaje
+instructivo; no derriba la app y `--source wlan` (netsh) sigue funcionando.
+
 ### Importar pcaps desde la interfaz web
 
 Si el servidor ya esta en marcha con otra fuente (serial, demo...), el boton **Importar** del pie de

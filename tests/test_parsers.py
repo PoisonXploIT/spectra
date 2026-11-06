@@ -199,6 +199,7 @@ class TestCompositeAndRegistry:
             "evil_m5project",
             "bruce",
             "wlan",
+            "pcap_live",
         }
 
 

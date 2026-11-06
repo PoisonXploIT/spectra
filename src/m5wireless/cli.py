@@ -129,6 +129,10 @@ CSV_COLUMNS = (
     "raw_line",
 )
 
+# G3.3: segundos de sniffing por lote. Un lote corto permite parar la captura
+# sin esperar a que termine la ventana completa de `sniff`.
+DEFAULT_PCAP_BATCH_TIMEOUT = 2.0
+
 DEFAULTS: dict[str, Any] = {
     "source": "file",
     "port": None,
@@ -152,6 +156,11 @@ DEFAULTS: dict[str, Any] = {
     # G3.2: segundos que una red sigue considerandose 'visible' sin reaparecer.
     # None = defecto 300 (M5W_WLAN_TTL_SEC). Las redes nunca se borran.
     "wifi_ttl_sec": None,
+    # G3.3: captura en vivo de una interfaz 802.11 en modo promiscuo (scapy/npcap).
+    "pcap_interface": None,
+    "pcap_batch_timeout": DEFAULT_PCAP_BATCH_TIMEOUT,
+    "pcap_duration": None,
+    "pcap_max_frames": None,
 }
 
 _ENV_MAP: dict[str, str] = {
@@ -169,6 +178,7 @@ _ENV_MAP: dict[str, str] = {
     "wifi_interval": "M5W_WIFI_INTERVAL",
     "wifi_interface": "M5W_WIFI_INTERFACE",
     "wifi_ttl_sec": "M5W_WLAN_TTL_SEC",
+    "pcap_interface": "M5W_PCAP_INTERFACE",
     "splunk_url": "M5W_SPLUNK_HEC_URL",
     "splunk_token": "M5W_SPLUNK_HEC_TOKEN",
     "splunk_verify_ssl": "M5W_SPLUNK_VERIFY_SSL",
@@ -1052,6 +1062,40 @@ def _cmd_ports(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_pcap_interfaces(args: argparse.Namespace) -> int:
+    """Listar las interfaces 802.11 que Scapy puede abrir (source=pcap-live).
+
+    Sin Scapy (extra opcional no instalado) sale 1 con el mensaje instructivo:
+    no hay crash ni traceback.
+    """
+    from .source.pcap_live_source import (
+        PcapLiveError,
+        availability,
+        explain_requirements,
+        list_interfaces,
+    )
+
+    status = availability()
+    if not status["ok"]:
+        print(explain_requirements(status), file=sys.stderr)
+        return 1
+    try:
+        interfaces = list_interfaces()
+    except (PcapLiveError, OSError, ValueError, AttributeError) as exc:  # sin permisos, sin npcap, sin interfaz
+        print(f"error: no se pueden enumerar las interfaces: {exc}", file=sys.stderr)
+        return 1
+    if not interfaces:
+        print(
+            "no se encontro ninguna interface 802.11 abrible: conecta la tarjeta "
+            "USB, ponla en modo monitor y ejecuta como administrador",
+            file=sys.stderr,
+        )
+        return 2
+    for name in interfaces:
+        print(name)
+    return 0
+
+
 def _pcap_file_handler(
     collector_box: dict[str, Any], out_dir: Path | None, *, source_tag: SourceType
 ) -> Callable[[str, bytes], None]:
@@ -1088,6 +1132,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
     # parser, se usa el de netsh para que el modo auto no reintente Marauder.
     if cfg["source"] == "wlan" and cfg["firmware"] == "auto":
         cfg["firmware"] = "wlan"
+    # La captura en vivo de una interfaz en modo monitor tampoco habla un firmware
+    # de ESP32: sus lineas las entiende el parser `pcap_live` (G3.3).
+    if cfg["source"] == "pcap-live" and cfg["firmware"] == "auto":
+        cfg["firmware"] = "pcap_live"
     try:
         parser = get_parser(str(cfg["firmware"]))
     except ValueError as exc:
@@ -1154,6 +1202,41 @@ def _cmd_run(args: argparse.Namespace) -> int:
             f"m5wireless: antena wifi del PC, escaneo cada {cfg['wifi_interval']}s "
             f"(interfaz: {cfg['wifi_interface'] or 'todas'}, "
             f"TTL de red {cfg['wifi_ttl_sec'] or 300}s)"
+        )
+    elif cfg["source"] == "pcap-live":
+        from .source.bruce_source import artifacts_dir as _ensure_dir
+        from .source.pcap_live_source import (
+            PcapLiveSource,
+            availability,
+            explain_requirements,
+        )
+
+        status = availability()
+        if not status["ok"]:
+            print(explain_requirements(status), file=sys.stderr)
+            return 1
+        interface = cfg["pcap_interface"]
+        if not interface:
+            print(
+                "error: source=pcap-live necesita --interface <nombre o GUID> "
+                "(lista con 'm5wireless pcap-interfaces')",
+                file=sys.stderr,
+            )
+            return 2
+        raw_artifacts = getattr(args, "artifacts_dir", None)
+        out_dir = _ensure_dir(raw_artifacts) if raw_artifacts else None
+        artifact = (out_dir / f"pcap_live_{interface}.pcap") if out_dir else None
+        batch = float(cfg["pcap_batch_timeout"] or DEFAULT_PCAP_BATCH_TIMEOUT)
+        source = PcapLiveSource(
+            interface=str(interface),
+            batch_timeout=batch,
+            max_seconds=cfg["pcap_duration"],
+            max_frames=cfg["pcap_max_frames"],
+            pcap_artifact=artifact,
+        )
+        print(
+            f"m5wireless: captura en vivo en {interface} (lotes de {batch}s, "
+            "scapy/npcap; solo beacon y probe response, sin inyeccion)"
         )
     elif cfg["source"] == "serial":
         from .source.serial_source import list_ports, pick_port
@@ -1225,6 +1308,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if cfg["source"] == "sdcard"
         else "wlan"
         if cfg["source"] == "wlan"
+        else "pcap-live"
+        if cfg["source"] == "pcap-live"
         else "file"
     )
     collector = Collector(source, parser, store, source_type=source_type)
@@ -1303,13 +1388,15 @@ def build_parser() -> argparse.ArgumentParser:
     run_p = subparsers.add_parser("run", help="captura + dashboard web (por defecto)")
     run_p.add_argument(
         "--source",
-        choices=("serial", "file", "bruce", "bruce-web", "sdcard", "wlan"),
+        choices=("serial", "file", "bruce", "bruce-web", "sdcard", "wlan", "pcap-live"),
         default=None,
         help=(
             "serial = Marauder/Evil-M5Project en vivo; bruce = CLI Bruce + poller de "
             "storage; bruce-web = WebUI HTTP de Bruce (sin serial); sdcard = capturas "
             "de una SD montada en el PC (Bruce/Marauder/Flipper/Hound); "
-            "wlan = antena WiFi del propio PC (netsh, sin hardware externo)"
+            "wlan = antena WiFi del propio PC (netsh, sin hardware externo); "
+            "pcap-live = interfaz USB WiFi en modo promiscuo/monitor (scapy + npcap, "
+            "extra [pcap-live])"
         ),
     )
     run_p.add_argument(
@@ -1369,6 +1456,35 @@ def build_parser() -> argparse.ArgumentParser:
         "(source=wlan; defecto 300, o M5W_WLAN_TTL_SEC). Las redes nunca se borran",
     )
     run_p.add_argument(
+        "--interface",
+        "--pcap-interface",
+        dest="pcap_interface",
+        default=None,
+        help="interfaz 802.11 en modo monitor (nombre o GUID npcap) para "
+        "source=pcap-live; tambien M5W_PCAP_INTERFACE",
+    )
+    run_p.add_argument(
+        "--pcap-batch",
+        dest="pcap_batch_timeout",
+        type=float,
+        default=None,
+        help=f"segundos de cada lote de sniffing (source=pcap-live; defecto {DEFAULT_PCAP_BATCH_TIMEOUT})",
+    )
+    run_p.add_argument(
+        "--pcap-duration",
+        dest="pcap_duration",
+        type=float,
+        default=None,
+        help="segundos totales de captura (source=pcap-live; defecto: sin limite)",
+    )
+    run_p.add_argument(
+        "--pcap-max-frames",
+        dest="pcap_max_frames",
+        type=int,
+        default=None,
+        help="maximo de frames leidos (source=pcap-live; defecto: sin limite)",
+    )
+    run_p.add_argument(
         "--artifacts-dir",
         dest="artifacts_dir",
         default=None,
@@ -1403,6 +1519,12 @@ def build_parser() -> argparse.ArgumentParser:
         "ports", help="listar puertos serie y pistas de placa (M5Stick/ESP32)"
     )
     ports_p.set_defaults(func=_cmd_ports)
+
+    pcap_if_p = subparsers.add_parser(
+        "pcap-interfaces",
+        help="listar las interfaces 802.11 que Scapy puede abrir (source=pcap-live)",
+    )
+    pcap_if_p.set_defaults(func=_cmd_pcap_interfaces)
 
     export_p = subparsers.add_parser(
         "export",

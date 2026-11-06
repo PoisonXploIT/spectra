@@ -18,13 +18,16 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 # `wlan` es la antena WiFi del propio PC (netsh): no hay firmware externo.
-SourceType = Literal["serial", "file", "sdcard", "wlan"]
+# `pcap-live` es la captura en vivo de una interfaz 802.11 en modo promiscuo
+# (G3.3, scapy/npcap): tampoco hay firmware, solo frames crudos de beacon y
+# probe response.
+SourceType = Literal["serial", "file", "sdcard", "wlan", "pcap-live"]
 
 # Fuente de una sesion de evaluacion. Es mas amplia que `SourceType` (la de los
 # eventos), porque una sesion puede abrirse desde Bruce o su WebUI sin que
 # exista un parser por linea para ello.
 SessionSource = Literal[
-    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan"
+    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan", "pcap-live"
 ]
 SessionStatus = Literal["abierta", "cerrada"]
 Severity = Literal["critica", "alta", "media", "baja", "info"]
@@ -34,7 +37,7 @@ SEVERITIES: tuple[str, ...] = ("critica", "alta", "media", "baja", "info")
 FINDING_STATUSES: tuple[str, ...] = ("abierto", "aceptado", "falso_positivo", "corregido")
 SESSION_STATUSES: tuple[str, ...] = ("abierta", "cerrada")
 SESSION_SOURCES: tuple[str, ...] = (
-    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan"
+    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan", "pcap-live"
 )
 
 

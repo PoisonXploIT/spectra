@@ -24,6 +24,9 @@ m5wireless = "m5wireless.cli:main"
 # pyserial es opcional: solo lo necesita la fuente serial en vivo (host nativo).
 # El paquete se importa y funciona sin el (FileSource, stores, parsers, API...).
 serial = ["pyserial>=3"]
+# scapy es opcional (G3.3): solo lo usa la fuente pcap-live (interfaz USB en modo
+# monitor). En Windows hace falta ademas npcap y permisos de administrador.
+pcap-live = ["scapy>=2.5"]
 web = ["fastapi>=0.115", "uvicorn>=0.30"]
 # stix2 solo hace falta para validar el bundle STIX (G1.1/G1.3): el bundle se
 # genera con la libreria estandar, asi que quien no lo necesite puede vivir sin él.

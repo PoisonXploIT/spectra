@@ -12,6 +12,7 @@ from __future__ import annotations
 from . import (
     evil_m5project,  # noqa: F401
     marauder,  # noqa: F401
+    pcap_live,  # noqa: F401 - captura en vivo (interfaz USB en modo monitor)
     wlan_scan,  # noqa: F401 - antena WiFi del PC
 )
 from .base import AbstractParser, CompositeParser

@@ -55,6 +55,7 @@ _SUBTYPE_PROBE_RESPONSE = 5
 # Bit Privacy de la Capability Info (little-endian): WEP activado.
 _CAP_PRIVACY_BIT = 0x0010
 _IE_RSN = 48
+_IE_CHANNEL = 3
 _IE_VENDOR = 221
 _OUI_WPA = b"\x00\x50\xf2\x01"
 _OUI_WPS = b"\x00\x50\xf2\x04"
@@ -185,6 +186,82 @@ class PcapParser:
         )
 
 
+def pcap_stream_header(linktype: int = _LINKTYPE_IEEE_802_11) -> bytes:
+    """Cabecera global pcap (24 B) lista para ir alimentando con registros.
+
+    La usa la captura en vivo (`PcapLiveSource`) para construir un pcap real a
+    partir de los frames que va leyendo, de modo que el fichero resultante lo
+    pueda relear `PcapParser` sin cambios.
+    """
+    return _MAGIC_LE + struct.pack("<IIIII", 2, 0, 0, 262144, linktype)
+
+
+def pcap_record(frame: bytes, timestamp: datetime) -> bytes:
+    """Un registro pcap (16 B de cabecera + frame) para el stream anterior."""
+    ts_sec = int(timestamp.timestamp())
+    ts_usec = timestamp.microsecond
+    return struct.pack("<IIII", ts_sec, ts_usec, len(frame), len(frame)) + frame
+
+
+def strip_radiotap(frame: bytes) -> bytes:
+    """Quitar la cabecera radiotap (linktype 127) si el frame la lleva.
+
+    Radiotap: magic `00 01 01 00`, version(1), reserved(1), longitud total(4 LE).
+    Si no es radiotap, devuelve el frame tal cual.
+    """
+    if frame[:4] != b"\x00\x01\x01\x00":
+        return frame
+    header_len = int.from_bytes(frame[6:10], "little")
+    if 12 <= header_len <= len(frame):
+        return frame[header_len:]
+    return frame
+
+
+def frame_to_network(
+    frame: bytes,
+    *,
+    received_at: datetime,
+) -> Network | None:
+    """Decodificar UN frame 802.11 suelto y devolver la red que anuncia.
+
+    Es el punto de reutilizacion entre la captura en vivo (frames sueltos de
+    Scapy/npcap) y la lectura de ficheros pcap: ambos pasan por el mismo
+    extractor de SSID, seguridad, WPS y canal, asi que un beacon capturado en
+    directo y el mismo beacon guardado en un pcap dan la misma `Network`. Solo
+    se aceptan beacon (subtipo 8) y probe response (subtipo 5); el resto de
+    frames de gestion o de datos devuelven None.
+
+    La cabecera de un frame de gestion son 22 bytes (control, duracion, RA, TA,
+    SCA). El cuerpo puede venir desplazado (el captureo de Bruce mete basura
+    antes de las capabilities); por eso `_pick_alignment` prueba las alineaciones
+    (4,0) estandar y (12,10) del artefacto Bruce.
+    """
+    frame = strip_radiotap(frame)
+    if len(frame) < 22:
+        return None
+    control = int.from_bytes(frame[0:2], "little")
+    if control & 0x03 != 0:  # no es un frame de gestion
+        return None
+    subtype = (control >> 4) & 0x0F
+    if subtype not in (_SUBTYPE_BEACON, _SUBTYPE_PROBE_RESPONSE):
+        return None
+    ta = normalize_mac(frame[10:16].hex(":"))
+    sca = normalize_mac(frame[16:22].hex(":"))
+    bssid = ta if not _is_broadcastish(ta) else sca
+    if _is_broadcastish(bssid):
+        return None
+    body = frame[22:]
+    security, wps = _extract_security(body, subtype)
+    return Network(
+        bssid=bssid,
+        ssid=_extract_ssid(body),
+        channel=_extract_channel(body),
+        rssi=None,
+        security=security,
+        wps=wps,
+    )
+
+
 def _find_magic(data: bytes) -> int | None:
     """Posicion del magic, tolerando basura previa (echo `COMMAND: ...`)."""
     for magic in (_MAGIC_LE, _MAGIC_BE):
@@ -271,6 +348,21 @@ def _iter_ies(body: bytes) -> list[tuple[int, bytes]]:
         ies.append((ie_id, data))
         cursor += 2 + length
     return ies
+
+
+def _extract_channel(body: bytes) -> int | None:
+    """Canal (elemento de informacion id 3) de un beacon; None si no lo trae.
+
+    El probe response normal no lleva IE de canal, asi que queda None (no se
+    inventa). El primer byte del IE 3 es el numero de canal.
+    """
+    ie_start, _ = _pick_alignment(body)
+    for ie_id, ie_data in _iter_ies(body[ie_start:]):
+        if ie_id == _IE_CHANNEL and ie_data:
+            channel = ie_data[0]
+            if 1 <= channel <= 200:
+                return channel
+    return None
 
 
 def _rsn_admits_wpa3(rsn: bytes) -> bool:

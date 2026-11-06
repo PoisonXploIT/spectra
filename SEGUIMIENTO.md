@@ -4,11 +4,13 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2 y G4.1
-cerradas (JSON normalizado, webhook CEF, export STIX 2.1, servidor MCP, `diff`
+Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1 y
+G3.3 (fuente `pcap-live`, tarjeta USB en modo promiscuo) cerradas (JSON normalizado,
+webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
 `/evaluacion`, importacion de pcap, estabilidad de `WlanSource` ante fluctuacion
-de BSSID y consentimiento documentado de pruebas activas); fases T-F1 a T-F5
+de BSSID, consentimiento documentado de pruebas activas y captura 802.11 en vivo
+con Scapy/npcap); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
@@ -45,7 +47,8 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-637 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2 y G4.1). Lee SEGUIMIENTO.md
+647 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1 y G3.3
+(`pcap-live`). Lee SEGUIMIENTO.md
 (changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
 cerradas del mismo alcance/cliente, conteos por severidad y boton de comparacion que
 llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ... --session-b ...`).
@@ -74,6 +77,20 @@ ejecutarlas. `Session` gana `active_scan_authorized: bool` y
 `--active-scan-auth-id`; `/evaluacion` anade checkbox + input de ID; `report/markdown.py`
 y `report/html.py` muestran la autorizacion (ID, "Autorizada sin referencia documental"
 o "No declarada"). Tests en `tests/test_session_active_auth.py`.
+G3.3 cerrada (2026-11-06, fuente `pcap-live`): `PcapLiveSource` captura 802.11 en
+vivo de una interfaz USB en modo monitor/promiscuo con Scapy (extra opcional
+`[pcap-live]`, npcap+admin en Windows), solo beacon (subtipo 8) y probe response
+(subtipo 5), sin inyectar nada. Emite lineas `[pcap-live] beacon bssid=... ssid="..."
+canal=... security=... wps=...` que parsea `parser/pcap_live.py` (`firmware_id`
+`pcap_live`), y acumula un pcap linktype 105 reevaluable por `PcapParser` (helpers
+publicos `frame_to_network`, `strip_radiotap`, `pcap_stream_header`, `pcap_record`
+en `parser/pcap.py`). CLI `run --source pcap-live --interface ... --pcap-batch
+--pcap-duration --pcap-max-frames`, subcomando `pcap-interfaces`, env
+`M5W_PCAP_INTERFACE`, selector `pcap-live` en `/evaluacion`. Sin scapy: exit 1 con
+mensaje instructivo y estado `sin_dependencia`, sin traceback. Evidencia:
+`tests/test_pcap_live_source.py` (10 tests con mock). Sin tarjeta USB monitor real:
+la deteccion de interfaz se apoya en Scapy (`list_interfaces()`) y en la linea de
+estado; no se inventa RSSI ni canal cuando la fuente no los aporta.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
