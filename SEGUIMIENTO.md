@@ -4,8 +4,9 @@ Documento de seguimiento para vaciar contexto sin perder el hilo. Cada fase/camb
 lleva su **mini prompt**: bloques copy-paste para situar a un agente en sesión nueva
 tras overflow de contexto, sin necesidad de compactar.
 
-Última actualización: 2026-11-06 — G1.1, G1.2 y G1.3 cerradas (JSON normalizado,
-webhook CEF y export STIX 2.1); fases T-F1 a T-F5 ya estaban cerradas en `main`.
+Última actualización: 2026-11-06 — G1.1 a G1.4 y G2.1 cerradas (JSON normalizado,
+webhook CEF, export STIX 2.1, servidor MCP y `diff` entre sesiones); fases T-F1 a T-F5
+ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
@@ -153,6 +154,33 @@ CLI: `m5wireless mcp --db <sqlite> --root data/sessions [--manual]`, y tambien
 `python -m m5wireless.mcp.server`. Documentado en `docs/mcp.md` (arranque, tabla de
 herramientas, protocolo, config de cliente, limitaciones y tests).
 Evidencia comprobada el 2026-11-06: `printf '{initialize, tools/list, tools/call spectra_sessions, tools/call spectra_report}' | .venv/Scripts/python.exe -m m5wireless.cli mcp --db data/demo.db` responde con `protocolVersion 2025-06-30`, las 4 herramientas, `total: 3` sesiones y las rutas `report.md`, `report.html` y `report.pdf` de `20261031-demo-de-evaluacion`; `pytest tests/test_mcp.py -q` 15 passed (12 en proceso + 3 lanzando el servidor como subprocess del venv); `pytest -q` 575 passed y 2 skipped; `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en 73 source files.
+
+Cierre (2026-11-06, G2.1): comando `diff` entre dos sesiones del mismo alcance, sin
+tocar la UI. Nuevos ficheros: `src/m5wireless/comparison.py` (instantaneas
+`NetworkSnapshot`/`SessionSnapshot`, cambios `SecurityChange`, `ChannelChange`,
+`ClientChange`, `SsidChange`, `DiffResult` con `total_changes()`/`has_changes()`;
+`compare_snapshots` y `compare_sessions` son puros, `load_session_snapshot` lee
+`<root>/<id>/evidence.json` y cae a `networks.json` si no existe; `normalize_security`
+unifica sinonimos (`WPA2` -> `wpa2`, `None`/`no` -> `open`, vacio -> `sin dato`) y
+`normalize_channel`; `diff_to_dict` y `diff_to_markdown`) y
+`src/m5wireless/report/diff_html.py` (`diff_to_html`, HTML autocontenido sin CDN ni JS,
+todo pasado por `html.escape`). Los BSSID se normalizan con `normalize_mac`, asi que
+`AA:BB:CC:DD:EE:01` y `aa-bb-cc-dd-ee-01` se deduplican como la misma red (ultima
+aparicion gana). Fixtures sinteticos consecutivos: `tests/fixtures/diff/demo1` y
+`tests/fixtures/diff/demo2`, mismo alcance `oficina-norte`: 1 BSSID nuevo
+(`cd:de:f0:11:22:33` Lab-Test), 1 desaparecido (`aa:bb:cc:dd:ee:01` OldAP), Oficina-A
+pasa de `wpa2` a `open` y de 2 a 4 clientes, Guest-Printer pasa de canal 11 a 12.
+CLI: `m5wireless diff --session-a <id> --session-b <id> --root <dir> --fmt md|html|json
+[--output fichero]`. Evidencia comprobada el 2026-11-06:
+`.venv/Scripts/python.exe -m m5wireless.cli diff --session-a demo1 --session-b demo2
+--root tests/fixtures/diff --fmt md` sale exit 0 y imprime las seis secciones con
+`Cambios totales: 5 (nuevas 1, desaparecidas 1, seguridad 1, canal 1, clientes 1, SSID 0;
+sin cambios 1)`; con sesiones reales (`--session-a 20261024-demo --session-b
+20261031-demo-de-evaluacion`) avisa de alcances distintos y detecta 5 cambios de
+seguridad; `pytest tests/test_diff.py -q` 14 passed; `pytest -q` 589 passed y 2 skipped;
+`ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues en
+75 source files. Pendiente para G2.2: la regla `WIFI-CONFIG-DRIFT` puede reutilizar
+`compare_snapshots`.
 
 Correccion (2026-10-31, T-F0-01): la suite ya esta verde con la fecha real
 del dia. `tests/test_sessions_api.py:70` comparaba el slug de sesion contra el

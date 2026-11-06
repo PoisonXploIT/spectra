@@ -1,0 +1,117 @@
+{
+  "schema": "m5wireless/evidence/1",
+  "generated": "2026-11-06T11:00:00+00:00",
+  "catalog_version": 1,
+  "session": {
+    "id": "demo2",
+    "nombre": "Demo 2 (segunda pasada)",
+    "cliente": "",
+    "operador": "",
+    "lugar": "Oficina",
+    "alcance": "oficina-norte",
+    "dispositivo": "M5StickC Plus2",
+    "source": "file",
+    "inicio": "2026-11-06T10:00:00+00:00",
+    "fin": "2026-11-06T11:00:00+00:00",
+    "estado": "cerrada",
+    "version_app": "4.0.0",
+    "artifacts": []
+  },
+  "findings": [],
+  "networks": [
+    {
+      "bssid": "11-22-33-44-55-01",
+      "ssid": "Oficina-A",
+      "channel": 6,
+      "rssi": -58,
+      "security": "WPA2",
+      "wps": false,
+      "seen_count": 9,
+      "first_seen": "2026-11-06T10:01:00+00:00",
+      "last_seen": "2026-11-06T10:59:00+00:00"
+    },
+    {
+      "bssid": "11:22:33:44:55:01",
+      "ssid": "Oficina-A",
+      "channel": 6,
+      "rssi": -57,
+      "security": "open",
+      "wps": false,
+      "seen_count": 14,
+      "first_seen": "2026-11-06T10:02:00+00:00",
+      "last_seen": "2026-11-06T10:59:00+00:00"
+    },
+    {
+      "bssid": "99:88:77:66:55:44",
+      "ssid": "Guest-Printer",
+      "channel": 12,
+      "rssi": -82,
+      "security": "wpa2",
+      "wps": false,
+      "seen_count": 6,
+      "first_seen": "2026-11-06T10:03:00+00:00",
+      "last_seen": "2026-11-06T10:56:00+00:00"
+    },
+    {
+      "bssid": "ab:cd:ef:12:34:56",
+      "ssid": "IoT-Lab",
+      "channel": 1,
+      "rssi": -71,
+      "security": "none",
+      "wps": false,
+      "seen_count": 4,
+      "first_seen": "2026-11-06T10:06:00+00:00",
+      "last_seen": "2026-11-06T10:58:00+00:00"
+    },
+    {
+      "bssid": "cd:de:f0:11:22:33",
+      "ssid": "Lab-Test",
+      "channel": 3,
+      "rssi": -65,
+      "security": "wpa3",
+      "wps": false,
+      "seen_count": 2,
+      "first_seen": "2026-11-06T10:10:00+00:00",
+      "last_seen": "2026-11-06T10:50:00+00:00"
+    }
+  ],
+  "clients": [
+    {
+      "mac": "aa:aa:aa:aa:aa:01",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T10:02:00+00:00",
+      "last_seen": "2026-11-06T10:59:00+00:00"
+    },
+    {
+      "mac": "bb:bb:bb:bb:bb:02",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T10:04:00+00:00",
+      "last_seen": "2026-11-06T10:58:00+00:00"
+    },
+    {
+      "mac": "ee:ee:ee:ee:ee:03",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T10:05:00+00:00",
+      "last_seen": "2026-11-06T10:57:00+00:00"
+    },
+    {
+      "mac": "ff:ff:ff:ff:ff:04",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T10:07:00+00:00",
+      "last_seen": "2026-11-06T10:58:00+00:00"
+    },
+    {
+      "mac": "dd:dd:dd:dd:dd:01",
+      "bssid": "ab:cd:ef:12:34:56",
+      "first_seen": "2026-11-06T10:09:00+00:00",
+      "last_seen": "2026-11-06T10:57:00+00:00"
+    },
+    {
+      "mac": "cc:cc:cc:cc:cc:01",
+      "bssid": "99:88:77:66:55:44",
+      "first_seen": "2026-11-06T10:08:00+00:00",
+      "last_seen": "2026-11-06T10:55:00+00:00"
+    }
+  ],
+  "artifacts": []
+}

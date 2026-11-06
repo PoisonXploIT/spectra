@@ -460,6 +460,44 @@ def _cmd_export_findings(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    """Comparar dos sesiones del mismo alcance: `m5wireless diff --session-a ... --session-b ...`.
+
+    La evidencia leida es la que deja cada cierre (`<root>/<id>/evidence.json`), no el
+    store vivo: dos sesiones de una misma BD comparten la tabla `networks`, asi que la
+    unica foto por sesion es su evidencia (G2.1).
+    """
+    from .comparison import compare_sessions, diff_to_dict, diff_to_markdown
+
+    try:
+        diff = compare_sessions(args.root, args.session_a, args.session_b)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    fmt = args.fmt.strip().lower()
+    if fmt == "json":
+        text = json.dumps(diff_to_dict(diff), indent=2, ensure_ascii=False, default=str)
+    elif fmt == "html":
+        from .report.diff_html import diff_to_html
+
+        text = diff_to_html(diff)
+    else:
+        text = diff_to_markdown(diff)
+
+    if args.output:
+        path = Path(args.output)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"escrito: {path}")
+    else:
+        print(text)
+    if not diff.same_scope:
+        print("aviso: las sesiones declaran alcances distintos", file=sys.stderr)
+    print(f"cambios detectados: {diff.total_changes()}")
+    return 0
+
+
 def _cmd_export_bundle(args: argparse.Namespace) -> int:
     """Exportar una sesion a STIX 2.1: `m5wireless export --session <id> --fmt stix`.
 
@@ -1403,6 +1441,22 @@ def build_parser() -> argparse.ArgumentParser:
     findings_p.add_argument("--estado", default=None, help="filtrar por estado de triaje")
     findings_p.add_argument("--db", default=None)
     findings_p.set_defaults(func=_cmd_export_findings)
+
+    diff_p = subparsers.add_parser(
+        "diff",
+        help="comparar dos sesiones del mismo alcance: BSSID nuevos, desaparecidos, seguridad, canal y clientes",
+    )
+    diff_p.add_argument("--session-a", required=True, help="id de la sesion base (antes)")
+    diff_p.add_argument("--session-b", required=True, help="id de la sesion comparada (despues)")
+    diff_p.add_argument("--root", default="data/sessions", help="carpeta de sesiones")
+    diff_p.add_argument(
+        "--fmt",
+        choices=("md", "html", "json"),
+        default="md",
+        help="formato de la salida (md por defecto)",
+    )
+    diff_p.add_argument("--output", default=None, help="fichero de destino; sin --output se imprime")
+    diff_p.set_defaults(func=_cmd_diff)
 
     demo_p = subparsers.add_parser(
         "demo", help="demo reproducible: fixture sinteticos -> sesion cerrada -> informe"

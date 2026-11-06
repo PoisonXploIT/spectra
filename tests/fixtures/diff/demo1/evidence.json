@@ -1,0 +1,94 @@
+{
+  "schema": "m5wireless/evidence/1",
+  "generated": "2026-11-06T09:00:00+00:00",
+  "catalog_version": 1,
+  "session": {
+    "id": "demo1",
+    "nombre": "Demo 1 (medida base)",
+    "cliente": "",
+    "operador": "",
+    "lugar": "Oficina",
+    "alcance": "oficina-norte",
+    "dispositivo": "M5StickC Plus2",
+    "source": "file",
+    "inicio": "2026-11-06T08:00:00+00:00",
+    "fin": "2026-11-06T09:00:00+00:00",
+    "estado": "cerrada",
+    "version_app": "4.0.0",
+    "artifacts": []
+  },
+  "findings": [],
+  "networks": [
+    {
+      "bssid": "11:22:33:44:55:01",
+      "ssid": "Oficina-A",
+      "channel": 6,
+      "rssi": -60,
+      "security": "wpa2",
+      "wps": false,
+      "seen_count": 12,
+      "first_seen": "2026-11-06T08:01:00+00:00",
+      "last_seen": "2026-11-06T08:59:00+00:00"
+    },
+    {
+      "bssid": "99:88:77:66:55:44",
+      "ssid": "Guest-Printer",
+      "channel": 11,
+      "rssi": -80,
+      "security": "wpa2",
+      "wps": false,
+      "seen_count": 7,
+      "first_seen": "2026-11-06T08:03:00+00:00",
+      "last_seen": "2026-11-06T08:57:00+00:00"
+    },
+    {
+      "bssid": "AA:BB:CC:DD:EE:01",
+      "ssid": "OldAP",
+      "channel": 10,
+      "rssi": -90,
+      "security": "wpa2",
+      "wps": false,
+      "seen_count": 3,
+      "first_seen": "2026-11-06T08:05:00+00:00",
+      "last_seen": "2026-11-06T08:40:00+00:00"
+    },
+    {
+      "bssid": "ab:cd:ef:12:34:56",
+      "ssid": "IoT-Lab",
+      "channel": 1,
+      "rssi": -70,
+      "security": "open",
+      "wps": false,
+      "seen_count": 5,
+      "first_seen": "2026-11-06T08:06:00+00:00",
+      "last_seen": "2026-11-06T08:58:00+00:00"
+    }
+  ],
+  "clients": [
+    {
+      "mac": "aa:aa:aa:aa:aa:01",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T08:02:00+00:00",
+      "last_seen": "2026-11-06T08:59:00+00:00"
+    },
+    {
+      "mac": "bb:bb:bb:bb:bb:02",
+      "bssid": "11:22:33:44:55:01",
+      "first_seen": "2026-11-06T08:04:00+00:00",
+      "last_seen": "2026-11-06T08:58:00+00:00"
+    },
+    {
+      "mac": "cc:cc:cc:cc:cc:01",
+      "bssid": "99:88:77:66:55:44",
+      "first_seen": "2026-11-06T08:07:00+00:00",
+      "last_seen": "2026-11-06T08:55:00+00:00"
+    },
+    {
+      "mac": "dd:dd:dd:dd:dd:01",
+      "bssid": "ab:cd:ef:12:34:56",
+      "first_seen": "2026-11-06T08:09:00+00:00",
+      "last_seen": "2026-11-06T08:57:00+00:00"
+    }
+  ],
+  "artifacts": []
+}
