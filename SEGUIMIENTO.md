@@ -233,6 +233,30 @@ sin contenido y el resultado era un falso positivo (hallazgos: 0, sesiones: 1). 
   y `captura-390-evaluacion.png`, sin scroll horizontal.
 Suite **753 passed, 2 skipped**; `ruff check src tests` All checks passed;
 `mypy --strict src/m5wireless` sin issues (80 ficheros).
+H2.1 cerrada (2026-11-06, dependencias opcionales y listado de interfaces): scapy 2.8.0
+instalado en el venv del repo (`pip install scapy`, resuelto desde PyPI) y npcap presente
+en `C:\Program Files\Npcap` (npcap.sys, npcap.cat, NPFInstall.exe). `m5wireless
+pcap-interfaces` (2026-11-06) sale **0** y lista **7** interfaces `\Device\NPF_...`
+(Wi-Fi Realtek 8852CE WiFi 6E PCI-E, Ethernet Realtek, Npcap Loopback, 2 VMware,
+Tailscale y PAN Bluetooth). **Bloque documentado**: no hay ninguna tarjeta WiFi USB
+pinchada en esta maquina; el Wi-Fi es interno y no admite monitor en Windows, asi que la
+captura real contra una USB queda para H2.2/H2.3. Cambios: `docs/captura-monitor.md`
+renombrada a `docs/pcap-live.md` con seccion **Instalacion** (paso a paso + evidencia);
+`pyproject.toml` amplía el comentario del extra `[pcap-live]` (scapy>=2.5, npcap no es un
+paquete pip: driver de https://npcap.com + permisos de administrador) y anade `scapy>=2.5`
+a `dev`; en `source/pcap_live_source.py` la deteccion de npcap pasa a
+`_npcap_detected()` (conf `use_pcap` o nombres `\Device\NPF_`) y
+`explain_requirements()` ya no dice "no disponible" cuando `ok` es True (Corrección
+(2026-11-06): con
+scapy instalado imprimaba "dependencias o permisos insuficientes"). Sin scapy el comando
+sigue sin reventar: salida **1** y mensaje instructivo (verificado simulando la ausencia:
+`m5wireless: fuente pcap-live no disponible` + `motivo: scapy no esta instalado` +
+`ayuda: pip install 'm5wireless[pcap-live]'`). Evidencia: `tests/test_pcap_live_source.py`
+pasa de 11 a 18 tests (7 nuevos: listado con scapy, sin scapy, sin interfaces -> 2,
+honestidad de `explain_requirements`, deteccion de npcap con fake scapy y su caso
+defensivo). Suite del 2026-11-06: **759 passed, 3 skipped** (762 total; el skipped nuevo
+es el test de "sin scapy", que salta porque scapy ya esta instalado); `ruff check src
+tests` All checks passed; `mypy --strict src/m5wireless` sin issues (80 ficheros).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

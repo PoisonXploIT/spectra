@@ -91,8 +91,8 @@ Cada sesion deja en `data/sessions/<id>/`: `session.json`, `findings.json`,
   cierre).
 - [wardriving.md](wardriving.md): captura en movimiento con posicion, fuentes
   `wlan` y `pcap-live`, export GeoJSON/KML y protocolo de campo.
-- [captura-monitor.md](captura-monitor.md): requisitos y limitaciones de la fuente
-  `pcap-live`.
+- [pcap-live.md](pcap-live.md#instalacion): instalacion de scapy y npcap, como listar
+  interfaces y limitaciones de la fuente `pcap-live`.
 - [roadmap-hardware.md](roadmap-hardware.md): estado de adapters de hardware y la
   regla de gating (no se escribe codigo sin fixture real).
 - [legacy/](legacy/): documentacion del visor antiguo, conservada y avisada.

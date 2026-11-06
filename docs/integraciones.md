@@ -13,7 +13,7 @@ esta en [uso.md](uso.md).
 | [siem.md](siem.md) | Webhooks de cierre (generic, Discord, CEF), CSV para SIEM, Splunk HEC en vivo y bundle STIX 2.1 |
 | [mcp.md](mcp.md) | Servidor MCP local por stdio: sesiones, hallazgos, informe y cierre de sesion |
 | [wardriving.md](wardriving.md) | Captura en movimiento: fuentes `wlan` y `pcap-live`, posicion GPS por red, GeoJSON y KML |
-| [captura-monitor.md](captura-monitor.md) | Requisitos y limitaciones de la fuente `pcap-live` |
+| [pcap-live.md](pcap-live.md) | Instalacion (scapy + npcap), interfaces disponibles y limitaciones de la fuente `pcap-live` |
 | [roadmap-hardware.md](roadmap-hardware.md) | Adapters de hardware y la regla de gating (no se escribe codigo sin fixture real) |
 
 ## Resumen de las cuatro salidas

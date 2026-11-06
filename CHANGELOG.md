@@ -102,10 +102,29 @@ ese bump nunca se publico: en 4.1.0 se agrupa todo lo que se entrega desde v3.5.
   chromium stub). Cobertura: TOTAL 90%, `findings/` 98% (`engine.py` 100%), `report/` 99%
   (`pdf.py` 100%), `mcp/server.py` 81%.
 
+### H - Plan UI y hardware (V4.1.1, plan en el vault `PLAN-V4.1.1-UI-HARDWARE-2026-11-06.md`)
+
+- **H1.1-H1.3 (UI)**: degradado uniforme de paneles, coherencia de bordes/sombras en
+  paneles degradados y gate a11y medido con hallazgos renderizados (detalle y evidencia
+  en `SEGUIMIENTO.md`).
+- **H2.1 (dependencias opcionales y listado de interfaces)**: scapy 2.8.0 instalado en el
+  venv y npcap ya presente en `C:\Program Files\Npcap`. `m5wireless pcap-interfaces` sale 0
+  y lista 7 interfaces `\Device\NPF_...` (2026-11-06). `docs/captura-monitor.md` se renombra
+  a `docs/pcap-live.md` y gana la seccion **Instalacion** (scapy, npcap, permisos,
+  verificacion y el bloqueo real: no hay tarjeta WiFi USB en esta maquina, el Wi-Fi es un
+  Realtek 8852CE PCI-E interno). `pyproject.toml`: el extra `[pcap-live]` documenta que
+  npcap no es un paquete pip (driver de https://npcap.com) y `scapy>=2.5` pasa a `dev`.
+  `source/pcap_live_source.py`: nueva `_npcap_detected()` (conf `use_pcap` o nombres
+  `\Device\NPF_`) y `explain_requirements()` ya no dice "no disponible" cuando `ok` es True.
+  Comprobacion: `tests/test_pcap_live_source.py` (18 tests; 7 nuevos), suite **759 passed,
+  3 skipped** el 2026-11-06, `ruff check src tests` y `mypy --strict src/m5wireless` limpios.
+  Sin scapy el comando sigue sin reventar: salida 1 con mensaje instructivo (verificado
+  simulando la ausencia de la libreria).
+
 ### Como se comprueba (ejecutado el 2026-11-06)
 
 ```bash
-.venv/Scripts/python.exe -m pytest -q                     # 748 passed, 2 skipped en 62,71 s
+.venv/Scripts/python.exe -m pytest -q                     # 759 passed, 3 skipped (2026-11-06, tras H2.1)
 .venv/Scripts/python.exe -m ruff check src tests          # exit 0, All checks passed
 .venv/Scripts/python.exe -m ruff format --check src tests # exit 0
 .venv/Scripts/python.exe -m mypy --strict src/m5wireless  # exit 0, 80 source files

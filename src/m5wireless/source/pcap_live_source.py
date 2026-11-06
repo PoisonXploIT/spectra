@@ -81,6 +81,21 @@ def _load_scapy() -> Any:
         raise PcapLiveError(hint) from exc
 
 
+def _npcap_detected(scapy: Any) -> bool | None:
+    """Detectar si npcap esta operativo en Windows (orientativo, nunca un fallo).
+
+    Dos senales: el modo pcap/winpcap activado en la configuracion de Scapy y los
+    nombres `\\Device\\NPF_...` que npcap registra como interfaces.
+    """
+    try:
+        if getattr(scapy.config.conf, "use_pcap", False):
+            return True
+        names: list[Any] = list(getattr(scapy, "get_if_list", list)())
+        return any(str(name).startswith("\\Device\\NPF_") for name in names)
+    except (AttributeError, OSError, ValueError):  # defensivo: la deteccion es orientativa
+        return None
+
+
 def availability() -> dict[str, object]:
     """Estado de las dependencias de la captura en vivo (sin abrir la interfaz).
 
@@ -96,13 +111,8 @@ def availability() -> dict[str, object]:
     npcap_expected = sys.platform == "win32"
     npcap_detected: bool | None = None
     if scapy_ok and npcap_expected:
-        # Scapy expone la DLL de npcap/archivo pcap cargado; si no hay ninguna,
-        # el sniff raw fallara al abrir la interfaz.
-        try:
-            loaded = getattr(scapy.config.conf, "use_pcap", False)
-            npcap_detected = bool(loaded) or bool(getattr(scapy, "_NPCAP_INITIALIZED", False))
-        except (AttributeError, OSError, ValueError):  # defensivo: la deteccion es orientativa
-            npcap_detected = None
+        # Sin npcap el sniff raw fallara al abrir la interfaz: se avisa, no se aborta.
+        npcap_detected = _npcap_detected(scapy)
     status: dict[str, object] = {
         "ok": scapy_ok,
         "scapy": scapy_ok,
@@ -128,7 +138,19 @@ def availability() -> dict[str, object]:
 
 
 def explain_requirements(status: dict[str, object]) -> str:
-    """Texto instructivo para la consola cuando la fuente no puede arrancar."""
+    """Texto instructivo para la consola sobre la fuente `pcap-live`.
+
+    Con `ok` True devuelve una linea de estado y no un error: la CLI solo lo imprime
+    cuando la fuente no puede arrancar, pero el texto no debe contradecir el estado.
+    """
+    if status.get("ok"):
+        lines = [
+            "pcap-live: scapy disponible; elegir interfaz con m5wireless pcap-interfaces"
+        ]
+        if status.get("npcap_expected") and status.get("npcap_detected") is False:
+            lines.append("  aviso: npcap no detectado en Windows: instalar https://npcap.com")
+        lines.append(f"  ayuda: {status.get('ayuda', '')}")
+        return "\n".join(lines)
     lines = ["m5wireless: fuente pcap-live no disponible"]
     motivo = str(status.get("motivo") or "dependencias o permisos insuficientes")
     lines.append(f"  motivo: {motivo}")

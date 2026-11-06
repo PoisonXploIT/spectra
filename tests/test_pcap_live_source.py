@@ -21,6 +21,7 @@ from m5wireless.parser.registry import get_parser
 from m5wireless.source.pcap_live_source import (
     PcapLiveError,
     PcapLiveSource,
+    _npcap_detected,
     availability,
     explain_requirements,
     list_interfaces,
@@ -291,3 +292,100 @@ def test_list_interfaces_without_scapy_raises_instructive_error():
 def test_empty_interface_rejected():
     with pytest.raises(PcapLiveError):
         PcapLiveSource(interface="")
+
+
+# ---- H2.1: comando pcap-interfaces y deteccion de npcap ----
+
+
+def test_pcap_interfaces_lists_interfaces(monkeypatch, capsys):
+    """Con scapy instalado, `pcap-interfaces` imprime las interfaces y sale 0."""
+    from m5wireless.source import pcap_live_source
+
+    monkeypatch.setattr(
+        pcap_live_source,
+        "availability",
+        lambda: {"ok": True, "scapy": True, "motivo": "", "ayuda": "modo monitor"},
+    )
+    monkeypatch.setattr(
+        pcap_live_source,
+        "list_interfaces",
+        lambda: ["\\Device\\NPF_{1111}", "\\Device\\NPF_{2222}"],
+    )
+    assert cli.main(["pcap-interfaces"]) == 0
+    out = capsys.readouterr().out
+    assert "NPF_{1111}" in out and "NPF_{2222}" in out
+
+
+def test_pcap_interfaces_without_scapy_keeps_instructive_message(monkeypatch, capsys):
+    """Sin scapy no hay crash: salida 1, mensaje con el pip y sin traceback."""
+    from m5wireless.source import pcap_live_source
+
+    monkeypatch.setattr(
+        pcap_live_source,
+        "availability",
+        lambda: {
+            "ok": False,
+            "motivo": "scapy no esta instalado",
+            "ayuda": "pip install 'm5wireless[pcap-live]'",
+        },
+    )
+    assert cli.main(["pcap-interfaces"]) == 1
+    err = capsys.readouterr().err
+    assert "no disponible" in err and "pip install" in err
+    assert "Traceback" not in err
+
+
+def test_pcap_interfaces_no_interface_explains_monitor(monkeypatch, capsys):
+    """Scapy instalado pero sin interfaz abrible: salida 2 y pista del modo monitor."""
+    from m5wireless.source import pcap_live_source
+
+    monkeypatch.setattr(pcap_live_source, "availability", lambda: {"ok": True, "motivo": ""})
+    monkeypatch.setattr(pcap_live_source, "list_interfaces", list)
+    assert cli.main(["pcap-interfaces"]) == 2
+    assert "modo monitor" in capsys.readouterr().err
+
+
+def test_explain_requirements_is_honest_when_scapy_is_present():
+    """Con ok True el texto no puede decir 'no disponible' (corregido H2.1)."""
+    text = explain_requirements(
+        {"ok": True, "scapy": True, "npcap_expected": True, "npcap_detected": True, "ayuda": "x"}
+    )
+    assert "no disponible" not in text
+    assert "scapy disponible" in text
+
+
+def test_explain_requirements_warns_when_npcap_missing():
+    text = explain_requirements(
+        {"ok": True, "scapy": True, "npcap_expected": True, "npcap_detected": False, "ayuda": "y"}
+    )
+    assert "npcap" in text.lower()
+
+
+def test_npcap_detected_reads_scapy_signals():
+    """La deteccion de npcap usa la conf de Scapy o los nombres NPF_ de las interfaces."""
+    from types import SimpleNamespace
+
+    class FakeScapy:
+        config = SimpleNamespace(conf=SimpleNamespace(use_pcap=True))
+        get_if_list = staticmethod(list)
+
+    assert _npcap_detected(FakeScapy()) is True
+
+    class FakeScapyNoPcap:
+        config = SimpleNamespace(conf=SimpleNamespace(use_pcap=False))
+        get_if_list = staticmethod(lambda: ["\\Device\\NPF_{AABB}", "eth0"])
+
+    assert _npcap_detected(FakeScapyNoPcap()) is True
+
+    class FakeScapyNothing:
+        config = SimpleNamespace(conf=SimpleNamespace(use_pcap=False))
+        get_if_list = staticmethod(lambda: ["eth0"])
+
+    assert _npcap_detected(FakeScapyNothing()) is False
+
+
+def test_npcap_detected_is_defensive():
+    """Un Scapy raro (sin conf ni get_if_list) no derriba la app: devuelve None."""
+    from types import SimpleNamespace
+
+    assert _npcap_detected(SimpleNamespace()) is None

@@ -24,7 +24,7 @@ entran en el repositorio.
 | Fuente | Comando | Requisito |
 |---|---|---|
 | `wlan` | `run --source wlan` | Antena WiFi del PC; sin hardware externo |
-| `pcap-live` | `run --source pcap-live --interface <nombre>` | Tarjeta USB WiFi en modo promiscuo; extra `pcap-live` (scapy) y, en Windows, npcap y permisos de administrador. Detalle en [captura-monitor.md](captura-monitor.md) |
+| `pcap-live` | `run --source pcap-live --interface <nombre>` | Tarjeta USB WiFi en modo promiscuo; extra `pcap-live` (scapy) y, en Windows, npcap y permisos de administrador. Detalle en [pcap-live.md](pcap-live.md) |
 | `serial` | `run --source serial --port COM3` | M5Stick/Marauder con `pyserial` |
 | `bruce` / `bruce-web` | `run --source bruce` | M5Stick con Bruce, por serial o por su WebUI |
 | `sdcard` | `run --source sdcard --sdcard-dir E:/` | Tarjeta del dispositivo montada en el PC |
@@ -170,6 +170,6 @@ Por API, descargable desde la consola:
 - La suite completa, el 2026-11-06: 717 passed, 2 skipped; `ruff check src tests`
   y `mypy --strict src/m5wireless` sin avisos.
 
-Docs relacionadas: [captura-monitor.md](captura-monitor.md) (fuente `pcap-live`),
+Docs relacionadas: [pcap-live.md](pcap-live.md) (fuente `pcap-live`),
 [uso.md](uso.md) (flujo de cierre y entrega) y [siem.md](siem.md) (salidas a
 SIEM y TIP).
