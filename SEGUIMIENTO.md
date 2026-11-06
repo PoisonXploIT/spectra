@@ -7,8 +7,10 @@ tras overflow de contexto, sin necesidad de compactar.
 Última actualización: 2026-11-06 — G1.1 a G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1,
 G3.3, G4.2, G4.3, G5.1 (documentacion de SIEM, MCP y wardriving), G5.2 (tests e2e de
 integraciones), G5.3 (bump a 4.1.0 y guia de release, sin tag ni publicacion), H1.1-H1.3,
-H2.1 y H2.2 (modo monitor: seccion nueva en `docs/pcap-live.md`, bloqueada por hardware y
-con tres defectos corregidos en `pcap-live`) cerradas
+H2.1, H2.2 y H2.3 (modo monitor y cadena `pcap-live`: secciones nuevas en
+`docs/pcap-live.md`, bloqueadas por hardware y con tres defectos corregidos en `pcap-live`)
+**y H3.1** (bump a **4.1.1**, entrada de CHANGELOG con H1-H2 y nueva ficha
+`docs/COMANDOS-RELEASE-v4.1.1.md`) cerradas
 (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
@@ -17,8 +19,9 @@ de BSSID, consentimiento documentado de pruebas activas y captura 802.11 en vivo
 con Scapy/npcap); fases T-F1 a T-F5
 ya estaban cerradas en `main`.
 Última release publicada en GitHub: v3.5.0. Última publicada en PyPI: v3.4.0. El repo esta
-en **4.1.0** (bump local del 2026-11-06; tag `v4.1.0` y release pendientes del OK del usuario,
-comandos en `docs/COMANDOS-RELEASE-v4.1.0.md`). Plan y decisiones en el vault
+en **4.1.1** (bump local del 2026-11-06; los tags `v4.1.0` y `v4.1.1` y sus releases estan
+pendientes del OK del usuario; comandos en `docs/COMANDOS-RELEASE-v4.1.1.md` y, para la
+4.1.0, en `docs/COMANDOS-RELEASE-v4.1.0.md`). Plan y decisiones en el vault
 `40-IA\PROYECTOS\m5wireless\` (indice `000_m5wireless.md`).
 Roadmap actual: seccion 'Continuar' — unificacion de fuentes; quedan los
 items 2 (Marauder WebUI) y 3 (IQ HackRF), ambos gated por
@@ -53,7 +56,7 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-753 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+766 passed + 3 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
 (`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML), G4.3
 (coordenada por red, wardriving) y G5.2 (tests e2e de integraciones: 17 tests en
 `tests/test_e2e_integrations.py` + 14 unitarios de refuerzo; cobertura 90% global,
@@ -301,6 +304,19 @@ fixtures (regla dura del repo): SSID `Red-Test-A`, BSSID `12:34:56:78:9a:bc` y M
 `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin issues
 (80 ficheros). Pendiente: `data/bruce_HS_E051630EB6EA_MiFibra-B6E8.pcap` (nombre y
 contenido con SSID de terceros) y `data/ejemplo-sessions*` no se han tocado.
+H3.1 cerrada (2026-11-06, bump a 4.1.1 y documentacion de release): `pyproject.toml` pasa de
+`4.1.0` a `4.1.1`; la metadata del editable se refresca renombrando
+`.venv\Lib\site-packages\m5stick_wireless_viewer-4.1.0.dist-info` a
+`m5stick_wireless_viewer-4.1.1.dist-info` y poniendo `Version: 4.1.1` en su `METADATA`
+(sin red y sin hatchling en el venv no se puede `pip install -e .`; comprobado el 2026-11-06,
+no hay hatchling instalado). Evidencia: `grep -n 'version = ' pyproject.toml` da
+`version = "4.1.1"`; `m5wireless --version` responde **4.1.1**; `pytest -q` **766 passed,
+3 skipped** (68,17 s); `ruff check src tests` All checks passed; `mypy --strict src/m5wireless`
+sin issues (80 ficheros); CHANGELOG.md abre con `4.1.1 - 2026-11-06 (preparada, pendiente de
+publicar)` resumiendo H1.1-H1.3 y H2.1-H2.3 con sus comprobaciones; ficha nueva
+`docs/COMANDOS-RELEASE-v4.1.1.md` (orden de cierre, bloqueo de PyPI y Docker). **NO** se
+taguea, **NO** se hace push, **NO** se publica en PyPI: ASK_USER. `git tag -l` sigue sin
+`v4.1.1` (ultimo tag `v4.0.0`).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin

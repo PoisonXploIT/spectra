@@ -3,6 +3,68 @@
 Formato por versiones: cada entrada describe lo que cambia y cómo se comprueba.
 El seguimiento detallado por fases está en `SEGUIMIENTO.md`.
 
+## 4.1.1 - 2026-11-06 (preparada, pendiente de publicar)
+
+Bump de parcheo sobre 4.1.0: `pyproject.toml` pasa de `4.1.0` a `4.1.1`. Lo que se entrega
+desde el ultimo bump es la linea H (UI con degradado azul y tarjeta USB promiscua), H1.1 a
+H1.3 y H2.1 a H2.3, ya cerradas en `main`.
+
+El tag `v4.1.1`, la release de GitHub y la publicacion en PyPI **no** se han ejecutado:
+requieren OK explicito del usuario (ASK_USER). El orden de cierre y el bloqueo de PyPI estan
+en `docs/COMANDOS-RELEASE-v4.1.1.md`.
+
+Comprobacion del bump en disco (2026-11-06): `grep -n 'version = ' pyproject.toml` da
+`version = "4.1.1"`; `.venv/Scripts/python.exe -m m5wireless.cli --version` responde `4.1.1`
+(hay que refrescar la metadata del editable: `pip install -e .`, y sin red renombrar el
+`dist-info` del venv a `m5stick_wireless_viewer-4.1.1.dist-info` y poner `Version: 4.1.1` en
+su `METADATA`, como se hizo el 2026-11-06); `git tag -l` no contiene `v4.1.1` (el ultimo tag
+sigue siendo `v4.0.0`). Calidad del cierre (2026-11-06): `pytest -q` **766 passed, 3 skipped**
+en 68,17 s; `ruff check src tests` All checks passed; `mypy --strict src/m5wireless` sin
+issues en 80 ficheros.
+
+### H1 - Estetica UI: degradado azul `#214ea7` en los paneles
+
+- **H1.1 degradado uniforme**: variables `--panel-gradient-start` y `--panel-gradient` en
+  `:root` (`src/m5wireless/web/static/css/style.css`) aplicadas a `.panel`, `.stat`,
+  `.console-panel` y `.tech-panel`; el hex no aparece fuera de `:root` y el fondo viejo queda
+  documentado para rollback. Comprobacion: `grep -n '214ea7' .../style.css` devuelve una
+  linea y el test `test_panels_share_the_blue_gradient`.
+- **H1.2 coherencia de bordes, sombras y estados**: el degradado cierra al 70 % de altura;
+  `--text-on-band: #c9d1d9` para etiquetas y notas sobre la banda azul; badges, chips y
+  `.btn-ghost` con superficie solida. Medidor propio de contraste con fondo efectivo:
+  minimo **4,88:1** en `/` y **4,70:1** en `/evaluacion`, 0 offenders. Comprobacion:
+  `test_chrome_inside_gradient_panels_stays_legible`.
+- **H1.3 accesibilidad y responsive**: `scripts/a11y_gate.py --width 390` con 0 violaciones
+  serious/critical y 0 desbordamientos (scrollWidth 375 px). Se corrige un SyntaxError en
+  `assessment.js` que dejaba el gate midiendo una pagina vacia (falso positivo); los gates
+  ahora fallan si la sesion seleccionada no pinta hallazgos. Tres tests nuevos en
+  `tests/test_web_ui.py`.
+
+### H2 - Tarjeta USB promiscua y fuente `pcap-live`
+
+- **H2.1 dependencias y listado de interfaces**: scapy 2.8.0 en el venv, npcap presente;
+  extra `[pcap-live]` documentado y scapy anadido a `dev`; `m5wireless pcap-interfaces` lista
+  7 interfaces y sigue siendo instructivo sin scapy (exit 1, mensaje con motivo y ayuda).
+  `docs/captura-monitor.md` pasa a `docs/pcap-live.md` con seccion Instalacion. 7 tests
+  nuevos en `tests/test_pcap_live_source.py`.
+- **H2.2 modo monitor, BLOQUEADO por hardware (documentado, no inventado)**: la unica WiFi
+  USB pinchada (VIA USB2.0 WLAN, `VID_040D&PID_3801`) esta sin driver y en `Status = Error`;
+  el Wi-Fi interno Realtek 8852CE no admite monitor en Windows. Prueba real de 15 s: 598
+  paquetes, 0 con capa Dot11, linktype 2048. Se documenta en `docs/pcap-live.md#modo-monitor`
+  con la seccion BLOQUEADO y se corrigen tres defectos: `--interface`, `--pcap-batch`,
+  `--pcap-duration` y `--pcap-max-frames` no llegaban a la config; `scapy.sniff(interface=...)`
+  peta en Scapy 2.8.0 (corregido a `iface=`); los paquetes Ethernet de npcap fabricaban
+  `probe response` falsos y ahora se descartan con `non_dot11_frames` en el status. 4 tests
+  nuevos.
+- **H2.3 validacion de la cadena end-to-end, BLOQUEADO por hardware**: `m5wireless run
+  --source pcap-live --interface ... --pcap-duration 25 --no-web` sale 0 sin traceback con
+  396 paquetes, 0 frames 802.11 y artifact de 24 bytes; el servidor real responde
+  `GET /api/networks` 200 con `{"networks":[]}`. La cadena si esta validada con frames
+  inyectados: 5 frames de gestion, 4 `NetworkSeen`, 3 redes, 6 hallazgos y `report.md` /
+  `report.html` con `WIFI-OPEN` (test nuevo
+  `test_pcap_live_chain_reaches_session_report_with_wifi_open`). Saneado de SSID, BSSID y MAC
+  reales en fixtures y docstrings (regla dura del repo).
+
 ## 4.1.0 - 2026-11-06 (preparada, pendiente de publicar)
 
 Bump de version y preparacion de la release: `pyproject.toml` pasa de `4.0.0` a `4.1.0`.
