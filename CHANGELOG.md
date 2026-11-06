@@ -96,7 +96,7 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   geometria `Point` (2 placemarks KML). Evidencia de tests:
   `tests/test_wardriving.py` (21 tests con mocks de ubicacion: estampa, ausencia
   de GPS, no pisan la coordenada previa, migracion de BD antigua, GeoJSON/KML,
-  API/SSE y validacion de rangos). Suite tras el cambio: 715 passed, 2 skipped;
+  API/SSE y validacion de rangos). Suite tras el cambio: 717 passed, 2 skipped (2026-11-06);
   ruff y `mypy --strict` limpios. Sin receptor GPS real en esta maquina: la
   coordenada se declara por `--lat/--lon` o entorno; la via hardware sigue
   siendo best effort como en G4.2.

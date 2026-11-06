@@ -48,7 +48,7 @@ modulo siguen siendo `m5wireless`; el paquete de PyPI sigue siendo
 m5stick-wireless-viewer) en C:\Users\usuario\m5stick-wireless-viewer
 (rama main; v3.4.0 publicada en PyPI con importador de capturas;
 394 tests passed + 2 skipped; ruff + mypy --strict limpios; la suite esta hoy (2026-11-06) en
-695 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
+717 passed + 2 skipped tras G1.1-G1.4, G2.1, G2.2, G2.3, G3.1, G3.2, G4.1, G3.3
 (`pcap-live`), G4.2 (posicion GPS opcional + export GeoJSON/KML) y G4.3
 (coordenada por red, wardriving). Lee SEGUIMIENTO.md
 (changelog v3.4.0). G2.3 cerrada (2026-11-06): pestana Historial en `/evaluacion` con sesiones
@@ -122,7 +122,7 @@ al punto de la sesion (`position_source`, `metadata.positioned_networks`); KML e
 --lon -3.0 --max-scans 1 --no-web --db-path data/wardriving-check.db` (1/1 redes con
 coordenada) y `export --session 20261106-viva --fmt geojson|kml` (features con Point,
 2 placemarks). `tests/test_wardriving.py` (21 tests con mocks de ubicacion). Suite:
-715 passed, 2 skipped; ruff y mypy --strict limpios.
+717 passed, 2 skipped (re-verificado 2026-11-06); ruff y mypy --strict limpios.
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
