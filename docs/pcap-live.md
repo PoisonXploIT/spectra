@@ -259,3 +259,30 @@ passed, 3 skipped; `ruff check src tests` y `mypy --strict src/m5wireless` limpi
 Nota honesta: no se ha probado con una tarjeta USB real en modo monitor en esta maquina
 (no hay hardware USB WiFi; ver Instalacion). La deteccion de interfaz delega en Scapy
 (`list_interfaces()`) y en la linea de estado de la propia fuente.
+
+## Tests e2e de captura en vivo (H3.2, 2026-11-06)
+
+`tests/test_pcap_live_e2e.py` separa lo que se puede probar sin hardware de lo que exige
+una interfaz en modo monitor. Regla dura: **una captura real nunca se inventa**.
+
+| Test | Que hace | Si no hay hardware |
+|---|---|---|
+| `test_e2e_real_capture_short_if_monitor_capable` | abre la interfaz, captura 3 s, para, exige al menos 1 red, reler el pcap acumulado con `PcapParser` y cerrar la cadena (colector -> SQLite -> hallazgos -> informe) | `pytest.skip` con la evidencia medida (paquetes, `non_dot11_frames`, 0 frames de gestion) |
+| `test_e2e_chain_with_injected_frames_end_to_end` | cadena completa con frames 802.11 **sinteticos** construidos en el test (SSID/BSSID inventados a proposito) | corre siempre |
+| `test_e2e_no_capture_means_no_invented_networks` | sniffer que entrega paquetes `Ether`: la cadena cierra con 0 redes y 0 hallazgos y la fuente avisa "no esta en modo monitor" | corre siempre |
+| `test_e2e_monitor_block_is_documented` | comprueba que el bloqueo de hardware sigue escrito en `docs/pcap-live.md` y en `SEGUIMIENTO.md` | corre siempre |
+| `test_e2e_requirements_contract_without_hardware` | `availability()` y `explain_requirements()` explican que falta sin prometer capturas | corre siempre |
+
+Ejecutar la rama real con un adaptador USB en modo monitor:
+
+```bash
+m5wireless pcap-interfaces
+set M5W_PCAP_E2E_INTERFACE=\Device\NPF_{GUID-de-la-tarjeta}
+pytest -q tests/test_pcap_live_e2e.py -k real_capture
+```
+
+El carril real se auto-limita a 3 interfaces y 3 segundos por interfaz para no alargar la
+suite. Medido el 2026-11-06 en esta maquina (sin `M5W_PCAP_E2E_INTERFACE`): la interfaz
+Wi-Fi `\Device\NPF_{5E5577BF-...}` entrega 50 paquetes en 3 s con **0 frames 802.11**, el
+test se SITA y `pytest -q` sigue verde. El test no falla ni fabrica redes cuando no hay
+monitor: eso es precisamente lo que se pide.

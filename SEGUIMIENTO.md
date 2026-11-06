@@ -10,7 +10,8 @@ integraciones), G5.3 (bump a 4.1.0 y guia de release, sin tag ni publicacion), H
 H2.1, H2.2 y H2.3 (modo monitor y cadena `pcap-live`: secciones nuevas en
 `docs/pcap-live.md`, bloqueadas por hardware y con tres defectos corregidos en `pcap-live`)
 **y H3.1** (bump a **4.1.1**, entrada de CHANGELOG con H1-H2 y nueva ficha
-`docs/COMANDOS-RELEASE-v4.1.1.md`) cerradas
+`docs/COMANDOS-RELEASE-v4.1.1.md`) **y H3.2** (tests e2e de `pcap-live`: captura real
+intentada con `pytest.skip` honesto si no hay modo monitor) cerradas
 (JSON normalizado,
 webhook CEF, export STIX 2.1, servidor MCP, `diff`
 entre sesiones, regla `WIFI-CONFIG-DRIFT`, pestana **Historial** en
@@ -317,6 +318,23 @@ publicar)` resumiendo H1.1-H1.3 y H2.1-H2.3 con sus comprobaciones; ficha nueva
 `docs/COMANDOS-RELEASE-v4.1.1.md` (orden de cierre, bloqueo de PyPI y Docker). **NO** se
 taguea, **NO** se hace push, **NO** se publica en PyPI: ASK_USER. `git tag -l` sigue sin
 `v4.1.1` (ultimo tag `v4.0.0`).
+H3.2 cerrada (2026-11-06, tests e2e de `pcap-live`): test nuevo `tests/test_pcap_live_e2e.py`
+con dos carriles. (1) `test_e2e_real_capture_short_if_monitor_capable` INTENTA una captura
+real de 3 s (scapy + npcap, maximo 3 interfaces, 120 frames), para la fuente, y si la
+interfaz entrega frames 802.11 exige al menos 1 red, reler el pcap acumulado con `PcapParser`
+(uso del pcap real) y cerrar la cadena colector -> SQLite -> hallazgos -> informe; si no
+entrega frames 802.11 se SITA (`pytest.skip`) imprimiendo la evidencia medida, sin inventar
+captura. (2) Tests condicionales/documentales que corren siempre: cadena e2e con frames
+802.11 sinteticos (SSID/BSSID inventados a proposito), cierre con 0 redes y 0 hallazgos
+cuando la sniffer entrega paquetes `Ether` (la fuente avisa "no esta en modo monitor"), y
+`test_e2e_monitor_block_is_documented`, que exige que el bloqueo de H2.2/H2.3 siga escrito
+en `docs/pcap-live.md` y en este fichero. Evidencia real medida el 2026-11-06: 8 interfaces
+NPF, la Wi-Fi de esta maquina da 50 paquetes en 3 s y 0 frames 802.11, asi que el carril
+real se SITA y la suite no falla. Seccion nueva `## Tests e2e de captura en vivo
+(H3.2, 2026-11-06)` en `docs/pcap-live.md` con la tabla de tests y como activar la captura
+real (`M5W_PCAP_E2E_INTERFACE`). Suite del cierre (2026-11-06): **770 passed, 4 skipped** en 75,13 s (los 5 tests de
+`test_pcap_live_e2e.py`: 4 pasan y 1 se SITA por falta de modo monitor); `ruff check src
+tests` All checks passed; `mypy --strict src/m5wireless` sin issues (80 ficheros).
 Trabajo ulterior NO gated: solo los items 2 (adapter WebUI de
 Marauder reutilizando BruceWebClient) y 3 (parser IQ de HackRF) de la
 seccion 'Continuar', ambos gated por hardware/muestra real — sin
