@@ -811,7 +811,10 @@ td.time {
 /* ---- cuadro de nuevas redes wifi (fuente wlan: antena del PC) ---- */
 
 .new-wifi {
-  margin-top: 14px;
+  /* G3.2-follow-up: el panel vive dentro de .grid, asi que el grid ya da
+     el gap entre paneles. No aplicamos margin-top propio para evitar que
+     se separe visualmente del panel de redes. */
+  min-width: 0;
 }
 
 .new-wifi-list {

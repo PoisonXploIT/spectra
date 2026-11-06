@@ -3,21 +3,21 @@
 > Spectra convierte una captura WiFi en un informe defendible con hallazgos, evidencia y cadena de custodia.
 
 - Marca: Spectra
-- Sesion: `20261031-demo-de-evaluacion`
+- Sesion: `20261106-demo-de-evaluacion`
 - Cliente: Cliente demo
 - Operador: Spectra (demo)
 - Lugar: no declarado
 - Dispositivo: no declarado
 - Fuente: file
-- Periodo: 2026-10-31T19:29:23.039179+00:00 a 2026-10-31T19:29:23.167428+00:00
+- Periodo: 2026-11-06T15:15:49.797997+00:00 a 2026-11-06T15:15:49.921152+00:00
 - Estado de la sesion: cerrada
 - Aplicacion: Spectra 4.0.0
 - Catalogo de reglas: v1
-- Generado: 2026-10-31T19:29:23.171937+00:00
+- Generado: 2026-11-06T15:15:49.925151+00:00
 
 ## Resumen ejecutivo
 
-La sesion 'Demo de evaluacion' (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T19:29:23.039179+00:00 y 2026-10-31T19:29:23.167428+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
+La sesion 'Demo de evaluacion' (20261106-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-11-06T15:15:49.797997+00:00 y 2026-11-06T15:15:49.921152+00:00; la fuente de datos es 'file' y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.
 
 El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de 'Oficina-A' (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 2 comprobaciones no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.
 
@@ -33,6 +33,7 @@ El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), d
 ## Alcance y metodo
 
 - Alcance declarado: no declarado
+- Autorizacion para pruebas activas: No declarada
 - Metodo: captura pasiva de redes y clientes mediante firmware de auditoria; evaluacion con 5 categorias de severidad y un catalogo determinista de reglas (v1).
 - Redes observadas: 5; clientes observados: 2; observaciones: 37.
 
@@ -174,12 +175,12 @@ Estos campos no se han declarado al crear la sesion. **Restan defendibilidad al 
 ## Limitaciones
 
 - La seguridad de cada red solo se evalua si la fuente de datos la aporta. Los logs de firmware no incluyen campo de seguridad, por lo que las reglas dependientes (red abierta, WEP, gemelo malicioso) no disparan con logs puros.
-- No se realizan pruebas activas: el informe describe lo observado, no lo probado.
+- No se realizan pruebas activas: el informe describe lo observado, no lo probado. No hay autorizacion escrita declarada, por lo que tampoco cabria realizarlas.
 - Una red vista una sola vez no puede auditarse; queda como hallazgo informativo.
 
 ## Integridad de la evidencia
 
-- Hash de la evidencia (JSON canonico): `c77dbe449430db57a33654a073b5e8eab56eb2cad2730843a13cc0548807b791`
+- Hash de la evidencia (JSON canonico): `0025318df991d04738d8ef99ec8b59e1f288436415f3c2991af4953f149db06c`
 
 | Artefacto | Ruta relativa | Bytes | SHA-256 |
 |---|---|---|---|
@@ -188,5 +189,5 @@ Estos campos no se han declarado al crear la sesion. **Restan defendibilidad al 
 ## Autoria
 
 - Elaborado por: Spectra (demo)
-- Fecha de generacion: 2026-10-31T19:29:23.171937+00:00
+- Fecha de generacion: 2026-11-06T15:15:49.925151+00:00
 

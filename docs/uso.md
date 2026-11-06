@@ -29,9 +29,17 @@ artefactos y, si hay webhook configurado, envia el evento `session.closed`.
 
 ```bash
 m5wireless session --nombre "Auditoria WiFi" --cliente Acme --operador Sammi \
-  --lugar "Planta 2" --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2"
+  --lugar "Planta 2" --alcance "Redes del piso 2" --dispositivo "M5StickC Plus2" \
+  --active-scan-authorized --active-scan-auth-id Aut-123
 m5wireless close --session 20261024-demo --csv hallazgos.csv
 ```
+
+`--active-scan-authorized` (con `--no-active-scan-authorized` para retirarla) y
+`--active-scan-auth-id` registran la autorizacion escrita para pruebas activas:
+se declara su existencia y su referencia documental, no se ejecuta ninguna prueba.
+El informe refleja el estado en "Alcance y metodo" (con el ID, "Autorizada sin
+referencia documental" si solo se marca la casilla, o "No declarada" si no se
+declara nada).
 
 En `data/sessions/<id>/` quedan `session.json`, `findings.json`, `findings.csv`,
 `report.md`, `report.html`, `report.pdf`, `evidence.json`, `hashes.json` y

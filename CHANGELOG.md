@@ -40,6 +40,17 @@ publicación en PyPI **no** se han ejecutado: requieren OK explícito del usuari
   1 BSSID -> 0 BSSID; con el TTL defecto ambas siguen presentes tras el segundo escaneo
   y la que no reaparece queda marcada como antigua sin borrarse) y
   `python -m m5wireless.cli wifi` sigue saliendo 0.
+- **Consentimiento de pruebas activas (G4.1, 2026-11-06)**: `Session` añade
+  `active_scan_authorized: bool` y `active_scan_auth_id: str` (defecto: no declarada), con
+  validación de tipos y `active_scan_status()` para el estado. `create_session` y
+  `get_live_session` los aceptan; `close_session` los conserva; SQLite migra las columnas con
+  `ALTER` en BD antiguas. CLI: `--active-scan-auth-id` y `--active-scan-authorized`
+  (`BooleanOptionalAction`) en `session`, `run`, `report`, `close` y `demo`. UI de `/evaluacion`:
+  casilla "Autorizacion para pruebas activas" + campo "ID de la autorizacion".
+  `report.md` y `report.html` muestran "Autorizacion para pruebas activas: Aut-123" en Alcance y
+  metodo, y adaptan la limitación (si hay autorización, remite a ella; si no, avisa de que no la
+  hay). No se ejecuta ninguna prueba activa: solo se registra la declaración. Comprobación:
+  `tests/test_session_active_auth.py` (17 tests, incluidos demo CLI con y sin flag y BD antigua).
 - **Fuente `wlan` (antena WiFi del propio PC, 2026-11-04)**: `WlanSource` sondea
   `netsh wlan show networks mode=bssid` en un hilo con reintentos y backoff; parser
   `wlan_scan` (stateful, etiquetas en español e inglés) extrae SSID, BSSID, canal, banda,

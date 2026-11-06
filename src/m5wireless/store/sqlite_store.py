@@ -472,7 +472,7 @@ class SQLiteStore(AbstractStore):
                 artifacts = excluded.artifacts,
                 active_scan_authorized = excluded.active_scan_authorized,
                 active_scan_auth_id = excluded.active_scan_auth_id
-            """
+            """,
             (
                 session.id,
                 session.nombre,

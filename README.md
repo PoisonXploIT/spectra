@@ -123,7 +123,11 @@ captura no contiene.
   trabaja sobre lo que esas fuentes (o el stick) producen.
 - **No hace pruebas activas.** No inyecta trafico, no ataca APs, no fuerza autenticaciones, no
   descifra nada. Solo lee y evalua lo capturado. Cualquier prueba activa requiere autorizacion
-  escrita del titular de la red; este proyecto no la ejecuta ni la facilita.
+  escrita del titular de la red; este proyecto no la ejecuta ni la facilita. Lo que si registra
+  es esa autorizacion: `--active-scan-authorized` y `--active-scan-auth-id Aut-123` (o la casilla
+  y el campo en `/evaluacion`) dejan constancia del consentimiento en la sesion, y el informe
+  lo refleja en "Alcance y metodo" como "Autorizacion para pruebas activas: Aut-123", "Autorizada
+  sin referencia documental" o "No declarada".
 - **La seguridad de la red solo se evalua si la fuente la aporta.** Una red sin hallazgo no es una
   red segura: puede ser una red que el firmware no reporto (seguridad, canal o clientes ausentes en
   el log). El informe lista expresamente las comprobaciones no evaluadas por falta de dato.

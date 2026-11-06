@@ -202,15 +202,14 @@ def get_live_session(
 ) -> Session:
     """Sesion viva implicita: la que usa quien no crea una explicita.
 
-    Si la sesion ya existe, la autorizacion de pruebas activas se suma: un
-    flag posterior no borra una referencia ya declarada.
+    Si la sesion ya existe, los flags de autorizacion se fusionan: una llamada
+    sin flags no borra una referencia ya declarada, y una referencia nueva
+    declarada expresamente sustituye a la anterior.
     """
     session_id = f"{utc_now():%Y%m%d}-{LIVE_SESSION_SUFFIX}"
     existing = store.get_session(session_id)
     if existing is not None:
         if not (active_scan_authorized or active_scan_auth_id):
-            return existing
-        if existing.active_scan_authorized or existing.active_scan_auth_id:
             return existing
         merged = Session(
             id=existing.id,

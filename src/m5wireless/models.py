@@ -205,11 +205,11 @@ class Session:
         if self.estado == "cerrada" and self.fin is None:
             raise ValueError("una sesion cerrada necesita fecha de cierre (fin)")
         if not isinstance(self.active_scan_authorized, bool):
-            raise ValueError(
+            raise TypeError(
                 f"active_scan_authorized debe ser un booleano: {self.active_scan_authorized!r}"
             )
         if not isinstance(self.active_scan_auth_id, str):
-            raise ValueError(
+            raise TypeError(
                 f"active_scan_auth_id debe ser una cadena: {self.active_scan_auth_id!r}"
             )
 

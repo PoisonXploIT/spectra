@@ -70,9 +70,9 @@ def test_status_authorized_without_reference_is_said_loudly() -> None:
 
 def test_wrong_types_are_rejected() -> None:
     """Un 'si' suelto o un ID numerico no pueden colarse en la sesion."""
-    with pytest.raises(ValueError, match="active_scan_authorized"):
+    with pytest.raises(TypeError, match="active_scan_authorized"):
         Session(id="20261106-mala", nombre="Mal tipo", active_scan_authorized="si")
-    with pytest.raises(ValueError, match="active_scan_auth_id"):
+    with pytest.raises(TypeError, match="active_scan_auth_id"):
         Session(id="20261106-mala2", nombre="Mal tipo", active_scan_auth_id=123)
 
 

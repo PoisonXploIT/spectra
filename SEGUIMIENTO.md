@@ -52,6 +52,13 @@ llama a `GET /api/sessions/diff` (equivalente a `m5wireless diff --session-a ...
 G3.1 cerrada (2026-11-06): `/evaluacion` permite subir un pcap desde el panel
 **Importar pcap** (`POST /api/sessions/{id}/import/pcap`, cuerpo raw octet-stream,
 sin python-multipart); la sesion cerrada responde 409.
+Correccion (2026-11-06, G3.2 follow-up): el panel "Nuevas redes wifi" seguia
+visualmente desencajado porque estaba fuera de `<main class="grid">`. Se movio
+el `<section class="panel new-wifi">` dentro de `<main class="grid">` justo
+antes del panel de la tabla de redes, y se quito el `margin-top: 14px` propio
+que lo separaba del resto. Calidad verificada: pytest 637 passed, 2 skipped;
+ruff y mypy --strict limpios.
+
 G3.2 cerrada (2026-11-06): la fluctuacion de escaneos de netsh no elimina redes.
 `WlanSource` mantiene un baseline en memoria de BSSIDs vistos (`baseline_bssids()`,
 `visible_bssids()`) y el store calcula la antiguedad con `last_seen`: `ttl_sec()`,

@@ -71,24 +71,24 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 <div class='cover-meta'>
 <div><dt>Operador</dt><dd>Spectra (demo)</dd></div>
 <div><dt>Cliente</dt><dd>Cliente demo</dd></div>
-<div><dt>Fecha</dt><dd>2026-10-31T19:29:23.171937+00:00</dd></div>
+<div><dt>Fecha</dt><dd>2026-11-06T15:15:49.925151+00:00</dd></div>
 <div><dt>Version</dt><dd>Spectra 4.0.0</dd></div>
 <div><dt>Catalogo de reglas</dt><dd>v1</dd></div>
-<div><dt>Sesion</dt><dd><code>20261031-demo-de-evaluacion</code></dd></div>
+<div><dt>Sesion</dt><dd><code>20261106-demo-de-evaluacion</code></dd></div>
 </div>
 <div class='integrity'>
 <p><strong>Integridad de la evidencia</strong> (SHA-256 recalculado al generar el informe):</p>
-<p>evidence.json (JSON canonico): <code>c77dbe449430db57a33654a073b5e8eab56eb2cad2730843a13cc0548807b791</code></p>
+<p>evidence.json (JSON canonico): <code>0025318df991d04738d8ef99ec8b59e1f288436415f3c2991af4953f149db06c</code></p>
 <ul>
 <li>demo_capture.pcap (384 bytes) en <code>artifacts/demo_capture.pcap</code>: <code>2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f</code></li>
 </ul>
 </div>
 </div>
 <div class='meta'>
-Sesion 20261031-demo-de-evaluacion | cliente Cliente demo | operador Spectra (demo) | lugar no declarado | dispositivo no declarado | periodo 2026-10-31T19:29:23.039179+00:00 a 2026-10-31T19:29:23.167428+00:00 | aplicacion Spectra 4.0.0 | catalogo de reglas v1 | generado 2026-10-31T19:29:23.171937+00:00
+Sesion 20261106-demo-de-evaluacion | cliente Cliente demo | operador Spectra (demo) | lugar no declarado | dispositivo no declarado | periodo 2026-11-06T15:15:49.797997+00:00 a 2026-11-06T15:15:49.921152+00:00 | aplicacion Spectra 4.0.0 | catalogo de reglas v1 | generado 2026-11-06T15:15:49.925151+00:00
 </div>
 <h2>Resumen ejecutivo</h2>
-<p>La sesion &#x27;Demo de evaluacion&#x27; (20261031-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-10-31T19:29:23.039179+00:00 y 2026-10-31T19:29:23.167428+00:00; la fuente de datos es &#x27;file&#x27; y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.</p>
+<p>La sesion &#x27;Demo de evaluacion&#x27; (20261106-demo-de-evaluacion), para el cliente Cliente demo, se ha evaluado en un entorno no declarado con un dispositivo no declarado entre 2026-11-06T15:15:49.797997+00:00 y 2026-11-06T15:15:49.921152+00:00; la fuente de datos es &#x27;file&#x27; y la sesion esta cerrada. En la captura se han observado 5 redes (Oficina-A, Guest-Printer, Legacy-IOT y 1 mas) y 2 clientes, que se detallan en el anexo tecnico.</p>
 <p>El catalogo determinista (v1) ha arrojado 5 hallazgos (4 alta, 1 informativo), de los cuales 5 siguen abiertos. Los de mayor gravedad son: WIFI-CLIENT-OPEN: Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A) (alta); WIFI-EVILTWIN: Posible gemelo malicioso de &#x27;Oficina-A&#x27; (BSSID a8:bb:cc:dd:ee:01) (alta); WIFI-OPEN: Red abierta: Oficina-A (alta). Conclusion accionable: la prioridad es WIFI-CLIENT-OPEN (Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta (Oficina-A)), severidad alta: Ese dispositivo esta traficando sin cifrado. Localizarlo y conectarlo a una red con WPA2/WPA3, o apagar la red abierta que usa. Ademas, 2 comprobaciones no se han podido evaluar por falta de dato: no deben leerse como un cumplimiento.</p>
 <table><tr><th>Severidad</th><th>Hallazgos</th></tr>
 <tr><td>Alta</td><td>4</td></tr>
@@ -104,6 +104,7 @@ Sesion 20261031-demo-de-evaluacion | cliente Cliente demo | operador Spectra (de
 </ul>
 <h2>Alcance y metodo</h2>
 <p>Alcance declarado: no declarado</p>
+<p>Autorizacion para pruebas activas: No declarada</p>
 <p>Redes observadas: 5. Clientes observados: 2. Observaciones: 37.</p>
 <h2>Hallazgos</h2>
 <table><tr><th>#</th><th>Severidad</th><th>Regla</th><th>Hallazgo</th><th>Estado</th></tr>
@@ -221,12 +222,12 @@ Sesion 20261031-demo-de-evaluacion | cliente Cliente demo | operador Spectra (de
 </table>
 <h2>Limitaciones</h2>
 <p>La seguridad de cada red solo se evalua si la fuente de datos la aporta. Los logs de firmware no incluyen campo de seguridad, por lo que las reglas dependientes no disparan con logs puros.</p>
-<p>No se realizan pruebas activas: el informe describe lo observado, no lo probado.</p>
+<p>No se realizan pruebas activas: el informe describe lo observado, no lo probado. No hay autorizacion escrita declarada, por lo que tampoco cabria realizarlas.</p>
 <h2>Integridad de la evidencia</h2>
 <table><tr><th>Artefacto</th><th>Ruta relativa</th><th>Bytes</th><th>SHA-256</th></tr>
 <tr><td>demo_capture.pcap</td><td><code>artifacts/demo_capture.pcap</code></td><td>384</td><td><code>2847dcfdf8abd7f326a9cb1ca80c3961257ad5e42a3a14255af2c642bf56c07f</code></td></tr>
 </table>
 <h2>Autoria</h2>
-<p>Elaborado por Spectra (demo). Fecha de generacion: 2026-10-31T19:29:23.171937+00:00.</p>
+<p>Elaborado por Spectra (demo). Fecha de generacion: 2026-11-06T15:15:49.925151+00:00.</p>
 </body>
 </html>
