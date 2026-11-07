@@ -239,7 +239,7 @@ Linux: `sudo iw <iface> set type monitor` antes de arrancar. Solo se procesan **
 ejecuta pruebas activas. Cada frame se acumula ademas en un pcap (linktype 105) en
 `data/artifacts/pcap_live_<interface>.pcap`, reevaluable con el parser de pcaps.
 Sin Scapy, sin npcap o sin permisos, el comando sale con **exit 1** y un mensaje
-instructivo; no derriba la app y `--source wlan` (netsh) sigue funcionando.
+instructivo; no derriba la app y `--source wlan` (netsh en Windows, iw/nmcli en Linux) sigue funcionando.
 
 ### Importar pcaps desde la interfaz web
 

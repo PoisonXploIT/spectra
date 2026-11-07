@@ -16,7 +16,7 @@ Paso a paso, comprobado en esta maquina el 2026-11-06:
    ```
 
    El extra `[pcap-live]` de `pyproject.toml` solo trae `scapy>=2.5`. Sin Scapy la app
-   sigue funcionando con `--source wlan` (netsh) o importando pcaps con `--source file`:
+   sigue funcionando con `--source wlan` (netsh en Windows, iw/nmcli en Linux) o importando pcaps con `--source file`:
    la CLI no revienta, sale 1 con un mensaje instructivo.
 
 2. **Windows: npcap** (no es un paquete pip, es un driver). Descargar el instalador de
@@ -305,7 +305,7 @@ y las sesiones `data/ejemplo-sessions*` no se han tocado en esta tarea.
 
 
 - **Scapy** (extra opcional): `pip install "m5wireless[pcap-live]"` o `pip install scapy`.
-  Sin Scapy la app sigue funcionando con `--source wlan` (netsh) o importando pcaps.
+  Sin Scapy la app sigue funcionando con `--source wlan` (netsh en Windows, iw/nmcli en Linux) o importando pcaps.
 - **Windows**: npcap (https://npcap.com) y ejecutar con permisos de administrador.
   El nombre de la interfaz es el GUID que muestra npcap, no "Wi-Fi".
 - **Linux**: `sudo ip link set <iface> down; sudo iw <iface> set type monitor;

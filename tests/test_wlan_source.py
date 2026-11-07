@@ -133,7 +133,8 @@ def test_fuente_entrega_lineas_y_status():
     status = source.status()
     assert status["state"] == "conectado"
     assert status["networks"] == 2
-    assert status["display"] == "antena wifi del PC"
+    assert status["display"].startswith("antena wifi del PC")
+    assert status["tool"] in ("netsh", "iw", "nmcli")
 
 
 def test_fuente_colector_llena_el_store():

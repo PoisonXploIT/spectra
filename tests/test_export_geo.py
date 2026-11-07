@@ -312,7 +312,15 @@ def test_cli_export_geojson(tmp_path: Path):
     db = tmp_path / "cli.db"
     store = SQLiteStore(str(db))
     try:
-        create_session(store, "Cli geo", root=tmp_path / "s", lat=LAT, lon=LON, gps_source="manual")
+        create_session(
+            store,
+            "Cli geo",
+            root=tmp_path / "s",
+            lat=LAT,
+            lon=LON,
+            gps_source="manual",
+            session_id="20261106-cli-geo",
+        )
     finally:
         store.close()
 
@@ -332,7 +340,14 @@ def test_cli_export_kml(tmp_path: Path):
     db = tmp_path / "cli.db"
     store = SQLiteStore(str(db))
     try:
-        create_session(store, "Cli kml", root=tmp_path / "s", lat=LAT, lon=LON)
+        create_session(
+            store,
+            "Cli kml",
+            root=tmp_path / "s",
+            lat=LAT,
+            lon=LON,
+            session_id="20261106-cli-kml",
+        )
     finally:
         store.close()
     out = tmp_path / "red.kml"

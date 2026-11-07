@@ -46,7 +46,7 @@ def _candidate_paths() -> list[str]:
         candidates.append(
             os.path.join(local_app_data, "Google", "Chrome", "Application", "chrome.exe")
         )
-    for name in ("chrome", "chromium", "msedge", "google-chrome"):
+    for name in ("chrome", "chromium", "chromium-browser", "google-chrome", "msedge"):
         found = shutil.which(name)
         if found:
             candidates.append(found)

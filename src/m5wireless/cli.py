@@ -154,9 +154,11 @@ DEFAULTS: dict[str, Any] = {
     "splunk_url": None,
     "splunk_token": None,
     "splunk_verify_ssl": True,
-    # Fuente wlan: la antena WiFi del propio PC (netsh), sin hardware externo.
+    # Fuente wlan: la antena WiFi del propio PC, sin hardware externo. netsh en
+    # Windows; iw o nmcli en Linux. "auto" la decide por plataforma.
     "wifi_interval": 5.0,
     "wifi_interface": None,
+    "wifi_tool": "auto",
     # G3.2: segundos que una red sigue considerandose 'visible' sin reaparecer.
     # None = defecto 300 (M5W_WLAN_TTL_SEC). Las redes nunca se borran.
     "wifi_ttl_sec": None,
@@ -181,6 +183,7 @@ _ENV_MAP: dict[str, str] = {
     "sdcard_dir": "M5W_SDCARD_DIR",
     "wifi_interval": "M5W_WIFI_INTERVAL",
     "wifi_interface": "M5W_WIFI_INTERFACE",
+    "wifi_tool": "M5W_WLAN_TOOL",
     "wifi_ttl_sec": "M5W_WLAN_TTL_SEC",
     "pcap_interface": "M5W_PCAP_INTERFACE",
     "splunk_url": "M5W_SPLUNK_HEC_URL",
@@ -251,6 +254,7 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
         "sdcard_dir",
         "wifi_interval",
         "wifi_interface",
+        "wifi_tool",
         "wifi_ttl_sec",
         "pcap_interface",
         "pcap_batch_timeout",
@@ -275,6 +279,11 @@ def _resolve_run_config(args: argparse.Namespace) -> dict[str, Any]:
     config["baudrate"] = int(config["baudrate"])
     config["web_port"] = int(config["web_port"])
     config["wifi_interval"] = float(config["wifi_interval"])
+    if str(config["wifi_tool"]).lower() not in ("auto", "netsh", "iw", "nmcli"):
+        print("aviso: --wlan-tool no valida; se usa auto", file=sys.stderr)
+        config["wifi_tool"] = "auto"
+    else:
+        config["wifi_tool"] = str(config["wifi_tool"]).lower()
     ttl_raw = config["wifi_ttl_sec"]
     if ttl_raw is None or ttl_raw == "":
         config["wifi_ttl_sec"] = None
@@ -936,6 +945,7 @@ def _cmd_wifi(args: argparse.Namespace) -> int:
         interval=args.interval,
         interface=args.interface,
         ttl_sec=getattr(args, "ttl_sec", None),
+        tool=getattr(args, "wlan_tool", None),
     )
     try:
         output = source.scan_text()
@@ -1290,6 +1300,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             interface=cfg["wifi_interface"],
             ttl_sec=cfg["wifi_ttl_sec"],
             max_scans=getattr(args, "max_scans", None),
+            tool=None if cfg["wifi_tool"] == "auto" else cfg["wifi_tool"],
         )
         print(
             f"m5wireless: antena wifi del PC, escaneo cada {cfg['wifi_interval']}s "
@@ -1615,7 +1626,8 @@ def build_parser() -> argparse.ArgumentParser:
             "serial = Marauder/Evil-M5Project en vivo; bruce = CLI Bruce + poller de "
             "storage; bruce-web = WebUI HTTP de Bruce (sin serial); sdcard = capturas "
             "de una SD montada en el PC (Bruce/Marauder/Flipper/Hound); "
-            "wlan = antena WiFi del propio PC (netsh, sin hardware externo); "
+            "wlan = antena WiFi del propio PC (netsh en Windows, iw/nmcli en Linux, "
+            "sin hardware externo); "
             "pcap-live = interfaz USB WiFi en modo promiscuo/monitor (scapy + npcap, "
             "extra [pcap-live])"
         ),
@@ -1675,6 +1687,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="segundos que una red sigue considerandose visible sin reaparecer "
         "(source=wlan; defecto 300, o M5W_WLAN_TTL_SEC). Las redes nunca se borran",
+    )
+    run_p.add_argument(
+        "--wlan-tool",
+        dest="wifi_tool",
+        choices=("netsh", "iw", "nmcli"),
+        default=None,
+        help="herramienta de escaneo de la antena (source=wlan): netsh (Windows), "
+        "iw (Linux, puede pedir root), nmcli (Linux, sin root). Defecto: auto",
     )
     run_p.add_argument(
         "--interface",
@@ -1955,6 +1975,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="segundos de TTL de visibilidad de una red (defecto 300, o M5W_WLAN_TTL_SEC)",
+    )
+    wifi_p.add_argument(
+        "--tool",
+        dest="wlan_tool",
+        choices=("netsh", "iw", "nmcli"),
+        default=None,
+        help="herramienta de escaneo (defecto: netsh en Windows, iw/nmcli en Linux)",
     )
     wifi_p.add_argument("--json", action="store_true", help="salida en JSON para máquinas")
     _add_gps_args(wifi_p)

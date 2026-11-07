@@ -2327,6 +2327,14 @@ Gating: hardware Marauder/Flipper/HackRF/Hound por confirmar; los items 2 y
 red (`/api/networks/{bssid}` ya existe), tiempos relativos en el dashboard,
 o release 3.3.0 con SdCardSource (bump + tag).
 
+**L1 Portabilidad a Linux (cerrada el 2026-11-07, sin gating de hardware para la
+fuente `wlan`)**: `WlanSource` autodetecta netsh/iw/nmcli, `--wlan-tool` y
+`M5W_WLAN_TOOL` la fijan, y el parser lee los tres formatos. Evidencia:
+`tests/test_wlan_scan_linux.py` (9 tests) y suite 780 passed, 4 skipped.
+Sigue **sin verificar en hardware Linux**: no hay Linux en esta maquina (ni WSL ni
+VM, por decision del usuario), de modo que la prueba es de fixture. El modo
+monitor real sigue necesitando un chip compatible (AR9271/RT2500, RTL8811AU).
+
 Mini prompt para retomar: el bloque 'PROMPT DE RETOMADA' del INICIO de este
 documento es la única copia vigente (hasta v3.2.1 había dos y la superior
 derivó, apuntando a v3.1 con 127 tests). Copiar siempre el de arriba.

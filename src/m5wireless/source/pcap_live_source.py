@@ -88,8 +88,10 @@ def _load_scapy() -> Any:
             "pip install 'm5wireless[pcap-live]' (o pip install scapy). "
             "En Windows hace falta ademas npcap https://npcap.com para leer "
             "interfaces 802.11, y ejecutar la captura con permisos de "
-            "administrador. Mientras tanto, usa --source wlan (antena del PC, "
-            "netsh) o importa un pcap con --source file."
+            "administrador. En Linux basta libpcap (apt install libpcap-dev) y "
+            "poner la interfaz en modo monitor con `iw <iface> set type monitor`. "
+            "Mientras tanto, usa --source wlan (antena del PC: netsh en Windows, "
+            "iw/nmcli en Linux) o importa un pcap con --source file."
         )
         raise PcapLiveError(hint) from exc
 

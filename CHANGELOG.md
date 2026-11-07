@@ -65,6 +65,33 @@ issues en 80 ficheros.
   `test_pcap_live_chain_reaches_session_report_with_wifi_open`). Saneado de SSID, BSSID y MAC
   reales en fixtures y docstrings (regla dura del repo).
 
+### L1 - Portabilidad a Linux (fuente `wlan` con iw/nmcli), 2026-11-07
+
+- **`WlanSource` ya no está casado con netsh**: `detect_scan_tool()` elige netsh en
+  Windows, `iw` en Linux y `nmcli` si `iw` no está instalado. `--wlan-tool` y
+  `M5W_WLAN_TOOL` lo fuerzan. Si `iw` falla por permisos (exige root para lanzar el
+  escaneo), la fuente reintenta con nmcli y el status refleja la herramienta usada
+  (`display` pasa a "antena wifi del PC (iw)", `status["tool"]`).
+- **`WlanScanParser` entiende tres formatos**: bloques de netsh (`SSID 1 :`), celdas de
+  iw (`Cell N:` / `Address:`, señal en dBm, `Encryption key:`, `IE: WPS Version`) y la
+  tabla de nmcli (una red por línea). Discriminador: un SSID numerado (netsh) abre un
+  bloque nuevo; un SSID sin número (iw) completa la celda ya abierta.
+- **Sin inventar**: iw no dice el protocolo (`Encryption key: on` deja `security` en
+  `None`, y WIFI-OPEN solo dispara con `Encryption key: off`). nmcli no da estaciones:
+  `n_clients` queda 0. El WPS solo se registra si la fuente lo aporta.
+- `report/pdf.py` busca también `chromium` y `chromium-browser` en el PATH.
+- **Tests**: nuevos `tests/test_wlan_scan_linux.py` (9, con salida real de `iw` y `nmcli`).
+  Suite (2026-11-07): **780 passed, 4 skipped** (antes 771); `ruff check src tests` limpio;
+  `mypy --strict src/m5wireless` sin issues en 80 ficheros.
+- **Bug de tests corregido el 2026-11-07**: `test_cli_export_geojson` y `test_cli_export_kml`
+  hardcodeaban el id `20261106-cli-*` mientras `create_session` lo genera con la fecha del
+  día; fallaban al cambiar de día. Se fija con `session_id=`.
+- Documentación: `docs/linux.md` (iw/nmcli, modo monitor con libpcap, GPS NMEA/env,
+  Chromium para PDF, puertos serie). README y `docs/instalacion.md` actualizados.
+- **No ejecutado en hardware Linux**: esta máquina es Windows 11 sin WSL ni VM Linux, así
+  que la ruta Linux está cubierta por fixtures, no por una captura real. Queda dicho
+  expresamente para no confundir prueba de código con prueba de campo.
+
 ## 4.1.0 - 2026-11-06 (preparada, pendiente de publicar)
 
 Bump de version y preparacion de la release: `pyproject.toml` pasa de `4.0.0` a `4.1.0`.

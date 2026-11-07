@@ -9,7 +9,9 @@ modulo y el comando de consola: son identificadores tecnicos, no la marca.
 Requisitos: Python 3.11 o 3.12. Serial: `pyserial` (opcional, solo para
 `--source serial` y para el GPS NMEA con `--gps-port`). Captura en vivo con una
 tarjeta USB en modo promiscuo: extra `pcap-live` (`scapy`) y, en Windows, npcap y
-permisos de administrador. Validar el bundle STIX: extra `stix` (`stix2`). El PDF
+permisos de administrador (en Linux basta libpcap). Escaneo de la antena del PC
+(`--source wlan`): netsh en Windows; `iw` o `nmcli` en Linux
+([linux.md](linux.md)). Validar el bundle STIX: extra `stix` (`stix2`). El PDF
 necesita chromium o Chrome instalados en la maquina (ruta fijable con
 `M5W_CHROMIUM_PATH`); sin navegador, el informe sigue saliendo en
 Markdown y HTML.

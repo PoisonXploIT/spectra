@@ -2,9 +2,14 @@
 
 Idea: mientras el resto de fuentes necesitan un ESP32 (Marauder, Bruce,
 Evil-M5Project) o un pcap, esta fuente usa la interfaz inalámbrica del PC que
-ejecuta Spectra. En Windows se apoya en `netsh wlan show networks mode=bssid`,
-que devuelve SSID, BSSID, señal, banda, canal, autenticación y cifrado de todas
-las redes visibles.
+ejecuta Spectra. No hay modo monitor: se aprovecha el escaneo que ya hace el
+SO, que devuelve SSID, BSSID, señal, canal y (segun el SO) seguridad.
+
+Herramienta por plataforma (se autodetecta; se puede forzar con `--wlan-tool`):
+- Windows: `netsh wlan show networks mode=bssid`.
+- Linux: `iw dev <iface> scan` (puede exigir root; si falla se reintenta con
+  `nmcli -o dev wifi list`, que no lo exige cuando hay NetworkManager).
+- El parser (`WlanScanParser`) entiende los tres formatos: netsh, iw y nmcli.
 
 Diseño:
 
@@ -33,7 +38,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import shutil
 import subprocess
+import sys
 import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -50,18 +57,55 @@ _SENTINEL: object = object()
 # netsh no admite `mode=all` en esta version: `mode=bssid` es el que detalle
 # (canal, banda, BSSID por SSID).
 NETSH_ARGV: tuple[str, ...] = ("netsh", "wlan", "show", "networks", "mode=bssid")
+IW_ARGV: tuple[str, ...] = ("iw", "scan")
+NMCLI_ARGV: tuple[str, ...] = ("nmcli", "-o", "dev", "wifi", "list")
+SCAN_TOOLS = ("netsh", "iw", "nmcli")
 
 DEFAULT_INTERVAL = 5.0
 
 # Mismo patron que el parser: permite construir el baseline de BSSIDs vistos sin
-# depender del parser (la fuente observa lineas, no las interpreta).
+# depender del parser (la fuente observa lineas, no las interpreta). netsh etiqueta
+# el BSSID; iw lo llama "Address:".
 _SOURCE_BSSID_RE = re.compile(
-    r"bssid\s*\d*\s*[:=]\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})", re.IGNORECASE
+    r"(?:bssid|address)\s*\d*\s*[:=]\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})",
+    re.IGNORECASE,
 )
 
 
-def _run_netsh(argv: list[str]) -> str:
-    """Ejecutar netsh y devolver su stdout (texto, con tolerancia a codigos raros)."""
+def detect_scan_tool() -> str:
+    """Elegir la herramienta de escaneo del SO.
+
+    En Windows solo existe netsh. En Linux se prefiere `iw` (mas detallado: canal,
+    senal en dBm, cifrado) y se usa `nmcli` si `iw` no esta instalado. Si no hay
+    ninguna, se devuelve netsh y la fuente fallara con un mensaje honesto.
+    """
+    if sys.platform == "win32":
+        return "netsh"
+    if shutil.which("iw"):
+        return "iw"
+    if shutil.which("nmcli"):
+        return "nmcli"
+    return "netsh"
+
+
+def _argv_for(tool: str, interface: str | None) -> list[str]:
+    """Linea de comando de cada herramienta, con la interfaz si se indica."""
+    if tool == "netsh":
+        argv = list(NETSH_ARGV)
+        if interface:
+            argv.append(f"interface={interface}")
+        return argv
+    if tool == "iw":
+        if interface:
+            return ["iw", "dev", interface, "scan"]
+        return list(IW_ARGV)
+    if tool == "nmcli":
+        return list(NMCLI_ARGV)
+    raise ValueError(f"herramienta de escaneo desconocida: {tool!r}")
+
+
+def _run_command(argv: list[str]) -> str:
+    """Ejecutar la herramienta de escaneo y devolver su stdout."""
     try:
         completed = subprocess.run(
             argv,
@@ -73,10 +117,12 @@ def _run_netsh(argv: list[str]) -> str:
             check=False,
         )
     except FileNotFoundError as exc:
-        raise RuntimeError("netsh no esta disponible (esta fuente es de Windows)") from exc
+        raise RuntimeError(
+            f"{argv[0]} no esta disponible: instala netsh (Windows), iw o nmcli (Linux)"
+        ) from exc
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout or "").strip()
-        raise RuntimeError(f"netsh fallo ({completed.returncode}): {detail}")
+        raise RuntimeError(f"{argv[0]} fallo ({completed.returncode}): {detail}")
     return completed.stdout
 
 
@@ -95,10 +141,14 @@ class WlanSource(AbstractSource):
         max_backoff: float = 30.0,
         ttl_sec: int | None = None,
         clock: Callable[[], datetime] | None = None,
+        tool: str | None = None,
     ) -> None:
         self._interval = max(1.0, float(interval))
         self._interface = interface
-        self._runner = runner if runner is not None else _run_netsh
+        self._tool = tool or detect_scan_tool()
+        if self._tool not in SCAN_TOOLS:
+            raise ValueError(f"herramienta de escaneo desconocida: {self._tool!r}")
+        self._runner = runner if runner is not None else _run_command
         self._max_retries = max_retries
         self._max_scans = max_scans
         self._completed = False
@@ -127,7 +177,8 @@ class WlanSource(AbstractSource):
             "networks": self._networks,
             "interval": self._interval,
             "last_scan": self._last_scan.isoformat() if self._last_scan else None,
-            "display": "antena wifi del PC",
+            "display": f"antena wifi del PC ({self._tool})",
+            "tool": self._tool,
             "ttl_sec": self._ttl_sec,
             "baseline_total": len(self._baseline),
             "baseline_active": len(visible),
@@ -194,8 +245,22 @@ class WlanSource(AbstractSource):
             self._queue.put_nowait(_SENTINEL)
 
     def scan_text(self) -> str:
-        """Salida cruda de netsh para un escaneo puntual (CLI, tests, UI)."""
-        return self._runner(self._argv())
+        """Salida cruda del escaneo para un escaneo puntual (CLI, tests, UI).
+
+        En Linux, `iw scan` exige privilegios: si falla y existe `nmcli`, se
+        reintenta con nmcli y la fuente sigue funcionando (cambia el `tool`).
+        """
+        try:
+            return self._runner(self._argv())
+        except (OSError, RuntimeError) as exc:
+            if self._tool == "iw" and shutil.which("nmcli"):
+                logger.warning(
+                    "iw no pudo escanear (%s); se usa nmcli, que no exige root",
+                    exc,
+                )
+                self._tool = "nmcli"
+                return self._runner(self._argv())
+            raise
 
     def send_line(self, text: str) -> None:
         """Comandos locales de la consola: `scan` fuerza un escaneo inmediato."""
@@ -209,13 +274,10 @@ class WlanSource(AbstractSource):
 
     # ---- internos ----
     def _argv(self) -> list[str]:
-        argv = list(NETSH_ARGV)
-        if self._interface:
-            argv.append(f"interface={self._interface}")
-        return argv
+        return _argv_for(self._tool, self._interface)
 
     def _scanner(self, queue: asyncio.Queue[Any], loop: asyncio.AbstractEventLoop) -> None:
-        """Bucle de escaneo: netsh -> lineas -> cola, con espera del intervalo."""
+        """Bucle de escaneo: herramienta -> lineas -> cola, con espera del intervalo."""
         try:
             scans = 0
             while self._running:
@@ -229,9 +291,15 @@ class WlanSource(AbstractSource):
 
                 scans += 1
                 lines = [line for line in output.splitlines()]
-                visible = sum(1 for line in lines if line.strip().upper().startswith("SSID"))
                 seen_at = self._clock()
-                seen_bssids = {m.group(1).lower() for line in lines for m in [_SOURCE_BSSID_RE.search(line)] if m}
+                # Contar por BSSID, no por la etiqueta SSID: iw usa "Cell N:/Address:",
+                # nmcli una tabla y netsh "SSID n :"; el BSSID esta en los tres.
+                seen_bssids = {
+                    m.group(1).lower() for line in lines for m in [_SOURCE_BSSID_RE.search(line)] if m
+                }
+                visible = len(seen_bssids) or sum(
+                    1 for line in lines if line.strip().upper().startswith("SSID")
+                )
                 for bssid in seen_bssids:
                     self._baseline[bssid] = seen_at
                 self._networks = visible
