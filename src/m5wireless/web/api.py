@@ -20,7 +20,7 @@ import re
 import threading
 from collections.abc import Iterator
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -1161,7 +1161,8 @@ def _artifact_name(raw: str | None) -> str:
     no sabe leer otra cosa y guardar un fichero incomprensible contamina la
     cadena de custodia.
     """
-    name = Path(str(raw or "").strip()).name
+    # PureWindowsPath parte por `\` y por `/`: en Linux, Path no separa las rutas de Windows.
+    name = PureWindowsPath(str(raw or "").strip()).name
     if not name or name in (".", ".."):
         return "captura.pcap"
     if not name.lower().endswith(_ALLOWED_PCAP_SUFFIXES):

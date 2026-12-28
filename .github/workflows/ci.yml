@@ -31,6 +31,11 @@ jobs:
       - name: mypy --strict
         run: mypy --strict src/m5wireless
 
+      # Ubuntu 24.04 no deja a Chromium crear su zona aislada (sandbox) y no sale el PDF.
+      # Se permite solo en esta maquina de usar y tirar; Spectra no desactiva el sandbox.
+      - name: permitir el sandbox de Chromium
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: pytest (coverage)
         run: pytest --cov=m5wireless --cov-report=term-missing
         env:
