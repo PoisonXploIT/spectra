@@ -247,7 +247,9 @@ def snapshot_from_payload(session_id: str, payload: Any) -> SessionSnapshot:
     if isinstance(payload, list):
         return SessionSnapshot(session_id=session_id, networks=_network_snapshots(payload, {}))
     if not isinstance(payload, dict):
-        raise TypeError(f"payload de sesion no valido para {session_id!r}: {type(payload).__name__}")
+        raise TypeError(
+            f"payload de sesion no valido para {session_id!r}: {type(payload).__name__}"
+        )
 
     session = payload.get("session") or {}
     networks = payload.get("networks") or []
@@ -303,9 +305,7 @@ def compare_snapshots(a: SessionSnapshot, b: SessionSnapshot) -> DiffResult:
     by_bssid_a = {network.bssid: network for network in a.networks}
     by_bssid_b = {network.bssid: network for network in b.networks}
 
-    new_networks = tuple(
-        by_bssid_b[bssid] for bssid in sorted(set(by_bssid_b) - set(by_bssid_a))
-    )
+    new_networks = tuple(by_bssid_b[bssid] for bssid in sorted(set(by_bssid_b) - set(by_bssid_a)))
     removed_networks = tuple(
         by_bssid_a[bssid] for bssid in sorted(set(by_bssid_a) - set(by_bssid_b))
     )
@@ -487,7 +487,10 @@ def diff_to_markdown(diff: DiffResult) -> str:
         _section(
             "Cambio en numero de clientes",
             ("BSSID", "SSID", "Clientes antes", "Clientes después", "Delta"),
-            [[c.bssid, c.ssid, str(c.before), str(c.after), f"{c.delta:+d}"] for c in diff.client_changes],
+            [
+                [c.bssid, c.ssid, str(c.before), str(c.after), f"{c.delta:+d}"]
+                for c in diff.client_changes
+            ],
         )
     )
     out.append(

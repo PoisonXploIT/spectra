@@ -141,7 +141,9 @@ class Collector:
             return event
         if position is None:
             return event
-        network = replace(event.network, lat=position.lat, lon=position.lon, gps_source=position.source)
+        network = replace(
+            event.network, lat=position.lat, lon=position.lon, gps_source=position.source
+        )
         self._positioned_events += 1
         return replace(event, network=network)
 

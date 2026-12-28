@@ -209,9 +209,7 @@ class WlanSource(AbstractSource):
         while self._running:
             queue: asyncio.Queue[Any] = asyncio.Queue()
             self._queue = queue
-            scanner = threading.Thread(
-                target=self._scanner, args=(queue, loop), daemon=True
-            )
+            scanner = threading.Thread(target=self._scanner, args=(queue, loop), daemon=True)
             scanner.start()
             await self._consume(queue, callback)
             reader_join = getattr(scanner, "join", None)
@@ -295,7 +293,10 @@ class WlanSource(AbstractSource):
                 # Contar por BSSID, no por la etiqueta SSID: iw usa "Cell N:/Address:",
                 # nmcli una tabla y netsh "SSID n :"; el BSSID esta en los tres.
                 seen_bssids = {
-                    m.group(1).lower() for line in lines for m in [_SOURCE_BSSID_RE.search(line)] if m
+                    m.group(1).lower()
+                    for line in lines
+                    for m in [_SOURCE_BSSID_RE.search(line)]
+                    if m
                 }
                 visible = len(seen_bssids) or sum(
                     1 for line in lines if line.strip().upper().startswith("SSID")

@@ -87,9 +87,7 @@ def severity_bars(ctx: ReportContext) -> str:
             f"<rect x='{_LABEL_WIDTH}' y='{y}' width='{bar_width}' height='14' "
             f"fill='{color}' rx='3' />"
         )
-        parts.append(
-            f"<text x='{_LABEL_WIDTH + bar_width + 6}' y='{y + 12}'>{count}</text>"
-        )
+        parts.append(f"<text x='{_LABEL_WIDTH + bar_width + 6}' y='{y + 12}'>{count}</text>")
     parts.append("</svg>")
     return "".join(parts)
 
@@ -127,8 +125,7 @@ def channel_histogram(ctx: ReportContext) -> str:
         x = 10 + index * slot
         y = 100 - height
         parts.append(
-            f"<rect x='{x}' y='{y}' width='{bar_width}' height='{height}' "
-            f"fill='#4c8dff' rx='2' />"
+            f"<rect x='{x}' y='{y}' width='{bar_width}' height='{height}' fill='#4c8dff' rx='2' />"
         )
         parts.append(f"<text x='{x + bar_width // 2}' y='112'>{channel}</text>")
         parts.append(f"<text x='{x + bar_width // 2}' y='{y - 4}'>{count}</text>")

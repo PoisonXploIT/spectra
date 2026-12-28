@@ -57,9 +57,7 @@ class StubClient:
         content: bytes | None = None,
         headers: dict[str, str] | None = None,
     ) -> Any:
-        self.calls.append(
-            {"url": url, "json": json, "content": content, "headers": headers or {}}
-        )
+        self.calls.append({"url": url, "json": json, "content": content, "headers": headers or {}})
 
         class Response:
             def __init__(self, status: int, text: str) -> None:
@@ -417,9 +415,7 @@ def test_cef_kind_accepted_by_cli() -> None:
 
 
 def test_cef_resolver_keeps_explicit_kind_over_detection() -> None:
-    config = resolve_webhook_config(
-        url="http://127.0.0.1:8080/ingest", kind="cef"
-    )
+    config = resolve_webhook_config(url="http://127.0.0.1:8080/ingest", kind="cef")
     assert config is not None and config.kind == "cef"
     auto = resolve_webhook_config(url="http://127.0.0.1:8080/cef")
     assert auto is not None and auto.kind == "cef"

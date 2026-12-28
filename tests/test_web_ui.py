@@ -89,7 +89,7 @@ def test_root_page_has_serial_console_input_disabled_by_default(client: TestClie
     assert 'id="serial-send"' in body
     assert 'maxlength="200"' in body
     assert 'id="serial-input" type="text" maxlength="200"' in body
-    assert body.count('disabled') >= 2
+    assert body.count("disabled") >= 2
     assert 'id="serial-hint"' in body
     js = client.get("/static/js/dashboard.js").text
     assert "/api/serial/send" in js
@@ -502,7 +502,7 @@ def test_severity_palette_is_centralized_in_root(client: TestClient) -> None:
         assert f"var(--sev-{name})" in css, f"ninguna regla usa --sev-{name}"
     body = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     start = body.index(":root {")
-    outside = body[body.index("}", start) + 1:]
+    outside = body[body.index("}", start) + 1 :]
     assert not re.search(r"#[0-9a-fA-F]{3,6}", outside), "hex literal fuera de :root"
     for selector in (
         ".counter-critica .counter-value",
@@ -538,7 +538,10 @@ def test_topbar_groups_brand_left_and_nav_right(client: TestClient) -> None:
         assert topbar.index("topbar-status") < topbar.index('<nav class="nav"'), path
         assert 'class="chip status' in topbar, path
     for element_id in ("conn-status", "sse-status", "session-status"):
-        assert f'id="{element_id}"' in client.get("/" if element_id != "session-status" else "/evaluacion").text
+        assert (
+            f'id="{element_id}"'
+            in client.get("/" if element_id != "session-status" else "/evaluacion").text
+        )
     assert 'aria-live="polite"' in client.get("/").text
 
 
@@ -610,7 +613,9 @@ def test_chrome_inside_gradient_panels_stays_legible(client: TestClient) -> None
     surfaces = ("var(--panel)", "var(--panel-2)", "var(--panel-3)")
     for selector in (".badge", ".chip", ".btn-ghost", ".new-wifi-item", ".new-wifi-pos"):
         background = _prop(css, selector, "background")
-        assert background in surfaces, f"{selector} sento su texto sobre el degradado ({background})"
+        assert background in surfaces, (
+            f"{selector} sento su texto sobre el degradado ({background})"
+        )
         color = _resolve(css, _prop(css, selector, "color") or "var(--text)")
         surface = _resolve(css, background)
         assert _contrast(color, surface) >= 4.5, f"{selector} baja de 4.5:1 sobre {surface}"
@@ -689,6 +694,8 @@ def test_static_js_parsea_con_node(client: TestClient) -> None:
 def test_gate_informa_si_la_pagina_renderizo_hallazgos(client: TestClient) -> None:
     """El gate no puede dar OK sobre una pagina vacia: informa de renderizado."""
     for path in (REPO / "scripts" / "axe_check.js", REPO / "scripts" / "responsive_check.js"):
-        assert "renderizado" in path.read_text(encoding="utf-8"), f"{path.name} no reporta renderizado"
+        assert "renderizado" in path.read_text(encoding="utf-8"), (
+            f"{path.name} no reporta renderizado"
+        )
     gate = (REPO / "scripts" / "a11y_gate.py").read_text(encoding="utf-8")
     assert "renderizado" in gate, "a11y_gate.py no comprueba que la pagina tenga contenido"

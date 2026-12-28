@@ -75,11 +75,19 @@ def test_wpa2_a_open_genera_fila_de_cambio() -> None:
     """El caso exigido por la tarea: una red que pasa de wpa2 a open."""
     a = SessionSnapshot(
         session_id="demo1",
-        networks=(NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="Oficina-A", channel=6, security="wpa2"),),
+        networks=(
+            NetworkSnapshot(
+                bssid="11:22:33:44:55:01", ssid="Oficina-A", channel=6, security="wpa2"
+            ),
+        ),
     )
     b = SessionSnapshot(
         session_id="demo2",
-        networks=(NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="Oficina-A", channel=6, security="open"),),
+        networks=(
+            NetworkSnapshot(
+                bssid="11:22:33:44:55:01", ssid="Oficina-A", channel=6, security="open"
+            ),
+        ),
     )
     diff = compare_snapshots(a, b)
     assert len(diff.security_changes) == 1
@@ -131,8 +139,16 @@ def test_json_es_serializable_y_completo(fixtures_root: Path) -> None:
 
 
 def test_html_escapea_contenido_procedente_de_datos() -> None:
-    a = SessionSnapshot(session_id="a", networks=(NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="<script>x</script>"),))
-    b = SessionSnapshot(session_id="b", networks=(NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="<script>x</script>", channel=7),))
+    a = SessionSnapshot(
+        session_id="a",
+        networks=(NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="<script>x</script>"),),
+    )
+    b = SessionSnapshot(
+        session_id="b",
+        networks=(
+            NetworkSnapshot(bssid="11:22:33:44:55:01", ssid="<script>x</script>", channel=7),
+        ),
+    )
     html = diff_to_html(compare_snapshots(a, b))
     assert "<script>x</script>" not in html
     assert "&lt;script&gt;" in html
@@ -161,7 +177,9 @@ def test_cli_diff_markdown(fixtures_root: Path, capsys: pytest.CapFile) -> None:
     assert "cambios detectados: 5" in out
 
 
-def test_cli_diff_json_y_salida_a_fichero(fixtures_root: Path, tmp_path: Path, capsys: pytest.CapFile) -> None:
+def test_cli_diff_json_y_salida_a_fichero(
+    fixtures_root: Path, tmp_path: Path, capsys: pytest.CapFile
+) -> None:
     out_file = tmp_path / "diff.json"
     code = main(
         [
@@ -209,7 +227,13 @@ def test_fallback_networks_json(tmp_path: Path) -> None:
     (directory / "networks.json").write_text(
         json.dumps(
             [
-                {"bssid": "AABBCCDDEEFF", "ssid": "Red", "channel": 5, "security": "WPA2", "n_clients": 3},
+                {
+                    "bssid": "AABBCCDDEEFF",
+                    "ssid": "Red",
+                    "channel": 5,
+                    "security": "WPA2",
+                    "n_clients": 3,
+                },
             ]
         ),
         encoding="utf-8",
@@ -244,11 +268,21 @@ def test_normalize_security_une_sinonimos() -> None:
 def test_diff_no_puede_cruzar_alcances_distintos(tmp_path: Path) -> None:
     _write_evidence(
         tmp_path / "casa",
-        {"session": {"id": "casa", "alcance": "domicilio"}, "networks": [{"bssid": "11:22:33:44:55:01", "ssid": "Casa", "channel": 1, "security": "wpa2"}]},
+        {
+            "session": {"id": "casa", "alcance": "domicilio"},
+            "networks": [
+                {"bssid": "11:22:33:44:55:01", "ssid": "Casa", "channel": 1, "security": "wpa2"}
+            ],
+        },
     )
     _write_evidence(
         tmp_path / "trabajo",
-        {"session": {"id": "trabajo", "alcance": "oficina-norte"}, "networks": [{"bssid": "11:22:33:44:55:01", "ssid": "Casa", "channel": 1, "security": "wpa2"}]},
+        {
+            "session": {"id": "trabajo", "alcance": "oficina-norte"},
+            "networks": [
+                {"bssid": "11:22:33:44:55:01", "ssid": "Casa", "channel": 1, "security": "wpa2"}
+            ],
+        },
     )
     diff = compare_sessions(tmp_path, "casa", "trabajo")
     assert diff.same_scope is False

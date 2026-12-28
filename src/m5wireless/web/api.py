@@ -883,7 +883,9 @@ def update_session(
         estado=session.estado,
         version_app=session.version_app,
         artifacts=session.artifacts,
-        active_scan_authorized=updates.get("active_scan_authorized", session.active_scan_authorized),
+        active_scan_authorized=updates.get(
+            "active_scan_authorized", session.active_scan_authorized
+        ),
         active_scan_auth_id=updates.get("active_scan_auth_id", session.active_scan_auth_id),
         lat=updates.get("lat", session.lat),
         lon=updates.get("lon", session.lon),

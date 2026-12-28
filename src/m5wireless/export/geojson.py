@@ -28,9 +28,7 @@ from ..models import Network, Session
 GEOJSON_TYPE = "FeatureCollection"
 GEOJSON_VERSION = "1.0"
 # Los features sin posición llevan geometry null; lo exponemos para el test.
-POSITION_NOTE = (
-    "La coordenada es la de la sesion (desde donde se escaneo), no la de cada BSSID."
-)
+POSITION_NOTE = "La coordenada es la de la sesion (desde donde se escaneo), no la de cada BSSID."
 
 
 def geojson_point(lat: float, lon: float) -> dict[str, Any]:
@@ -70,7 +68,9 @@ def _network_properties(network: Network, session: Session) -> dict[str, Any]:
         "lat": network.lat,
         "lon": network.lon,
         "gps_source_network": network.gps_source or "no declarado",
-        "position_source": "red" if (network.lat is not None and network.lon is not None) else "sesion",
+        "position_source": "red"
+        if (network.lat is not None and network.lon is not None)
+        else "sesion",
         "position_note": POSITION_NOTE,
     }
 

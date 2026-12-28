@@ -65,8 +65,7 @@ def _table(headers: tuple[str, ...], rows: list[list[str]]) -> str:
         return '<p class="empty">Sin cambios detectados.</p>'
     head = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
     body = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(cell)}</td>" for cell in row) + "</tr>"
-        for row in rows
+        "<tr>" + "".join(f"<td>{html.escape(cell)}</td>" for cell in row) + "</tr>" for row in rows
     )
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
@@ -102,9 +101,19 @@ def diff_to_html(diff: DiffResult) -> str:
         )
 
     parts.append(f"<h2>BSSIDs nuevos ({len(diff.new_networks)})</h2>")
-    parts.append(_table(("BSSID", "SSID", "Canal", "Seguridad", "Clientes"), _network_rows(payload["new_networks"])))
+    parts.append(
+        _table(
+            ("BSSID", "SSID", "Canal", "Seguridad", "Clientes"),
+            _network_rows(payload["new_networks"]),
+        )
+    )
     parts.append(f"<h2>BSSIDs desaparecidos ({len(diff.removed_networks)})</h2>")
-    parts.append(_table(("BSSID", "SSID", "Canal", "Seguridad", "Clientes"), _network_rows(payload["removed_networks"])))
+    parts.append(
+        _table(
+            ("BSSID", "SSID", "Canal", "Seguridad", "Clientes"),
+            _network_rows(payload["removed_networks"]),
+        )
+    )
 
     parts.append(f"<h2>Cambio de seguridad ({len(diff.security_changes)})</h2>")
     parts.append(

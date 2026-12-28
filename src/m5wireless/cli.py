@@ -494,7 +494,9 @@ def _cmd_export_findings(args: argparse.Namespace) -> int:
             print(findings_json(findings))
         return 0
     if not args.output:
-        print("la salida CSV exige --output; usa --fmt json para imprimir a stdout", file=sys.stderr)
+        print(
+            "la salida CSV exige --output; usa --fmt json para imprimir a stdout", file=sys.stderr
+        )
         return 2
     from .report.findings_csv import write_findings_csv
 
@@ -550,8 +552,7 @@ def _cmd_export_bundle(args: argparse.Namespace) -> int:
     """
     if not args.session:
         print(
-            "export necesita un formato de log (csv|json) o --session con "
-            "--fmt stix|geojson|kml",
+            "export necesita un formato de log (csv|json) o --session con --fmt stix|geojson|kml",
             file=sys.stderr,
         )
         return 2
@@ -586,9 +587,7 @@ def _cmd_export_bundle(args: argparse.Namespace) -> int:
         bundle = json.loads(path.read_text(encoding="utf-8"))
         print(f"bundle STIX: {path}")
     else:
-        bundle = json.loads(
-            stix_bundle(session, findings, networks=networks, clients=clients)
-        )
+        bundle = json.loads(stix_bundle(session, findings, networks=networks, clients=clients))
         print(json.dumps(bundle, ensure_ascii=False, indent=2))
     problems = validate_bundle(bundle)
     if problems:
@@ -683,12 +682,14 @@ def _cmd_session(args: argparse.Namespace) -> int:
     print(
         f"metadatos: operador={session.operador or 'no declarado'}, "
         f"lugar={session.lugar or 'no declarado'}, "
-            f"alcance={session.alcance or 'no declarado'}, "
-            f"dispositivo={session.dispositivo or 'no declarado'}, "
-            f"autorizacion pruebas activas={session.active_scan_status()}"
-        )
+        f"alcance={session.alcance or 'no declarado'}, "
+        f"dispositivo={session.dispositivo or 'no declarado'}, "
+        f"autorizacion pruebas activas={session.active_scan_status()}"
+    )
     if session.lat is not None and session.lon is not None:
-        print(f"posicion: {session.lat}, {session.lon} (fuente: {session.gps_source or 'declarada'})")
+        print(
+            f"posicion: {session.lat}, {session.lon} (fuente: {session.gps_source or 'declarada'})"
+        )
     _warn_missing_metadata(session)
     return 0
 
@@ -1183,7 +1184,12 @@ def _cmd_pcap_interfaces(args: argparse.Namespace) -> int:
         return 1
     try:
         interfaces = list_interfaces()
-    except (PcapLiveError, OSError, ValueError, AttributeError) as exc:  # sin permisos, sin npcap, sin interfaz
+    except (
+        PcapLiveError,
+        OSError,
+        ValueError,
+        AttributeError,
+    ) as exc:  # sin permisos, sin npcap, sin interfaz
         print(f"error: no se pueden enumerar las interfaces: {exc}", file=sys.stderr)
         return 1
     if not interfaces:
@@ -1413,7 +1419,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
             lon=lon,
             gps_source=gps_source,
         )
-        if getattr(args, "active_scan_authorized", False) or getattr(args, "active_scan_auth_id", ""):
+        if getattr(args, "active_scan_authorized", False) or getattr(
+            args, "active_scan_auth_id", ""
+        ):
             print(
                 f"m5wireless: autorizacion de pruebas activas registrada "
                 f"(sesion {live.id}: {live.active_scan_status()})"
@@ -1459,7 +1467,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
         print(
             f"m5wireless: modo sin web ({cfg['source']})"
-            + (f"; posicion {lat}, {lon}" if lat is not None and lon is not None else "; sin posicion")
+            + (
+                f"; posicion {lat}, {lon}"
+                if lat is not None and lon is not None
+                else "; sin posicion"
+            )
         )
         try:
             asyncio.run(collector.run())
@@ -1558,10 +1570,7 @@ def _resolve_position(args: argparse.Namespace) -> tuple[float | None, float | N
             )
         return None, None, str(getattr(args, "gps_source", "") or "")
     source = str(getattr(args, "gps_source", "") or position.source)
-    print(
-        f"m5wireless: posicion {position.lat:.6f}, {position.lon:.6f} "
-        f"(fuente: {source})"
-    )
+    print(f"m5wireless: posicion {position.lat:.6f}, {position.lon:.6f} (fuente: {source})")
     return position.lat, position.lon, source
 
 
@@ -1804,7 +1813,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     export_p.add_argument("--severidad", default=None, help="filtrar hallazgos por severidad")
     export_p.add_argument("--estado", default=None, help="filtrar hallazgos por estado de triaje")
-    export_p.add_argument("--db", default=None, help="SQLite (por defecto M5W_DB_PATH o m5wireless.db)")
+    export_p.add_argument(
+        "--db", default=None, help="SQLite (por defecto M5W_DB_PATH o m5wireless.db)"
+    )
     export_p.set_defaults(func=_cmd_export_bundle)
 
     snap_p = subparsers.add_parser("snapshot", help="guardar el dashboard HTML periódicamente")
@@ -1904,7 +1915,9 @@ def build_parser() -> argparse.ArgumentParser:
         default="md",
         help="formato de la salida (md por defecto)",
     )
-    diff_p.add_argument("--output", default=None, help="fichero de destino; sin --output se imprime")
+    diff_p.add_argument(
+        "--output", default=None, help="fichero de destino; sin --output se imprime"
+    )
     diff_p.set_defaults(func=_cmd_diff)
 
     demo_p = subparsers.add_parser(
@@ -1967,8 +1980,15 @@ def build_parser() -> argparse.ArgumentParser:
         "wifi",
         help="escaneo de la antena wifi del propio PC (una pasada, sin levantar la web)",
     )
-    wifi_p.add_argument("--interface", default=None, help="nombre de la interfaz wifi (defecto: todas)")
-    wifi_p.add_argument("--interval", type=float, default=5.0, help="segundos entre escaneos (solo informativo en esta pasada)")
+    wifi_p.add_argument(
+        "--interface", default=None, help="nombre de la interfaz wifi (defecto: todas)"
+    )
+    wifi_p.add_argument(
+        "--interval",
+        type=float,
+        default=5.0,
+        help="segundos entre escaneos (solo informativo en esta pasada)",
+    )
     wifi_p.add_argument(
         "--ttl",
         dest="ttl_sec",

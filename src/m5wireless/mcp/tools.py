@@ -71,7 +71,9 @@ class SpectraTools:
     ) -> dict[str, Any]:
         """Listar sesiones de evaluacion con filtros opcionales."""
         if estado and estado not in SESSION_STATUSES:
-            raise ValueError(f"estado desconocido: {estado} (valores: {', '.join(SESSION_STATUSES)})")
+            raise ValueError(
+                f"estado desconocido: {estado} (valores: {', '.join(SESSION_STATUSES)})"
+            )
         sessions = self.store.list_sessions(estado=estado or None)
         if cliente:
             wanted = cliente.strip().lower()

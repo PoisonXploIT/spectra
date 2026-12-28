@@ -118,7 +118,9 @@ def test_close_session_keeps_consent(store: AbstractStore, root: Path) -> None:
 
 def test_live_session_records_consent(store: AbstractStore, root: Path) -> None:
     """La sesion viva implicita acepta los flags y no borra una referencia previa."""
-    live = get_live_session(store, root=root, active_scan_authorized=True, active_scan_auth_id="Aut-9")
+    live = get_live_session(
+        store, root=root, active_scan_authorized=True, active_scan_auth_id="Aut-9"
+    )
     assert live.active_scan_status() == "Aut-9"
 
     # Reinvocar sin flags no borra lo ya declarado.
@@ -127,7 +129,9 @@ def test_live_session_records_consent(store: AbstractStore, root: Path) -> None:
     assert again.active_scan_auth_id == "Aut-9"
 
     # Una referencia nueva sustituye a la anterior (no se duplica la sesion).
-    updated = get_live_session(store, root=root, active_scan_authorized=True, active_scan_auth_id="Aut-10")
+    updated = get_live_session(
+        store, root=root, active_scan_authorized=True, active_scan_auth_id="Aut-10"
+    )
     assert updated.id == live.id
     assert updated.active_scan_auth_id == "Aut-10"
 

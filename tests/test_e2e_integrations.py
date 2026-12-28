@@ -150,9 +150,7 @@ def pipeline(tmp_path_factory: pytest.TempPathFactory, cef_listener: Any) -> dic
         root,
         [
             MockPacket(beacon_frame("Oficina-Corp", 6, AP_OFFICE)),
-            MockPacket(
-                beacon_frame("Vecino-Open", 11, AP_NEIGHBOUR, rsn=False, privacy=False)
-            ),
+            MockPacket(beacon_frame("Vecino-Open", 11, AP_NEIGHBOUR, rsn=False, privacy=False)),
             MockPacket(probe_response_frame("Oficina-Corp", AP_OFFICE)),
         ],
         root / session_a.id / "artifacts" / "live-capture.pcap",
@@ -217,9 +215,7 @@ def pipeline(tmp_path_factory: pytest.TempPathFactory, cef_listener: Any) -> dic
             client=Client(mac="ff:ee:dd:cc:bb:aa", bssid=AP_OFFICE),
         )
     )
-    close_b = cli.main(
-        ["close", "--session", session_b.id, "--db", str(db), "--root", str(root)]
-    )
+    close_b = cli.main(["close", "--session", session_b.id, "--db", str(db), "--root", str(root)])
     store_a.close()
 
     return {
@@ -394,9 +390,7 @@ def test_json_export_matches_between_api_cli_and_mcp(pipeline: dict[str, Any]) -
 # ---------------------------------------------------------------------------
 
 
-def test_cef_webhook_reaches_the_local_siem(
-    pipeline: dict[str, Any], cef_listener: Any
-) -> None:
+def test_cef_webhook_reaches_the_local_siem(pipeline: dict[str, Any], cef_listener: Any) -> None:
     """El cierre envia una linea CEF por hallazgo y el listener la parsea."""
     handler, _ = cef_listener
     assert pipeline["close_a"] == 0
@@ -632,7 +626,9 @@ def test_mcp_bad_json_is_a_protocol_error_not_a_crash(pipeline: dict[str, Any]) 
 
     class In:
         def __iter__(self) -> Any:
-            return iter([b"no es json\n", b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n', b"[1,2]\n"])
+            return iter(
+                [b"no es json\n", b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n', b"[1,2]\n"]
+            )
 
     out = io.BytesIO()
     assert mcp_server.run_stdio(tools, In(), out) == 0
@@ -654,9 +650,10 @@ def test_mcp_main_runs_in_process_with_manual_stdio(pipeline: dict[str, Any], mo
     stdout = io.BytesIO()
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(stdout, encoding="utf-8"))
 
-    assert mcp_server.main(
-        ["--db", str(pipeline["db"]), "--root", str(pipeline["root"]), "--manual"]
-    ) == 0
+    assert (
+        mcp_server.main(["--db", str(pipeline["db"]), "--root", str(pipeline["root"]), "--manual"])
+        == 0
+    )
     responses = [json.loads(line) for line in stdout.getvalue().decode("utf-8").splitlines()]
     assert responses[0]["result"]["serverInfo"]["name"] == "spectra-mcp"
     assert len(responses[1]["result"]["tools"]) == 4

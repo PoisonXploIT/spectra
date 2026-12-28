@@ -199,7 +199,9 @@ def render_html(ctx: ReportContext) -> str:
             )
             out.append("</figure>")
         meanings = [
-            SEVERITY_MEANING[sev] for sev in SEVERITY_ORDER if grouped[sev] and sev in SEVERITY_MEANING
+            SEVERITY_MEANING[sev]
+            for sev in SEVERITY_ORDER
+            if grouped[sev] and sev in SEVERITY_MEANING
         ]
         if meanings:
             out.append("<ul class='severity-meaning'>")
@@ -211,10 +213,7 @@ def render_html(ctx: ReportContext) -> str:
         [
             "<h2>Alcance y metodo</h2>",
             f"<p>Alcance declarado: {_esc(session.alcance) or 'no declarado'}</p>",
-            (
-                "<p>Autorizacion para pruebas activas: "
-                f"{_esc(session.active_scan_status())}</p>"
-            ),
+            (f"<p>Autorizacion para pruebas activas: {_esc(session.active_scan_status())}</p>"),
             (
                 f"<p>Redes observadas: {redes}. Clientes observados: {clientes}. "
                 f"Observaciones: {len(ctx.observations)}.</p>"

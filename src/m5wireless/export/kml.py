@@ -69,18 +69,10 @@ def placemark(network: Network, session: Session) -> str:
     point = ""
     if network.lat is not None and network.lon is not None:
         coordinates = _format_coordinates(network.lat, network.lon)
-        point = (
-            "    <Point>\n"
-            f"      <coordinates>{coordinates}</coordinates>\n"
-            "    </Point>\n"
-        )
+        point = f"    <Point>\n      <coordinates>{coordinates}</coordinates>\n    </Point>\n"
     elif session.lat is not None and session.lon is not None:
         coordinates = _format_coordinates(session.lat, session.lon)
-        point = (
-            "    <Point>\n"
-            f"      <coordinates>{coordinates}</coordinates>\n"
-            "    </Point>\n"
-        )
+        point = f"    <Point>\n      <coordinates>{coordinates}</coordinates>\n    </Point>\n"
     return (
         "  <Placemark>\n"
         f"    <name>{escape(name)}</name>\n"

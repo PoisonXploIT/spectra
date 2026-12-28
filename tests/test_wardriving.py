@@ -130,7 +130,9 @@ def test_un_proveedor_que_lanza_no_derriba_la_pipeline():
     def boom() -> Position:
         raise RuntimeError("GPS roto")
 
-    collector = Collector(source, WlanScanParser(), store, source_type="wlan", position_provider=boom)
+    collector = Collector(
+        source, WlanScanParser(), store, source_type="wlan", position_provider=boom
+    )
     _feed(collector, NETSH)
     network = store.get_network("12:34:56:78:9a:bc")
     assert network is not None
@@ -248,7 +250,9 @@ def test_migracion_de_bd_antigua_sin_lat_lon(tmp_path: Path):
     obs_columns = {row["name"] for row in store._conn.execute("PRAGMA table_info(observations)")}
     assert {"lat", "lon"} <= obs_columns
     store.upsert_network(
-        Network(bssid="zz", ssid=None, channel=None, rssi=None, lat=41.0, lon=2.0, gps_source="nmea"),
+        Network(
+            bssid="zz", ssid=None, channel=None, rssi=None, lat=41.0, lon=2.0, gps_source="nmea"
+        ),
         at=NOW,
     )
     network = store.get_network("zz")
@@ -292,7 +296,9 @@ def test_geojson_degrada_al_punto_de_la_sesion():
 def test_kml_incluye_la_coordenada_por_placemark():
     session = _session(lat=40.4, lon=-3.7, gps_source="manual")
     networks = [
-        Network(bssid="aa:bb:cc:dd:ee:ff", ssid="Red Mueve", channel=6, rssi=-50, lat=41.5, lon=2.5),
+        Network(
+            bssid="aa:bb:cc:dd:ee:ff", ssid="Red Mueve", channel=6, rssi=-50, lat=41.5, lon=2.5
+        ),
         Network(bssid="11:22:33:44:55:66", ssid="Red Sesion", channel=1, rssi=-80),
     ]
     text = kml(session, networks)
@@ -321,7 +327,9 @@ def test_sin_posicion_el_export_no_inventa_coordenadas():
 
 def test_geojson_text_serializa_sin_perder_la_coordenada():
     session = _session(lat=40.4, lon=-3.7, gps_source="manual")
-    networks = [Network(bssid="aa:bb:cc:dd:ee:ff", ssid="A", channel=6, rssi=-50, lat=40.0, lon=-3.0)]
+    networks = [
+        Network(bssid="aa:bb:cc:dd:ee:ff", ssid="A", channel=6, rssi=-50, lat=40.0, lon=-3.0)
+    ]
     payload = json.loads(geojson(session, networks))
     assert validate_geojson(payload) == []
     feature = next(f for f in payload["features"] if f["properties"].get("bssid"))
@@ -395,14 +403,18 @@ def test_coordenada_absurda_no_se_cuela_en_el_network():
 
 
 def test_cli_resuelve_lat_lon_manual():
-    args = argparse.Namespace(lat=40.0, lon=-3.0, gps=False, gps_port=None, gps_baudrate=9600, gps_source="")
+    args = argparse.Namespace(
+        lat=40.0, lon=-3.0, gps=False, gps_port=None, gps_baudrate=9600, gps_source=""
+    )
     lat, lon, source = _resolve_position(args)
     assert (lat, lon) == (40.0, -3.0)
     assert source == "manual"
 
 
 def test_cli_sin_coordenadas_no_inventa():
-    args = argparse.Namespace(lat=None, lon=None, gps=False, gps_port=None, gps_baudrate=9600, gps_source="")
+    args = argparse.Namespace(
+        lat=None, lon=None, gps=False, gps_port=None, gps_baudrate=9600, gps_source=""
+    )
     lat, lon, source = _resolve_position(args)
     assert lat is None and lon is None and source == ""
 

@@ -164,7 +164,9 @@ def test_two_consecutive_sessions_emit_drift(tmp_path: Path) -> None:
         store, "Sesion 1", root=root, alcance="oficina-norte", inicio=T0, session_id="ses-1"
     )
     _upsert(store, "wpa2", 6, T0)
-    _write_evidence(root, first.id, [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "WPA2"}])
+    _write_evidence(
+        root, first.id, [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "WPA2"}]
+    )
     close_session(store, first.id, root=root, closed_at=T0 + timedelta(hours=1))
 
     # Sesion 2: misma red, seguridad degradada a open.
@@ -203,9 +205,13 @@ def test_first_session_has_no_previous_and_emits_nothing(tmp_path: Path) -> None
 def test_previous_session_of_other_scope_is_not_used(tmp_path: Path) -> None:
     store = MemoryStore()
     root = tmp_path / "sessions"
-    other = create_session(store, "Sesion de otro sitio", root=root, alcance="planta-baja", inicio=T0)
+    other = create_session(
+        store, "Sesion de otro sitio", root=root, alcance="planta-baja", inicio=T0
+    )
     _upsert(store, "wpa2", 6, T0)
-    _write_evidence(root, other.id, [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "WPA2"}])
+    _write_evidence(
+        root, other.id, [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "WPA2"}]
+    )
     close_session(store, other.id, root=root, closed_at=T0 + timedelta(hours=1))
 
     current = create_session(store, "Sesion actual", root=root, alcance="oficina-norte", inicio=T1)
@@ -220,7 +226,9 @@ def test_drift_is_stable_on_reevaluation(tmp_path: Path) -> None:
     root = tmp_path / "sessions"
     create_session(store, "A", root=root, alcance="oficina-norte", inicio=T0, session_id="a")
     _upsert(store, "wpa2", 6, T0)
-    _write_evidence(root, "a", [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "wpa2"}])
+    _write_evidence(
+        root, "a", [{"bssid": BSSID, "ssid": "Oficina-A", "channel": 6, "security": "wpa2"}]
+    )
     close_session(store, "a", root=root, closed_at=T0 + timedelta(hours=1))
     create_session(store, "B", root=root, alcance="oficina-norte", inicio=T1, session_id="b")
     _upsert(store, "open", 6, T1)

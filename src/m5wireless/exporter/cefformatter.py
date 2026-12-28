@@ -78,7 +78,7 @@ def unescape_cef(value: str) -> str:
 
 def _header_field(value: Any) -> str:
     """Sanear un campo del encabezado (sin '|', sin saltos, espacios colapsados)."""
-    cleaned = re.sub(r"\s+", " " , _HEADER_BAD_RE.sub(" ", str(value))).strip()
+    cleaned = re.sub(r"\s+", " ", _HEADER_BAD_RE.sub(" ", str(value))).strip()
     return cleaned or "-"
 
 
@@ -158,7 +158,9 @@ def build_cef_events(
         key=lambda finding: (order.get(finding.severidad, 9), finding.rule_id, finding.id),
     )
     return [
-        finding_to_cef(finding, session, event=event, version=f"{resolved} catalog{catalog_version}")
+        finding_to_cef(
+            finding, session, event=event, version=f"{resolved} catalog{catalog_version}"
+        )
         for finding in ordered
     ]
 

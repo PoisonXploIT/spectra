@@ -73,8 +73,7 @@ DEFAULT_LOGO_SVG = (
     '<path d="M3 14h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
     f'<path d="{_PRISM}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
     + "".join(
-        f'<path d="{d}" stroke="{c}" stroke-width="2" stroke-linecap="round"/>'
-        for d, c in _BEAMS
+        f'<path d="{d}" stroke="{c}" stroke-width="2" stroke-linecap="round"/>' for d, c in _BEAMS
     )
     + "</svg>"
 )

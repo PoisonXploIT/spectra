@@ -26,9 +26,7 @@ SourceType = Literal["serial", "file", "sdcard", "wlan", "pcap-live"]
 # Fuente de una sesion de evaluacion. Es mas amplia que `SourceType` (la de los
 # eventos), porque una sesion puede abrirse desde Bruce o su WebUI sin que
 # exista un parser por linea para ello.
-SessionSource = Literal[
-    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan", "pcap-live"
-]
+SessionSource = Literal["serial", "file", "sdcard", "bruce", "bruce-web", "wlan", "pcap-live"]
 SessionStatus = Literal["abierta", "cerrada"]
 Severity = Literal["critica", "alta", "media", "baja", "info"]
 FindingStatus = Literal["abierto", "aceptado", "falso_positivo", "corregido"]
@@ -37,7 +35,13 @@ SEVERITIES: tuple[str, ...] = ("critica", "alta", "media", "baja", "info")
 FINDING_STATUSES: tuple[str, ...] = ("abierto", "aceptado", "falso_positivo", "corregido")
 SESSION_STATUSES: tuple[str, ...] = ("abierta", "cerrada")
 SESSION_SOURCES: tuple[str, ...] = (
-    "serial", "file", "sdcard", "bruce", "bruce-web", "wlan", "pcap-live"
+    "serial",
+    "file",
+    "sdcard",
+    "bruce",
+    "bruce-web",
+    "wlan",
+    "pcap-live",
 )
 
 

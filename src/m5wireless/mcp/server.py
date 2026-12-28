@@ -204,7 +204,9 @@ def run_with_sdk(tools: SpectraTools) -> int | None:
         estado: str | None = None,
         limit: int = 50,
     ) -> dict[str, Any]:
-        return tools.findings(session_id=session_id, severidad=severidad, estado=estado, limit=limit)
+        return tools.findings(
+            session_id=session_id, severidad=severidad, estado=estado, limit=limit
+        )
 
     def spectra_report(session_id: str, generate: bool = False) -> dict[str, Any]:
         return tools.report(session_id=session_id, generate=generate)

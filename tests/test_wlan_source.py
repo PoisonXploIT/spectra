@@ -158,9 +158,7 @@ def test_fuente_sin_antena_no_derriba_la_pipeline():
     def failing_runner(argv: list[str]) -> str:
         raise RuntimeError("netsh no esta disponible")
 
-    source = WlanSource(
-        runner=failing_runner, interval=1.0, max_retries=0, max_scans=1
-    )
+    source = WlanSource(runner=failing_runner, interval=1.0, max_retries=0, max_scans=1)
     collector = Collector(source, WlanScanParser(), MemoryStore(), source_type="wlan")
     asyncio.run(collector.run())
     assert source.status()["state"] == "sin_antena"

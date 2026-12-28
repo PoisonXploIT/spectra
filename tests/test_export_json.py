@@ -178,7 +178,9 @@ def test_cli_findings_json_imprime_a_stdout(
 ) -> None:
     """`m5wireless findings --session <id> --fmt json` sin --output vuelca el array."""
     session_id = _db_with_findings(tmp_path / "export.db")
-    code = main(["findings", "--session", session_id, "--fmt", "json", "--db", str(tmp_path / "export.db")])
+    code = main(
+        ["findings", "--session", session_id, "--fmt", "json", "--db", str(tmp_path / "export.db")]
+    )
     assert code == 0
     data = json.loads(capsys.readouterr().out)
     assert isinstance(data, list)
@@ -186,22 +188,26 @@ def test_cli_findings_json_imprime_a_stdout(
     assert all(tuple(item.keys()) == FINDING_KEYS for item in data)
 
 
-def test_cli_findings_json_escribe_a_fichero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_findings_json_escribe_a_fichero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Con --output el JSON se guarda en el fichero pedido y se puede cargar."""
     db = tmp_path / "export.db"
     session_id = _db_with_findings(db)
     out = tmp_path / "hallazgos.json"
-    code = main([
-        "findings",
-        "--session",
-        session_id,
-        "--fmt",
-        "json",
-        "--output",
-        str(out),
-        "--db",
-        str(db),
-    ])
+    code = main(
+        [
+            "findings",
+            "--session",
+            session_id,
+            "--fmt",
+            "json",
+            "--output",
+            str(out),
+            "--db",
+            str(db),
+        ]
+    )
     assert code == 0
     assert capsys.readouterr().out.strip()
     data = json.loads(out.read_text(encoding="utf-8"))

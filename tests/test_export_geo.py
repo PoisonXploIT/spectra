@@ -203,7 +203,9 @@ def test_kml_es_parseable_y_contiene_placemarks():
     root = ElementTree.fromstring(text)
     assert root.tag == f"{{{KML_NAMESPACE}}}kml"
     assert placemark_count(text) == 3
-    names = [p.find(f"{{{KML_NAMESPACE}}}name").text for p in root.iter(f"{{{KML_NAMESPACE}}}Placemark")]
+    names = [
+        p.find(f"{{{KML_NAMESPACE}}}name").text for p in root.iter(f"{{{KML_NAMESPACE}}}Placemark")
+    ]
     assert "Oficina-A" in names
 
 
@@ -326,7 +328,17 @@ def test_cli_export_geojson(tmp_path: Path):
 
     out = tmp_path / "red.geojson"
     code = main(
-        ["export", "--session", "20261106-cli-geo", "--fmt", "geojson", "--db", str(db), "--output", str(out)]
+        [
+            "export",
+            "--session",
+            "20261106-cli-geo",
+            "--fmt",
+            "geojson",
+            "--db",
+            str(db),
+            "--output",
+            str(out),
+        ]
     )
     assert code == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
@@ -352,7 +364,17 @@ def test_cli_export_kml(tmp_path: Path):
         store.close()
     out = tmp_path / "red.kml"
     code = main(
-        ["export", "--session", "20261106-cli-kml", "--fmt", "kml", "--db", str(db), "--output", str(out)]
+        [
+            "export",
+            "--session",
+            "20261106-cli-kml",
+            "--fmt",
+            "kml",
+            "--db",
+            str(db),
+            "--output",
+            str(out),
+        ]
     )
     assert code == 0
     text = out.read_text(encoding="utf-8")
@@ -368,7 +390,17 @@ def test_cli_export_sin_formato_de_sesion_sale_2(tmp_path: Path):
 def test_cli_lat_lon_sin_punto_y_lon_no_rompe(tmp_path: Path):
     """Solo lat: se avisa y la sesion queda sin coordenadas (no a 0,0)."""
     code = main(
-        ["session", "--nombre", "Solo lat", "--lat", "40.4", "--db", str(tmp_path / "s.db"), "--root", str(tmp_path / "s")]
+        [
+            "session",
+            "--nombre",
+            "Solo lat",
+            "--lat",
+            "40.4",
+            "--db",
+            str(tmp_path / "s.db"),
+            "--root",
+            str(tmp_path / "s"),
+        ]
     )
     assert code == 0
     store = SQLiteStore(str(tmp_path / "s.db"))
@@ -388,7 +420,9 @@ def test_api_geojson_y_kml():
     from m5wireless.store import MemoryStore
 
     store = MemoryStore()
-    session = Session(id="20261106-api", nombre="API geo", inicio=NOW, lat=LAT, lon=LON, gps_source="manual")
+    session = Session(
+        id="20261106-api", nombre="API geo", inicio=NOW, lat=LAT, lon=LON, gps_source="manual"
+    )
     store.save_session(session)
     for net in _networks():
         store.upsert_network(net, at=NOW)

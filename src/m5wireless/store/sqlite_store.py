@@ -261,12 +261,20 @@ class SQLiteStore(AbstractStore):
         # G4.2: las sesiones de una BD anterior no tienen posicion; sin el ALTER,
         # `save_session` fallaria con 'no column'. lat/lon son NULLables por diseño
         # (una sesion sin GPS es legitima, no un error).
-        for column, ddl in (("lat", "REAL"), ("lon", "REAL"), ("gps_source", "TEXT NOT NULL DEFAULT ''")):
+        for column, ddl in (
+            ("lat", "REAL"),
+            ("lon", "REAL"),
+            ("gps_source", "TEXT NOT NULL DEFAULT ''"),
+        ):
             if column not in sessions_cols:
                 self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
         # G4.3 wardriving: cada red guarda donde se vio. lat/lon son NULLables:
         # una red sin GPS es legitima, no un error, y el export lo declara.
-        for column, ddl in (("lat", "REAL"), ("lon", "REAL"), ("gps_source", "TEXT NOT NULL DEFAULT ''")):
+        for column, ddl in (
+            ("lat", "REAL"),
+            ("lon", "REAL"),
+            ("gps_source", "TEXT NOT NULL DEFAULT ''"),
+        ):
             if column not in existing:
                 self._conn.execute(f"ALTER TABLE networks ADD COLUMN {column} {ddl}")
         obs_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(observations)")}

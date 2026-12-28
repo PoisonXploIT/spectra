@@ -83,7 +83,12 @@ def beacon_frame(
 
 def probe_response_frame(ssid: str = "Oficina-Corp", bssid: str = "12:34:56:78:9a:bc") -> bytes:
     # Un probe response no lleva IE de canal: el canal queda None (no se inventa).
-    body = (0x0010).to_bytes(2, "little") + b"\x00\x00" + _ie(0, ssid.encode()) + _ie(48, b"\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00")
+    body = (
+        (0x0010).to_bytes(2, "little")
+        + b"\x00\x00"
+        + _ie(0, ssid.encode())
+        + _ie(48, b"\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00")
+    )
     return _mgmt_frame(5, body, ta=_mac(bssid))
 
 
@@ -145,12 +150,19 @@ def test_source_emits_parseable_lines_for_beacons():
         MockPacket(data_frame()),
     ]
     source = PcapLiveSource(
-        interface="Wi-Fi USB", sniffer=lambda iface, timeout, count: packets, max_frames=len(packets)
+        interface="Wi-Fi USB",
+        sniffer=lambda iface, timeout, count: packets,
+        max_frames=len(packets),
     )
     lines = run_source(source)
 
     parser = PcapLiveParser()
-    events = [event for line in lines for event in [parser.parse(line, received_at=NOW, source="pcap-live")] if event]
+    events = [
+        event
+        for line in lines
+        for event in [parser.parse(line, received_at=NOW, source="pcap-live")]
+        if event
+    ]
     assert len(events) == 3
     first = events[0].network
     assert first.bssid == "12:34:56:78:9a:bc"
@@ -204,7 +216,9 @@ def test_accumulated_pcap_is_read_by_pcap_parser():
     assert ssids == ["Oficina-Corp", "Vecino"]
     # Los dos parsers convergen al mismo BSSID.
     live = PcapLiveParser().parse(
-        format_frame_line(frame_to_network(beacon_frame("Oficina-Corp", 6), received_at=NOW), "beacon"),
+        format_frame_line(
+            frame_to_network(beacon_frame("Oficina-Corp", 6), received_at=NOW), "beacon"
+        ),
         received_at=NOW,
         source="pcap-live",
     )
@@ -258,7 +272,11 @@ def test_missing_dependency_does_not_crash(monkeypatch, capsys):
     # La CLI debe salir 1 sin lanzar excepcion cuando la dependencia falta.
     from m5wireless.source import pcap_live_source
 
-    monkeypatch.setattr(pcap_live_source, "availability", lambda: {"ok": False, "motivo": "scapy no esta instalado", "ayuda": "pip install scapy"})
+    monkeypatch.setattr(
+        pcap_live_source,
+        "availability",
+        lambda: {"ok": False, "motivo": "scapy no esta instalado", "ayuda": "pip install scapy"},
+    )
     rc = cli.main(["run", "--source", "pcap-live", "--interface", "Wi-Fi USB"])
     assert rc == 1
     err = capsys.readouterr().err
@@ -269,7 +287,9 @@ def test_missing_dependency_does_not_crash(monkeypatch, capsys):
 def test_cli_requires_interface(monkeypatch, capsys):
     from m5wireless.source import pcap_live_source
 
-    monkeypatch.setattr(pcap_live_source, "availability", lambda: {"ok": True, "motivo": "", "ayuda": "x"})
+    monkeypatch.setattr(
+        pcap_live_source, "availability", lambda: {"ok": True, "motivo": "", "ayuda": "x"}
+    )
     rc = cli.main(["run", "--source", "pcap-live"])
     assert rc == 2
     assert "--interface" in capsys.readouterr().err
@@ -278,7 +298,11 @@ def test_cli_requires_interface(monkeypatch, capsys):
 def test_pcap_interfaces_command_without_scapy(monkeypatch, capsys):
     from m5wireless.source import pcap_live_source
 
-    monkeypatch.setattr(pcap_live_source, "availability", lambda: {"ok": False, "motivo": "scapy no esta instalado", "ayuda": "pip install scapy"})
+    monkeypatch.setattr(
+        pcap_live_source,
+        "availability",
+        lambda: {"ok": False, "motivo": "scapy no esta instalado", "ayuda": "pip install scapy"},
+    )
     assert cli.main(["pcap-interfaces"]) == 1
     assert "pip install scapy" in capsys.readouterr().err
 
@@ -450,7 +474,9 @@ def test_scapy_sniff_bad_signature_raises_instructive_error(monkeypatch):
 
     class FakeScapyOld:  # firma al estilo de la correccion antigua
         def sniff(self, interface=None, timeout=None, count=None):
-            raise TypeError("L2pcapListenSocket.__init__() got an unexpected keyword argument 'iface'")
+            raise TypeError(
+                "L2pcapListenSocket.__init__() got an unexpected keyword argument 'iface'"
+            )
 
     monkeypatch.setattr(pcap_live_source, "_load_scapy", lambda: FakeScapyOld())
     with pytest.raises(PcapLiveError) as exc:
@@ -524,7 +550,9 @@ def test_pcap_live_chain_reaches_session_report_with_wifi_open(tmp_path):
         evaluate_session(store, session_context(store, session.id, root=str(root)))
         closed = close_session(store, session.id, root=str(root))
         findings = store.list_findings(session_id=session.id)
-        written = write_report(session_dir(str(root), session.id), build_context(store, session.id), ("md",))
+        written = write_report(
+            session_dir(str(root), session.id), build_context(store, session.id), ("md",)
+        )
         report = Path(written[0]).read_text(encoding="utf-8")
     finally:
         store.close()
@@ -536,9 +564,7 @@ def test_pcap_live_chain_reaches_session_report_with_wifi_open(tmp_path):
 def test_capture_warns_when_the_interface_has_no_monitor_mode():
     """Si la interfaz entrega Ethernet, la fuente lo dice en lugar de inventar redes."""
     scapy = pytest.importorskip("scapy.all")
-    packets = [
-        scapy.Ether(dst="12:34:56:78:9a:bd", src="12:34:56:78:9a:bc") for _ in range(3)
-    ]
+    packets = [scapy.Ether(dst="12:34:56:78:9a:bd", src="12:34:56:78:9a:bc") for _ in range(3)]
     source = PcapLiveSource(interface="Wi-Fi", sniffer=lambda *args: packets, max_frames=3)
     lines = run_source(source)
     status = source.status()

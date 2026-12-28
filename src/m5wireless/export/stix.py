@@ -163,7 +163,13 @@ def build_observables(
 
     for network in networks or ():
         if _is_mac(network.bssid):
-            add(network.bssid, f"bssid:{network.bssid}", "access-point", network.ssid, network.channel)
+            add(
+                network.bssid,
+                f"bssid:{network.bssid}",
+                "access-point",
+                network.ssid,
+                network.channel,
+            )
     for client in clients or ():
         if _is_mac(client.mac):
             add(client.mac, f"client:{client.mac}", "client", None, None)

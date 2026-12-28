@@ -215,7 +215,9 @@ def windows_location(*, timeout: float = 5.0) -> Position | None:
         return None
     if coords is None:
         return None
-    return Position(lat=coords[0], lon=coords[1], source="windows", detail="API de localizacion de Windows")
+    return Position(
+        lat=coords[0], lon=coords[1], source="windows", detail="API de localizacion de Windows"
+    )
 
 
 def position_from_env() -> Position | None:
@@ -244,7 +246,9 @@ def detect_position(
     """
     notes: list[str] = []
     if lat is not None and lon is not None:
-        return Position(lat=float(lat), lon=float(lon), source="manual", detail="manual (--lat/--lon)"), notes
+        return Position(
+            lat=float(lat), lon=float(lon), source="manual", detail="manual (--lat/--lon)"
+        ), notes
     if lat is not None or lon is not None:
         notes.append("aviso: solo se ha indicado una coordenada; se ignoran lat/lon")
 
@@ -265,6 +269,8 @@ def detect_position(
         pos = windows_location()
         if pos is not None:
             return pos, notes
-        notes.append("aviso: la API de localizacion de Windows no da posicion (dependencia o permiso)")
+        notes.append(
+            "aviso: la API de localizacion de Windows no da posicion (dependencia o permiso)"
+        )
 
     return None, notes

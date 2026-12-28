@@ -98,7 +98,9 @@ def _by_type(bundle: dict, object_type: str) -> list[dict]:
     return [obj for obj in _objects(bundle) if obj.get("type") == object_type]
 
 
-def test_bundle_valida_la_estructura_base(demo_session: Session, demo_findings: list[Finding]) -> None:
+def test_bundle_valida_la_estructura_base(
+    demo_session: Session, demo_findings: list[Finding]
+) -> None:
     bundle = build_bundle(demo_session, demo_findings)
     assert validate_bundle(bundle) == []
     assert bundle["type"] == "bundle"
@@ -144,9 +146,7 @@ def test_un_indicator_por_hallazgo_con_patron_valido(
     assert len(indicators) == len(demo_findings)
     by_name = {ind["name"]: ind for ind in indicators}
     assert by_name["Red abierta: Oficina-A"]["pattern"] == "[mac-addr:value = 'a8:bb:cc:dd:ee:01']"
-    client_pattern = by_name[
-        "Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta"
-    ]["pattern"]
+    client_pattern = by_name["Cliente aa:aa:aa:aa:aa:01 asociado a una red abierta"]["pattern"]
     assert "aa:aa:aa:aa:aa:01" in client_pattern and "a8:bb:cc:dd:ee:01" in client_pattern
     # STIX 2.1 no tiene observable de SSID: se expresa via extension propia.
     hidden = by_name["SSID no declarado"]["pattern"]
@@ -225,6 +225,7 @@ def test_validate_with_stix2_si_la_libreria_esta_instalada(
     assert parsed.type == "bundle"
     assert len(parsed.objects) == len(bundle["objects"])
 
+
 def test_validacion_estructural_alternativa_a_stix2() -> None:
     """Sin `stix2` (o con ella) la validacion estructural detecta bundles vacios."""
     fake = {"type": "bundle", "id": "bundle--11111111-1111-5111-8111-111111111111", "objects": []}
@@ -238,9 +239,7 @@ def _db_with_findings(db: Path) -> str:
     try:
         ctx = context_from_fixture(ASSESSMENT_FIXTURE)
         session_id = ctx.session_id
-        store.save_session(
-            Session(id=session_id, nombre="demo-stix", source="file", inicio=NOW)
-        )
+        store.save_session(Session(id=session_id, nombre="demo-stix", source="file", inicio=NOW))
         own_ctx = RuleContext(
             session_id=session_id,
             networks=ctx.networks,

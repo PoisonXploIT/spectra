@@ -68,7 +68,9 @@ BSSID_A = "aa:bb:cc:dd:ee:01"
 BSSID_B = "aa:bb:cc:dd:ee:02"
 
 
-def _run_scan(store: MemoryStore | SQLiteStore, output: str, when: datetime, *, ttl_sec: int | None = None) -> WlanSource:
+def _run_scan(
+    store: MemoryStore | SQLiteStore, output: str, when: datetime, *, ttl_sec: int | None = None
+) -> WlanSource:
     """Un escaneo puntual (max_scans=1) con el reloj fijado en `when`."""
     source = WlanSource(
         runner=lambda argv: output,
@@ -185,8 +187,12 @@ def test_sqlite_store_respeta_el_ttl_sin_borrar_redes(tmp_path):
     _run_scan(store, SCAN_1, T0 + timedelta(seconds=120))
     _run_scan(store, SCAN_0, T0 + timedelta(seconds=400))
     assert len(store.get_networks()) == 2
-    assert {n.bssid for n in store.get_stale_networks(reference=T0 + timedelta(seconds=400))} == {BSSID_B}
-    assert {n.bssid for n in store.get_active_networks(reference=T0 + timedelta(seconds=400))} == {BSSID_A}
+    assert {n.bssid for n in store.get_stale_networks(reference=T0 + timedelta(seconds=400))} == {
+        BSSID_B
+    }
+    assert {n.bssid for n in store.get_active_networks(reference=T0 + timedelta(seconds=400))} == {
+        BSSID_A
+    }
     # El historico conserva las tres apariciones de la red 'old'.
     history = store.get_network_history(BSSID_B)
     assert len(history) == 1, "B solo se vio en el primer escaneo"

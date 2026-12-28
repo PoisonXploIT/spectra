@@ -159,9 +159,7 @@ def explain_requirements(status: dict[str, object]) -> str:
     cuando la fuente no puede arrancar, pero el texto no debe contradecir el estado.
     """
     if status.get("ok"):
-        lines = [
-            "pcap-live: scapy disponible; elegir interfaz con m5wireless pcap-interfaces"
-        ]
+        lines = ["pcap-live: scapy disponible; elegir interfaz con m5wireless pcap-interfaces"]
         if status.get("npcap_expected") and status.get("npcap_detected") is False:
             lines.append("  aviso: npcap no detectado en Windows: instalar https://npcap.com")
         lines.append(f"  ayuda: {status.get('ayuda', '')}")
@@ -340,9 +338,7 @@ class PcapLiveSource(AbstractSource):
         self._started_at = self._clock()
         queue: asyncio.Queue[Any] = asyncio.Queue()
         self._queue = queue
-        sniffer_thread = threading.Thread(
-            target=self._capture, args=(queue, loop), daemon=True
-        )
+        sniffer_thread = threading.Thread(target=self._capture, args=(queue, loop), daemon=True)
         sniffer_thread.start()
         while True:
             item = await queue.get()
@@ -363,7 +359,9 @@ class PcapLiveSource(AbstractSource):
             while self._running:
                 remaining = None
                 if self._max_seconds is not None and self._started_at is not None:
-                    remaining = self._max_seconds - (self._clock() - self._started_at).total_seconds()
+                    remaining = (
+                        self._max_seconds - (self._clock() - self._started_at).total_seconds()
+                    )
                     if remaining <= 0:
                         self._completed = True
                         break
@@ -387,9 +385,7 @@ class PcapLiveSource(AbstractSource):
                     self._error = str(exc)
                     self._state = "error"
                     logger.exception("pcap-live: fallo de captura")
-                    loop.call_soon_threadsafe(
-                        queue.put_nowait, f"[pcap-live] error: {exc}"
-                    )
+                    loop.call_soon_threadsafe(queue.put_nowait, f"[pcap-live] error: {exc}")
                     break
 
                 for packet in packets:

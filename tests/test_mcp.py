@@ -222,11 +222,11 @@ class TestStdioProcess:
             cwd=str(REPO),
         )
         try:
-            init = self._send(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-            assert init["result"]["protocolVersion"] == PROTOCOL_VERSION
-            self._notify(
-                proc, {"jsonrpc": "2.0", "method": "notifications/initialized"}
+            init = self._send(
+                proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
             )
+            assert init["result"]["protocolVersion"] == PROTOCOL_VERSION
+            self._notify(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
             listing = self._send(proc, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             names = {tool["name"] for tool in listing["result"]["tools"]}
             assert names == set(EXPECTED_TOOLS)
@@ -295,14 +295,19 @@ class TestStdioProcess:
             cwd=str(REPO),
         )
         try:
-            init = self._send(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+            init = self._send(
+                proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+            )
             call = self._send(
                 proc,
                 {
                     "jsonrpc": "2.0",
                     "id": 2,
                     "method": "tools/call",
-                    "params": {"name": "spectra_close_session", "arguments": {"session_id": "no-existe"}},
+                    "params": {
+                        "name": "spectra_close_session",
+                        "arguments": {"session_id": "no-existe"},
+                    },
                 },
             )
         finally:
@@ -313,7 +318,9 @@ class TestStdioProcess:
 
     def test_close_session_through_stdio(self, tmp_path: Path) -> None:
         db, root = _demo(tmp_path)
-        assert cli.main(["session", "--nombre", "Viva MCP", "--db", str(db), "--root", str(root)]) == 0
+        assert (
+            cli.main(["session", "--nombre", "Viva MCP", "--db", str(db), "--root", str(root)]) == 0
+        )
         proc = subprocess.Popen(
             [sys.executable, "-m", "m5wireless.mcp.server", "--db", str(db), "--root", str(root)],
             stdin=subprocess.PIPE,
@@ -341,7 +348,10 @@ class TestStdioProcess:
                     "jsonrpc": "2.0",
                     "id": 3,
                     "method": "tools/call",
-                    "params": {"name": "spectra_close_session", "arguments": {"session_id": session_id}},
+                    "params": {
+                        "name": "spectra_close_session",
+                        "arguments": {"session_id": session_id},
+                    },
                 },
             )
         finally:

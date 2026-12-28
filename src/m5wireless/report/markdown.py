@@ -109,9 +109,7 @@ def render_markdown(ctx: ReportContext) -> str:
     lines.append(f"- Alcance declarado: {_esc(session.alcance) or 'no declarado'}")
     # G4.1: la autorizacion de pruebas activas se declara, no se ejecuta. Si no
     # se declara, el informe lo dice explicitamente en lugar de callarlo.
-    lines.append(
-        f"- Autorizacion para pruebas activas: {_esc(session.active_scan_status())}"
-    )
+    lines.append(f"- Autorizacion para pruebas activas: {_esc(session.active_scan_status())}")
     lines.append(
         f"- Metodo: captura pasiva de redes y clientes mediante firmware de "
         f"auditoria; evaluacion con {len(SEVERITY_ORDER)} categorias de severidad "
