@@ -36,7 +36,7 @@ stix = ["stix2>=2.1"]
 # httpx es dependencia base desde v3.2.1; el extra se queda para compatibilidad.
 splunk = []
 dev = [
-    "pytest>=8",
+    "pytest>=9.2.0",
     "pytest-cov>=5",
     "ruff>=0.5",
     "mypy>=1.10",
