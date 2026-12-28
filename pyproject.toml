@@ -37,7 +37,7 @@ stix = ["stix2>=2.1"]
 splunk = []
 dev = [
     "pytest>=8",
-    "pytest-cov>=5",
+    "pytest-cov>=7.1.0",
     "ruff>=0.5",
     "mypy>=1.10",
     "pyserial>=3",
