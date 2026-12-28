@@ -28,7 +28,7 @@ serial = ["pyserial>=3"]
 # monitor). En Windows hace falta ademas el driver npcap (https://npcap.com), que NO es un
 # paquete pip: hay que instalarlo a mano y capturar con permisos de administrador. En Linux
 # scapy usa libpcap y basta con el pip.
-pcap-live = ["scapy>=2.5"]
+pcap-live = ["scapy>=2.8.0"]
 web = ["fastapi>=0.115", "uvicorn>=0.30"]
 # stix2 solo hace falta para validar el bundle STIX (G1.1/G1.3): el bundle se
 # genera con la libreria estandar, asi que quien no lo necesite puede vivir sin él.
@@ -48,7 +48,7 @@ dev = [
     "stix2>=2.1",
   # scapy en dev para poder ejercitar pcap-interfaces con Scapy real en local;
   # los tests de la CLI no lo necesitan (mockean availability y list_interfaces).
-  "scapy>=2.5",
+  "scapy>=2.8.0",
 ]
 
 [tool.hatch.build.targets.wheel]
