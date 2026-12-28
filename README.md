@@ -141,8 +141,11 @@ captura no contiene.
 - **PyPI: verificado (2026-10-31).** `pip index versions m5stick-wireless-viewer` devuelve
   `LATEST: 3.4.0` (disponibles 3.4.0, 3.3.0, 3.2.3, 3.2.2, 3.2.1, 3.2.0, 3.0.2, 3.0.1, 3.0.0).
   El repo esta en **4.1.1** (bump local del 2026-11-06; los tags `v4.1.0` y `v4.1.1` y su release estan pendientes
-  del OK del usuario; el bump anterior, 4.0.0 (2026-10-31), tampoco se publico. Orden de cierre
-  y bloque de PyPI en `docs/COMANDOS-RELEASE-v4.1.0.md`. La ultima release publicada en GitHub es `v3.5.0` (con wheel y sdist) y en
+  del OK del usuario. Orden de cierre
+  y bloque de PyPI en `docs/COMANDOS-RELEASE-v4.1.0.md`. La ultima release publicada en GitHub es `v4.0.0`
+  (tag y release del 2026-10-31, con wheel y sdist; Correccion 2026-12-28: este README decia que el bump 4.0.0
+  tampoco se publico y que la ultima era la `v3.5.0`; el tag `v4.0.0` existe y su release esta publicada,
+  comprobado con `git ls-remote --tags origin` y la API de releases) y en
   PyPI **no** hay nada mas alla de la 3.4.0: el job de publicación falla con `invalid-publisher`
   (el publisher OIDC del repo no esta registrado en PyPI). Consecuencia practica:
   `pip install m5stick-wireless-viewer` instala la 3.4.0, que **no** incluye la consola de
@@ -442,7 +445,8 @@ docs de SIEM/MCP/wardriving y e2e de integraciones). Bump local y guia de releas
 release GitHub y PyPI pendientes del OK del usuario.
 v4.0.0: preparacion de la release (bump, CHANGELOG, gates de cobertura y accesibilidad en CI,
 validacion del ciclo completo sobre una captura real propia). Tag y publicacion pendientes del
-OK del usuario.
+OK del usuario. (Correccion 2026-12-28: el tag `v4.0.0` si se cerro y su release de GitHub esta
+publicada con wheel y sdist; en PyPI sigue sin haber nada de la 4.x, el tope sigue siendo la 3.4.0.)
 v3.5.0: consola de evaluacion (`/evaluacion`) con sesiones, hallazgos, triaje, informe
 Markdown/HTML/PDF autocontenido, evidencia con hashes, export CSV y webhooks (Discord/generic).
 v3.4.0: importador de capturas desde la interfaz web. v3.0.1: claridad de conexion
