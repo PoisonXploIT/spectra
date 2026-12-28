@@ -136,16 +136,12 @@ captura no contiene.
 - **El PDF requiere chromium** instalado en la maquina; sin el, la demo y el informe siguen
   funcionando en Markdown y HTML.
 
-## Estado de PyPI y Docker
+## Distribucion y Docker
 
-- **PyPI: verificado (2026-10-31).** `pip index versions m5stick-wireless-viewer` devuelve
-  `LATEST: 3.4.0` (disponibles 3.4.0, 3.3.0, 3.2.3, 3.2.2, 3.2.1, 3.2.0, 3.0.2, 3.0.1, 3.0.0).
-  El codigo de este repo va por la **4.1.1**; la ultima release publicada en GitHub es la `v4.0.0`
-  (2026-10-31, con wheel y sdist). En
-  PyPI **no** hay nada mas alla de la 3.4.0: el job de publicación falla con `invalid-publisher`
-  (el publisher OIDC del repo no esta registrado en PyPI). Consecuencia practica:
-  `pip install m5stick-wireless-viewer` instala la 3.4.0, que **no** incluye la consola de
-  evaluacion ni las sesiones. Instala desde el repo.
+- **Solo GitHub.** Spectra se distribuye desde este repo y sus releases (wheel y sdist). En PyPI
+  quedo una version antigua (3.4.0) de pruebas anteriores, sin la consola de evaluacion ni las
+  sesiones: no instales desde ahi. Instala desde el repo (`pip install .`) o desde el wheel de la
+  ultima release de GitHub.
 - **Docker: pendiente de verificacion (2026-10-31).** `Dockerfile` y `docker-compose.yml` existen y
   el CMD es `m5wireless demo --serve`, pero el contenedor **no se ha ejecutado**: razon concreta,
   no hay motor Docker en la maquina de desarrollo (`docker` no esta en el PATH y no existe
@@ -339,7 +335,7 @@ docker compose up -d m5wireless   # evaluacion sobre ./data/scan.log
 docker compose --profile splunk up -d
 ```
 
-Estado: **pendiente de verificacion** (razon concreta en la seccion "Estado de PyPI y Docker"). La captura serial en vivo se
+Estado: **pendiente de verificacion** (razon concreta en la seccion "Distribucion y Docker"). La captura serial en vivo se
 recomienda como host nativo (USB); el log lo aporta el volumen `./data`.
 
 ## Configuracion
