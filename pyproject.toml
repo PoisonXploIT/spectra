@@ -38,7 +38,7 @@ splunk = []
 dev = [
     "pytest>=8",
     "pytest-cov>=5",
-    "ruff>=0.5",
+    "ruff>=0.17.8",
     "mypy>=1.10",
     "pyserial>=3",
     "types-pyserial",
